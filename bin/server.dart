@@ -2,18 +2,19 @@ import 'dart:convert';
 import 'dart:io';
 import '../lib/models/account_model.dart';
 import '../lib/models/category_model.dart';
+import '../lib/models/custom_svg_icon.dart';
 import '../lib/models/transaction_item.dart';
 import '../lib/models/transfer_item.dart';
 import '../lib/services/budget_repository.dart';
 import '../lib/services/category_refactor_engine.dart';
 
 void main() async {
-  final budgetDir = Directory('budget_data');
+  var budgetDir = await BudgetRepository.resolveInitialBudgetDir();
   if (!await budgetDir.exists()) {
     await budgetDir.create(recursive: true);
   }
 
-  final repository = BudgetRepository(budgetDir: budgetDir);
+  var repository = BudgetRepository(budgetDir: budgetDir);
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 8080);
 
   print('=== Лихвар Сервер запущено на http://localhost:8080 ===');
@@ -154,16 +155,27 @@ void main() async {
         );
         request.response.headers.contentType = ContentType.json;
         request.response.write(jsonEncode({'success': true}));
-      } else if (path == '/api/categories') {
+      } else if (path == '/api/categories' && request.method == 'GET') {
         final cats = await repository.loadCategories();
         request.response.headers.contentType = ContentType.json;
         request.response.write(jsonEncode(cats.map((c) => c.toJson()).toList()));
+      } else if (path == '/api/categories' && request.method == 'POST') {
+        final body = await utf8.decodeStream(request);
+        final list = jsonDecode(body) as List;
+        final cats = list.map((e) => CategoryModel.fromJson(e as Map<String, dynamic>)).toList();
+        await repository.saveCategories(cats);
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode({'success': true}));
       } else if (path == '/api/category' && request.method == 'POST') {
         final body = await utf8.decodeStream(request);
         final data = jsonDecode(body) as Map<String, dynamic>;
         await repository.registerCategory(
           category: data['category'] as String,
           subcategory: data['subcategory'] as String?,
+          icon: data['icon'] as String?,
+          color: data['color'] as String?,
+          subcategoryIcon: data['subcategoryIcon'] as String?,
+          subcategoryColor: data['subcategoryColor'] as String?,
         );
         request.response.headers.contentType = ContentType.json;
         request.response.write(jsonEncode({'success': true}));
@@ -241,6 +253,58 @@ void main() async {
           'totalRecordsUpdated': res.totalRecordsUpdated,
           'updatedFileNames': res.updatedFileNames,
         }));
+      } else if (path == '/api/settings' && request.method == 'GET') {
+        final months = await repository.listAvailableMonths();
+        final hasCategories = await File('${budgetDir.path}/categories.json').exists();
+        final hasAccounts = await File('${budgetDir.path}/accounts.json').exists();
+        final hasCustomIcons = await File('${budgetDir.path}/custom_icons.json').exists();
+
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode({
+          'success': true,
+          'dataDirectory': budgetDir.absolute.path,
+          'monthsCount': months.length,
+          'hasCategories': hasCategories,
+          'hasAccounts': hasAccounts,
+          'hasCustomIcons': hasCustomIcons,
+        }));
+      } else if (path == '/api/custom-icons' && request.method == 'GET') {
+        final icons = await repository.loadCustomIcons();
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode(icons.map((i) => i.toJson()).toList()));
+      } else if (path == '/api/custom-icons' && request.method == 'POST') {
+        final body = await utf8.decodeStream(request);
+        final list = jsonDecode(body) as List;
+        final icons = list.map((e) => CustomSvgIcon.fromJson(e as Map<String, dynamic>)).toList();
+        await repository.saveCustomIcons(icons);
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode({'success': true}));
+      } else if (path == '/api/fetch-svg' && request.method == 'GET') {
+        final target = request.uri.queryParameters['url'] ?? '';
+        final svg = await repository.fetchSvgFromAddress(target);
+        if (svg != null && svg.isNotEmpty) {
+          request.response.headers.contentType = ContentType.json;
+          request.response.write(jsonEncode({'success': true, 'svg': svg}));
+        } else {
+          request.response.statusCode = HttpStatus.badRequest;
+          request.response.headers.contentType = ContentType.json;
+          request.response.write(jsonEncode({
+            'success': false,
+            'error': 'Не вдалося завантажити SVG за вказаною адресою',
+          }));
+        }
+      } else if (path == '/api/settings' && request.method == 'POST') {
+        final body = await utf8.decodeStream(request);
+        final data = jsonDecode(body) as Map<String, dynamic>;
+        final newPath = data['dataDirectory'] as String? ?? '';
+        final res = await repository.setDataDirectory(newPath);
+        if (res['success'] == true) {
+          budgetDir = Directory(res['dataDirectory'] as String);
+          repository = BudgetRepository(budgetDir: budgetDir);
+          print('=== Папку даних змінено на: ${budgetDir.absolute.path} ===');
+        }
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode(res));
       } else {
         // Serve static web build
         var filePath = path == '/' ? '/index.html' : path;

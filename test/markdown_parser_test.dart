@@ -19,6 +19,8 @@ void main() {
       expect(budget.exchangeRateUsdEur, equals(0.89));
       expect(budget.openingBalances['DB Euro'], equals(1387.47));
       expect(budget.openingBalances['Гаманець'], equals(57.00));
+      expect(budget.openingBalances['BTB USD'], equals(9000.00));
+      expect(budget.closingBalances['BTB USD'], equals(7500.00));
       expect(budget.transfers.length, equals(3));
       expect(budget.transactions.length, equals(36));
 
@@ -369,6 +371,38 @@ opening_balances:
       expect(rawFileContent, contains('BTB USD: 5432.10'));
 
       await tempDir.delete(recursive: true);
+    });
+
+    test('Data directory configuration: getDataDirectory and setDataDirectory', () async {
+      final tempDir1 = await Directory.systemTemp.createTemp('data_dir_1_');
+      final tempDir2 = await Directory.systemTemp.createTemp('data_dir_2_');
+      final repo = BudgetRepository(budgetDir: tempDir1);
+
+      expect(await repo.getDataDirectory(), equals(tempDir1.absolute.path));
+
+      // Put a sample md file in tempDir2
+      final sampleMd = '''---
+month: 2026-11
+title: Листопад 2026
+---
+# Бюджет: Листопад 2026
+''';
+      await File('${tempDir2.path}/2026-11.md').writeAsString(sampleMd);
+      await File('${tempDir2.path}/categories.json').writeAsString('[]');
+      await File('${tempDir2.path}/accounts.json').writeAsString('[]');
+
+      final res = await repo.setDataDirectory(tempDir2.path);
+      expect(res['success'], isTrue);
+      expect(res['monthsCount'], equals(1));
+      expect(res['hasCategories'], isTrue);
+      expect(res['hasAccounts'], isTrue);
+      expect(await repo.getDataDirectory(), equals(tempDir2.absolute.path));
+
+      final months = await repo.listAvailableMonths();
+      expect(months, contains('2026-11'));
+
+      await tempDir1.delete(recursive: true);
+      await tempDir2.delete(recursive: true);
     });
   });
 }

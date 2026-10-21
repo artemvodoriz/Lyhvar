@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import '../models/account_model.dart';
 import '../models/category_model.dart';
+import '../models/custom_svg_icon.dart';
 import '../models/monthly_budget.dart';
 import '../models/transaction_item.dart';
 import '../models/transfer_item.dart';
@@ -369,31 +370,70 @@ class BudgetRepository implements IBudgetRepository {
     return [];
   }
 
-  /// Adds or updates a category and optional subcategory, maintaining custom order.
+  /// Persists categories list to categories.json.
+  @override
+  Future<void> saveCategories(List<CategoryModel> categories) async {
+    final catFile = File('${_budgetDir.path}/categories.json');
+    final listJson = categories.map((c) => c.toJson()).toList();
+    await catFile.writeAsString(const JsonEncoder.withIndent('  ').convert(listJson));
+  }
+
+  /// Adds or updates a category and optional subcategory, maintaining custom order and icons/colors.
   @override
   Future<void> registerCategory({
     required String category,
     String? subcategory,
+    String? icon,
+    String? color,
+    String? subcategoryIcon,
+    String? subcategoryColor,
   }) async {
     final cats = await loadCategories();
     final idx = cats.indexWhere((c) => c.name == category);
 
     if (idx != -1) {
+      final existingCat = cats[idx];
+      var currentItems = List<SubcategoryModel>.from(existingCat.subcategoryItems);
+
       if (subcategory != null && subcategory.isNotEmpty) {
-        final currentSubs = List<String>.from(cats[idx].subcategories);
-        if (!currentSubs.contains(subcategory)) {
-          currentSubs.add(subcategory);
-          cats[idx] = cats[idx].copyWith(subcategories: currentSubs);
+        final subIdx = currentItems.indexWhere((s) => s.name == subcategory);
+        if (subIdx == -1) {
+          currentItems.add(SubcategoryModel(
+            name: subcategory,
+            icon: subcategoryIcon,
+            color: subcategoryColor,
+          ));
+        } else if (subcategoryIcon != null || subcategoryColor != null) {
+          currentItems[subIdx] = currentItems[subIdx].copyWith(
+            icon: subcategoryIcon ?? currentItems[subIdx].icon,
+            color: subcategoryColor ?? currentItems[subIdx].color,
+          );
         }
       }
+
+      cats[idx] = existingCat.copyWith(
+        icon: icon ?? existingCat.icon,
+        color: color ?? existingCat.color,
+        subcategories: currentItems,
+      );
     } else {
+      final subItems = <SubcategoryModel>[];
+      if (subcategory != null && subcategory.isNotEmpty) {
+        subItems.add(SubcategoryModel(
+          name: subcategory,
+          icon: subcategoryIcon,
+          color: subcategoryColor,
+        ));
+      }
       cats.add(CategoryModel(
         name: category,
-        subcategories: subcategory != null && subcategory.isNotEmpty ? [subcategory] : [],
+        icon: icon,
+        color: color,
+        subcategories: subItems,
       ));
     }
 
-    await reorderCategories(cats);
+    await saveCategories(cats);
   }
 
   @override
@@ -407,12 +447,13 @@ class BudgetRepository implements IBudgetRepository {
 
     if (idx != -1) {
       if (subcategory != null && subcategory.isNotEmpty) {
-        final currentSubs = List<String>.from(cats[idx].subcategories)..remove(subcategory);
+        final currentSubs = List<SubcategoryModel>.from(cats[idx].subcategoryItems)
+          ..removeWhere((s) => s.name == subcategory);
         cats[idx] = cats[idx].copyWith(subcategories: currentSubs);
       } else {
         cats.removeAt(idx);
       }
-      await reorderCategories(cats);
+      await saveCategories(cats);
     }
 
     if (deleteFromHistory && subcategory != null && subcategory.isNotEmpty) {
@@ -427,9 +468,7 @@ class BudgetRepository implements IBudgetRepository {
   /// Persists user-defined custom ordering of categories to categories.json.
   @override
   Future<void> reorderCategories(List<CategoryModel> reordered) async {
-    final catFile = File('${_budgetDir.path}/categories.json');
-    final listJson = reordered.map((c) => c.toJson()).toList();
-    await catFile.writeAsString(const JsonEncoder.withIndent('  ').convert(listJson));
+    await saveCategories(reordered);
   }
 
   /// Performs refactoring of a category across all .md files and categories.json.
@@ -553,6 +592,135 @@ class BudgetRepository implements IBudgetRepository {
       transactions: budget.transactions,
     );
     await saveMonth(updatedBudget);
+  }
+
+  @override
+  Future<String> getDataDirectory() async {
+    return _budgetDir.absolute.path;
+  }
+
+  @override
+  Future<Map<String, dynamic>> setDataDirectory(String path) async {
+    final trimmed = path.trim();
+    if (trimmed.isEmpty) {
+      return {'success': false, 'error': 'Шлях не може бути порожнім'};
+    }
+
+    final dir = Directory(trimmed);
+    if (!await dir.exists()) {
+      try {
+        await dir.create(recursive: true);
+      } catch (e) {
+        return {
+          'success': false,
+          'error': 'Не вдалося створити або відкрити папку: $e',
+        };
+      }
+    }
+
+    _budgetDir = dir;
+
+    // Persist to config.json
+    try {
+      final configFile = File('config.json');
+      await configFile.writeAsString(
+        const JsonEncoder.withIndent('  ').convert({'dataDirectory': dir.absolute.path}),
+      );
+    } catch (_) {}
+
+    final months = await listAvailableMonths();
+    final hasCategories = await File('${dir.path}/categories.json').exists();
+    final hasAccounts = await File('${dir.path}/accounts.json').exists();
+    final hasCustomIcons = await File('${dir.path}/custom_icons.json').exists();
+
+    return {
+      'success': true,
+      'dataDirectory': dir.absolute.path,
+      'monthsCount': months.length,
+      'hasCategories': hasCategories,
+      'hasAccounts': hasAccounts,
+      'hasCustomIcons': hasCustomIcons,
+    };
+  }
+
+  /// Loads custom SVG icons from custom_icons.json.
+  @override
+  Future<List<CustomSvgIcon>> loadCustomIcons() async {
+    final file = File('${_budgetDir.path}/custom_icons.json');
+    if (await file.exists()) {
+      try {
+        final content = await file.readAsString();
+        final dynamic decoded = jsonDecode(content);
+        if (decoded is List) {
+          return decoded.map((e) => CustomSvgIcon.fromJson(e as Map<String, dynamic>)).toList();
+        }
+      } catch (_) {}
+    }
+    return [];
+  }
+
+  /// Persists custom SVG icons to custom_icons.json.
+  @override
+  Future<void> saveCustomIcons(List<CustomSvgIcon> icons) async {
+    final file = File('${_budgetDir.path}/custom_icons.json');
+    final listJson = icons.map((i) => i.toJson()).toList();
+    await file.writeAsString(const JsonEncoder.withIndent('  ').convert(listJson));
+  }
+
+  /// Fetches raw SVG text from a web URL (http/https) or reads it from a local file path.
+  @override
+  Future<String?> fetchSvgFromAddress(String address) async {
+    final trimmed = address.trim();
+    if (trimmed.isEmpty) return null;
+
+    final extractedHref = CustomSvgIcon.extractHrefUrl(trimmed);
+    final target = extractedHref ?? trimmed;
+
+    if (target.startsWith('http://') || target.startsWith('https://')) {
+      try {
+        final client = HttpClient();
+        client.connectionTimeout = const Duration(seconds: 10);
+        final request = await client.getUrl(Uri.parse(target));
+        request.headers.set('User-Agent', 'LyhvarBudgetApp/1.0');
+        final response = await request.close();
+        if (response.statusCode == HttpStatus.ok) {
+          final bytes = await response.fold<List<int>>([], (acc, b) => acc..addAll(b));
+          client.close();
+          return utf8.decode(bytes, allowMalformed: true);
+        }
+        client.close();
+      } catch (_) {}
+      return null;
+    }
+
+    try {
+      var filePath = target;
+      if (filePath.startsWith('file://')) {
+        filePath = Uri.parse(filePath).toFilePath();
+      }
+      final file = File(filePath);
+      if (await file.exists()) {
+        return await file.readAsString();
+      }
+    } catch (_) {}
+
+    return null;
+  }
+
+  static Future<Directory> resolveInitialBudgetDir({String fallbackPath = 'budget_data'}) async {
+    try {
+      final configFile = File('config.json');
+      if (await configFile.exists()) {
+        final content = await configFile.readAsString();
+        final dynamic data = jsonDecode(content);
+        if (data is Map && data['dataDirectory'] != null) {
+          final dirPath = data['dataDirectory'].toString();
+          final dir = Directory(dirPath);
+          if (await dir.exists()) return dir;
+        }
+      }
+    } catch (_) {}
+    return Directory(fallbackPath);
   }
 
   String _getPreviousMonthId(String monthId) {

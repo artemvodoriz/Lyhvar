@@ -4,6 +4,9 @@ import '../models/account_model.dart';
 import '../models/category_model.dart';
 import '../models/transaction_item.dart';
 import '../services/budget_repository_interface.dart';
+import '../services/color_catalog.dart';
+import '../services/icon_catalog.dart';
+import '../widgets/app_icon.dart';
 import '../widgets/numpad_widget.dart';
 
 /// Ergonomic transaction entry and editing screen with customizable Numpad,
@@ -33,7 +36,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
   bool _isExpense = true;
   String _amountString = '';
-  String _selectedAccount = 'DB Euro';
+  String _selectedAccount = '';
   String _selectedCategory = '';
   String _selectedSubcategory = '';
   final TextEditingController _noteController = TextEditingController();
@@ -53,7 +56,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       _amountString = absAmount % 1 == 0
           ? absAmount.toInt().toString()
           : absAmount.toStringAsFixed(2);
-      _selectedAccount = tx.account.isNotEmpty ? tx.account : 'DB Euro';
+      _selectedAccount = tx.account;
       _selectedCategory = tx.category;
       _selectedSubcategory = tx.subcategory;
       _noteController.text = tx.note;
@@ -73,21 +76,6 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     setState(() {
       _categories = cats;
       _accounts = accs;
-      if (!_isEditing && _selectedCategory.isEmpty && _categories.isNotEmpty) {
-        final defaultCat = _categories.firstWhere(
-          (c) => _isExpense
-              ? (c.name.contains('Харчові') || c.name.contains('Продукти'))
-              : (c.name.contains('Дохід') || c.name.contains('Прибуток') || c.name.contains('Зарплата')),
-          orElse: () => _categories.first,
-        );
-        _selectedCategory = defaultCat.name;
-        if (defaultCat.subcategories.isNotEmpty) {
-          _selectedSubcategory = defaultCat.subcategories.first;
-        }
-      }
-      if (!_isEditing && _accounts.isNotEmpty && !_accounts.any((a) => a.name == _selectedAccount)) {
-        _selectedAccount = _accounts.first.name;
-      }
       _isLoading = false;
     });
   }
@@ -118,6 +106,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   }
 
   String get _currency {
+    if (_selectedAccount.isEmpty) return 'EUR';
     final acc = _accounts.firstWhere(
       (a) => a.name == _selectedAccount,
       orElse: () => AccountModel(
@@ -144,12 +133,70 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     return '$prefix, ${dt.day} ${months[dt.month]} ${dt.year}';
   }
 
-  IconData _getAccountIcon(String account) {
-    if (account.contains('Гаманець')) return Icons.account_balance_wallet_outlined;
-    if (account.contains('PayPal')) return Icons.payment_outlined;
-    if (account.contains('Business')) return Icons.business_center_outlined;
-    if (account.contains('USD')) return Icons.attach_money;
-    return Icons.credit_card_outlined;
+  String _getAccountIconId(String accountName) {
+    if (accountName.isEmpty) return 'wallet';
+    final acc = _accounts.firstWhere(
+      (a) => a.name == accountName,
+      orElse: () => AccountModel(name: accountName, currency: 'EUR'),
+    );
+    if (acc.icon != null && acc.icon!.isNotEmpty) {
+      return acc.icon!;
+    }
+    return IconCatalog.suggestIconForName(accountName);
+  }
+
+  Color _getAccountColor(String accountName) {
+    if (accountName.isEmpty) return const Color(0xFF818CF8);
+    final acc = _accounts.firstWhere(
+      (a) => a.name == accountName,
+      orElse: () => AccountModel(name: accountName, currency: 'EUR'),
+    );
+    if (acc.color != null && acc.color!.isNotEmpty) {
+      return ColorCatalog.fromHex(acc.color);
+    }
+    return ColorCatalog.suggestColorForAccount(accountName);
+  }
+
+  String _getCategoryIconId(String categoryName) {
+    if (categoryName.isEmpty) return 'tag';
+    final cat = _categories.firstWhere(
+      (c) => c.name == categoryName,
+      orElse: () => CategoryModel(name: categoryName),
+    );
+    if (_selectedSubcategory.isNotEmpty) {
+      final sub = cat.subcategoryItems.firstWhere(
+        (s) => s.name == _selectedSubcategory,
+        orElse: () => SubcategoryModel(name: _selectedSubcategory),
+      );
+      if (sub.icon != null && sub.icon!.isNotEmpty) {
+        return sub.icon!;
+      }
+    }
+    if (cat.icon != null && cat.icon!.isNotEmpty) {
+      return cat.icon!;
+    }
+    return IconCatalog.suggestIconForName(categoryName);
+  }
+
+  Color _getCategoryColor(String categoryName) {
+    if (categoryName.isEmpty) return const Color(0xFF6366F1);
+    final cat = _categories.firstWhere(
+      (c) => c.name == categoryName,
+      orElse: () => CategoryModel(name: categoryName),
+    );
+    if (_selectedSubcategory.isNotEmpty) {
+      final sub = cat.subcategoryItems.firstWhere(
+        (s) => s.name == _selectedSubcategory,
+        orElse: () => SubcategoryModel(name: _selectedSubcategory),
+      );
+      if (sub.color != null && sub.color!.isNotEmpty) {
+        return ColorCatalog.fromHex(sub.color);
+      }
+    }
+    if (cat.color != null && cat.color!.isNotEmpty) {
+      return ColorCatalog.fromHex(cat.color);
+    }
+    return ColorCatalog.suggestColorForName(categoryName);
   }
 
   Future<void> _pickDate() async {
@@ -239,10 +286,12 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     final isSelected = acc.name == _selectedAccount;
                     final isCustom = isCustomAccount && acc.name == _selectedAccount;
                     final currencyLabel = acc.currency == 'USD' ? 'USD (\$)' : 'EUR (€)';
+                    final accColor = _getAccountColor(acc.name);
+                    final accIconId = _getAccountIconId(acc.name);
 
                     return Material(
                       color: isSelected
-                          ? const Color(0xFF6366F1).withOpacity(0.2)
+                          ? accColor.withOpacity(0.2)
                           : const Color(0xFF0F172A),
                       borderRadius: BorderRadius.circular(14),
                       child: InkWell(
@@ -256,7 +305,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
                               color: isSelected
-                                  ? const Color(0xFF6366F1)
+                                  ? accColor
                                   : (isCustom ? const Color(0xFFF59E0B) : const Color(0xFF334155)),
                               width: isSelected ? 2 : 1,
                             ),
@@ -265,12 +314,12 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(
-                                _getAccountIcon(acc.name),
+                              AppIcon(
+                                iconId: accIconId,
                                 size: 22,
                                 color: isSelected
-                                    ? const Color(0xFF818CF8)
-                                    : (isCustom ? const Color(0xFFF59E0B) : Colors.white70),
+                                    ? accColor
+                                    : (isCustom ? const Color(0xFFF59E0B) : accColor.withOpacity(0.85)),
                               ),
                               const SizedBox(height: 6),
                               Text(
@@ -410,16 +459,19 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                   final isCatSelected = cat.name == _selectedCategory;
                                   final isCustom = isCustomCategory && cat.name == _selectedCategory;
 
+                                  final catColor = _getCategoryColor(cat.name);
+                                  final catIconId = _getCategoryIconId(cat.name);
+
                                   return Container(
                                     decoration: BoxDecoration(
                                       color: isCatSelected
-                                          ? const Color(0xFF312E81).withOpacity(0.4)
+                                          ? catColor.withOpacity(0.18)
                                           : const Color(0xFF0F172A),
                                       borderRadius: BorderRadius.circular(12),
                                       border: Border.all(
                                         color: isCatSelected
-                                            ? const Color(0xFF6366F1)
-                                            : const Color(0xFF334155),
+                                            ? catColor
+                                            : catColor.withOpacity(0.25),
                                         width: isCatSelected ? 1.5 : 1.0,
                                       ),
                                     ),
@@ -428,13 +480,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                       child: ExpansionTile(
                                         initiallyExpanded: isCatSelected,
                                         leading: CircleAvatar(
-                                          backgroundColor: isCatSelected
-                                              ? const Color(0xFF6366F1)
-                                              : const Color(0xFF1E293B),
-                                          child: Icon(
-                                            Icons.folder_outlined,
-                                            size: 18,
-                                            color: isCatSelected ? Colors.white : Colors.white70,
+                                          backgroundColor: catColor.withOpacity(0.2),
+                                          child: AppIcon(
+                                            iconId: catIconId,
+                                            size: 19,
+                                            color: catColor,
                                           ),
                                         ),
                                         title: Text(
@@ -471,7 +521,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                               const Icon(Icons.expand_more, color: Colors.white54, size: 20),
                                           ],
                                         ),
-                                        children: cat.subcategories.isEmpty
+                                        children: cat.subcategoryItems.isEmpty
                                             ? []
                                             : [
                                                 Padding(
@@ -479,22 +529,31 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                                   child: Wrap(
                                                     spacing: 8,
                                                     runSpacing: 6,
-                                                    children: cat.subcategories.map((sub) {
-                                                      final isSubSelected = isCatSelected && sub == _selectedSubcategory;
+                                                    children: cat.subcategoryItems.map((subItem) {
+                                                      final isSubSelected = isCatSelected && subItem.name == _selectedSubcategory;
+                                                      final subColor = subItem.color != null && subItem.color!.isNotEmpty
+                                                          ? ColorCatalog.fromHex(subItem.color)
+                                                          : catColor.withOpacity(0.85);
+                                                      final subIconId = subItem.icon;
+
                                                       return ChoiceChip(
-                                                        label: Text(sub),
+                                                        avatar: subIconId != null && subIconId.isNotEmpty
+                                                            ? AppIcon(iconId: subIconId, size: 14, color: isSubSelected ? Colors.white : subColor)
+                                                            : null,
+                                                        label: Text(subItem.name),
                                                         selected: isSubSelected,
-                                                        selectedColor: const Color(0xFF4F46E5),
-                                                        backgroundColor: const Color(0xFF1E293B),
+                                                        selectedColor: subColor,
+                                                        backgroundColor: subColor.withOpacity(0.18),
+                                                        side: BorderSide(color: subColor.withOpacity(0.5)),
                                                         labelStyle: TextStyle(
                                                           fontSize: 12,
-                                                          color: isSubSelected ? Colors.white : Colors.white70,
+                                                          color: isSubSelected ? Colors.white : Colors.white.withOpacity(0.9),
                                                           fontWeight: isSubSelected ? FontWeight.bold : FontWeight.normal,
                                                         ),
                                                         onSelected: (val) {
                                                           setState(() {
                                                             _selectedCategory = cat.name;
-                                                            _selectedSubcategory = sub;
+                                                            _selectedSubcategory = subItem.name;
                                                           });
                                                           Navigator.pop(ctx);
                                                         },
@@ -595,7 +654,17 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               final cat = catController.text.trim();
               final sub = subcatController.text.trim();
               if (cat.isNotEmpty) {
-                await widget.repository.registerCategory(category: cat, subcategory: sub.isNotEmpty ? sub : null);
+                final assignedColor = ColorCatalog.baseColors[_categories.length % ColorCatalog.baseColors.length];
+                await widget.repository.registerCategory(
+                  category: cat,
+                  subcategory: sub.isNotEmpty ? sub : null,
+                  icon: IconCatalog.suggestIconForName(cat),
+                  color: assignedColor,
+                  subcategoryIcon: sub.isNotEmpty ? IconCatalog.suggestIconForName(sub) : null,
+                  subcategoryColor: sub.isNotEmpty
+                      ? ColorCatalog.toHex(ColorCatalog.generateSubcategoryShades(ColorCatalog.fromHex(assignedColor))[2])
+                      : null,
+                );
                 await _loadData();
                 setState(() {
                   _selectedCategory = cat;
@@ -653,19 +722,70 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     }
   }
 
-  Future<void> _saveTransaction() async {
+  void _showError(String message, {SnackBarAction? action}) {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: const Color(0xFFEF4444),
+        duration: const Duration(seconds: 4),
+        content: Text(message),
+        action: action,
+      ),
+    );
+  }
+
+  void _handleBack() {
     final amountVal = double.tryParse(_amountString);
-    if (amountVal == null || amountVal <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Будь ласка, введіть суму більше 0')),
+    final hasAccount = _selectedAccount.trim().isNotEmpty;
+    final hasCategory = _selectedCategory.trim().isNotEmpty;
+
+    // Block exit if amount is entered but account or category is missing
+    if (amountVal != null && amountVal > 0 && (!hasAccount || !hasCategory)) {
+      String missing = '';
+      if (!hasAccount && !hasCategory) {
+        missing = 'рахунок та категорію';
+      } else if (!hasAccount) {
+        missing = 'рахунок';
+      } else {
+        missing = 'категорію';
+      }
+
+      _showError(
+        'Додайте $missing!',
+        action: SnackBarAction(
+          label: 'Скасувати запис',
+          textColor: Colors.white,
+          onPressed: () => Navigator.pop(context, false),
+        ),
       );
       return;
     }
 
-    if (_selectedCategory.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Оберіть або створіть категорію')),
-      );
+    Navigator.pop(context, false);
+  }
+
+  Future<void> _saveTransaction() async {
+    final amountVal = double.tryParse(_amountString);
+    if (amountVal == null || amountVal <= 0) {
+      _showError('Введіть суму більше 0');
+      return;
+    }
+
+    final hasAccount = _selectedAccount.trim().isNotEmpty;
+    final hasCategory = _selectedCategory.trim().isNotEmpty;
+
+    if (!hasAccount && !hasCategory) {
+      _showError('Додайте рахунок та категорію');
+      return;
+    }
+
+    if (!hasAccount) {
+      _showError('Додайте рахунок');
+      return;
+    }
+
+    if (!hasCategory) {
+      _showError('Додайте категорію');
       return;
     }
 
@@ -707,274 +827,482 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     }
   }
 
-  Widget _buildSelectorCard({
-    required IconData icon,
-    required String label,
-    required String value,
-    required VoidCallback onTap,
-    bool hasValue = true,
-  }) {
-    return Material(
-      color: const Color(0xFF1E293B),
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: Container(
-          height: 62,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          decoration: BoxDecoration(
-            border: Border.all(color: const Color(0xFF334155)),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Row(
-                children: [
-                  Icon(icon, size: 14, color: const Color(0xFF818CF8)),
-                  const SizedBox(width: 4),
-                  Text(
-                    label,
-                    style: const TextStyle(fontSize: 11, color: Colors.white54, fontWeight: FontWeight.w500),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 3),
-              Text(
-                value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: hasValue ? Colors.white : Colors.white38,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final categoryDisplay = _selectedCategory.isEmpty
-        ? 'Оберіть'
-        : (_selectedSubcategory.isNotEmpty
-            ? '$_selectedCategory • $_selectedSubcategory'
-            : _selectedCategory);
-
-    final noteDisplay = _noteController.text.trim().isEmpty
-        ? 'Додати'
-        : _noteController.text.trim();
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_isEditing
-            ? 'Редагувати запис'
-            : (_isExpense ? 'Нова витрата' : 'Новий прибуток')),
-        actions: [
-          if (_isEditing)
-            IconButton(
-              icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-              tooltip: 'Видалити запис',
-              onPressed: _confirmDeleteTransaction,
-            ),
-        ],
-      ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    return SingleChildScrollView(
-                      physics: const ClampingScrollPhysics(),
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                        child: IntrinsicHeight(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              // Compact Amount Display fitted snugly to font height (3x smaller height, enlarged font)
-                              Container(
-                                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 16),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF1E293B),
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
-                                    color: _isExpense
-                                        ? const Color(0xFFEF4444).withOpacity(0.4)
-                                        : const Color(0xFF10B981).withOpacity(0.4),
-                                    width: 1.5,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _handleBack();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: _handleBack,
+          ),
+          title: Text(_isEditing
+              ? 'Редагувати запис'
+              : (_isExpense ? 'Нова витрата' : 'Новий прибуток')),
+          actions: [
+            if (_isEditing)
+              IconButton(
+                icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                tooltip: 'Видалити запис',
+                onPressed: _confirmDeleteTransaction,
+              ),
+          ],
+        ),
+        body: _isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      return SingleChildScrollView(
+                        physics: const ClampingScrollPhysics(),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                          child: IntrinsicHeight(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                // Compact Amount Display fitted snugly to font height
+                                Container(
+                                  padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 16),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF1E293B),
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(
+                                      color: _isExpense
+                                          ? const Color(0xFFEF4444).withOpacity(0.4)
+                                          : const Color(0xFF10B981).withOpacity(0.4),
+                                      width: 1.5,
+                                    ),
                                   ),
-                                ),
-                                child: Center(
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                                      textBaseline: TextBaseline.alphabetic,
-                                      children: [
-                                        Text(
-                                          _amountString.isEmpty ? '0' : _amountString,
-                                          style: TextStyle(
-                                            fontSize: 78,
-                                            fontWeight: FontWeight.bold,
-                                            letterSpacing: -1,
-                                            color: _isExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981),
+                                  child: Center(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                                        textBaseline: TextBaseline.alphabetic,
+                                        children: [
+                                          Text(
+                                            _amountString.isEmpty ? '0' : _amountString,
+                                            style: TextStyle(
+                                              fontSize: 78,
+                                              fontWeight: FontWeight.bold,
+                                              letterSpacing: -1,
+                                              color: _isExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981),
+                                            ),
                                           ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Text(
-                                          _currency == 'EUR' ? '€' : '\$',
-                                          style: TextStyle(
-                                            fontSize: 38,
-                                            fontWeight: FontWeight.bold,
-                                            color: _isExpense
-                                                ? const Color(0xFFEF4444).withOpacity(0.8)
-                                                : const Color(0xFF10B981).withOpacity(0.8),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            _currency == 'EUR' ? '€' : '\$',
+                                            style: TextStyle(
+                                              fontSize: 38,
+                                              fontWeight: FontWeight.bold,
+                                              color: _isExpense
+                                                  ? const Color(0xFFEF4444).withOpacity(0.8)
+                                                  : const Color(0xFF10B981).withOpacity(0.8),
+                                            ),
                                           ),
-                                        ),
-                                      ],
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
 
-                              const Spacer(),
-
-                              // Date Selector Bar with Day Step Buttons
-                              Container(
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF1E293B),
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: const Color(0xFF334155)),
-                                ),
-                                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                                child: Row(
-                                  children: [
-                                    IconButton(
-                                      icon: const Icon(Icons.chevron_left, size: 22, color: Colors.white70),
-                                      tooltip: 'Попередній день',
-                                      onPressed: () {
-                                        setState(() {
-                                          _selectedDate = _selectedDate.subtract(const Duration(days: 1));
-                                        });
-                                      },
-                                    ),
-                                    Expanded(
-                                      child: InkWell(
-                                        onTap: _pickDate,
+                                // 3-Line Summary Card Under Amount Display: Account, Category, Comment
+                                Container(
+                                  margin: const EdgeInsets.only(top: 8),
+                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF1E293B),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(color: const Color(0xFF334155), width: 1),
+                                  ),
+                                  child: Column(
+                                    children: [
+                                      // Row 1: Selected Account
+                                      InkWell(
+                                        onTap: _showAccountPicker,
                                         borderRadius: BorderRadius.circular(8),
                                         child: Padding(
-                                          padding: const EdgeInsets.symmetric(vertical: 8.0),
+                                          padding: const EdgeInsets.symmetric(vertical: 4),
                                           child: Row(
-                                            mainAxisAlignment: MainAxisAlignment.center,
                                             children: [
-                                              const Icon(Icons.calendar_today_outlined, size: 16, color: Color(0xFF818CF8)),
-                                              const SizedBox(width: 8),
-                                              Text(
-                                                _formatDate(_selectedDate),
-                                                style: const TextStyle(
-                                                  fontSize: 14,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: Colors.white,
+                                              AppIcon(
+                                                iconId: _selectedAccount.isNotEmpty
+                                                    ? _getAccountIconId(_selectedAccount)
+                                                    : null,
+                                                fallback: Icons.account_balance_wallet_outlined,
+                                                size: 18,
+                                                color: _selectedAccount.isNotEmpty
+                                                    ? _getAccountColor(_selectedAccount)
+                                                    : Colors.amberAccent,
+                                              ),
+                                              const SizedBox(width: 10),
+                                              Expanded(
+                                                child: Text(
+                                                  _selectedAccount.isNotEmpty
+                                                      ? _selectedAccount
+                                                      : 'Оберіть рахунок',
+                                                  style: TextStyle(
+                                                    fontSize: 13.5,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: _selectedAccount.isNotEmpty
+                                                        ? Colors.white
+                                                        : Colors.amberAccent,
+                                                  ),
                                                 ),
                                               ),
+                                              if (_selectedAccount.isNotEmpty)
+                                                Container(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                                  decoration: BoxDecoration(
+                                                    color: _getAccountColor(_selectedAccount).withOpacity(0.18),
+                                                    borderRadius: BorderRadius.circular(6),
+                                                  ),
+                                                  child: Text(
+                                                    _currency,
+                                                    style: TextStyle(
+                                                      fontSize: 11,
+                                                      fontWeight: FontWeight.bold,
+                                                      color: _getAccountColor(_selectedAccount),
+                                                    ),
+                                                  ),
+                                                )
+                                              else
+                                                const Icon(Icons.chevron_right, size: 16, color: Colors.white38),
                                             ],
                                           ),
                                         ),
                                       ),
+
+                                      const Divider(color: Color(0xFF334155), height: 10),
+
+                                      // Row 2: Selected Category
+                                      InkWell(
+                                        onTap: _showCategoryPicker,
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(vertical: 4),
+                                          child: Row(
+                                            children: [
+                                              AppIcon(
+                                                iconId: _selectedCategory.isNotEmpty
+                                                    ? _getCategoryIconId(_selectedCategory)
+                                                    : null,
+                                                fallback: Icons.category_outlined,
+                                                size: 18,
+                                                color: _selectedCategory.isNotEmpty
+                                                    ? _getCategoryColor(_selectedCategory)
+                                                    : Colors.amberAccent,
+                                              ),
+                                              const SizedBox(width: 10),
+                                              Expanded(
+                                                child: Row(
+                                                  children: [
+                                                    Flexible(
+                                                      child: Text(
+                                                        _selectedCategory.isNotEmpty
+                                                            ? _selectedCategory
+                                                            : 'Оберіть категорію',
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow.ellipsis,
+                                                        style: TextStyle(
+                                                          fontSize: 13.5,
+                                                          fontWeight: FontWeight.w600,
+                                                          color: _selectedCategory.isNotEmpty
+                                                              ? Colors.white
+                                                              : Colors.amberAccent,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    if (_selectedSubcategory.isNotEmpty) ...[
+                                                      const SizedBox(width: 6),
+                                                      Container(
+                                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                                        decoration: BoxDecoration(
+                                                          color: _getCategoryColor(_selectedCategory).withOpacity(0.2),
+                                                          borderRadius: BorderRadius.circular(4),
+                                                          border: Border.all(
+                                                            color: _getCategoryColor(_selectedCategory).withOpacity(0.4),
+                                                          ),
+                                                        ),
+                                                        child: Text(
+                                                          _selectedSubcategory,
+                                                          style: TextStyle(
+                                                            fontSize: 11,
+                                                            color: _getCategoryColor(_selectedCategory),
+                                                            fontWeight: FontWeight.w600,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ],
+                                                ),
+                                              ),
+                                              const Icon(Icons.chevron_right, size: 16, color: Colors.white38),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+
+                                      // Row 3: Comment (Only if comment is added!)
+                                      if (_noteController.text.trim().isNotEmpty) ...[
+                                        const Divider(color: Color(0xFF334155), height: 10),
+                                        InkWell(
+                                          onTap: _showNoteDialog,
+                                          borderRadius: BorderRadius.circular(8),
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(vertical: 4),
+                                            child: Row(
+                                              children: [
+                                                const Icon(
+                                                  Icons.chat_bubble_outline,
+                                                  size: 16,
+                                                  color: Color(0xFF818CF8),
+                                                ),
+                                                const SizedBox(width: 10),
+                                                Expanded(
+                                                  child: Text(
+                                                    _noteController.text.trim(),
+                                                    maxLines: 2,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: const TextStyle(
+                                                      fontSize: 12.5,
+                                                      color: Colors.white70,
+                                                      fontWeight: FontWeight.w500,
+                                                    ),
+                                                  ),
+                                                ),
+                                                IconButton(
+                                                  icon: const Icon(Icons.close, size: 15, color: Colors.white38),
+                                                  padding: EdgeInsets.zero,
+                                                  constraints: const BoxConstraints(),
+                                                  onPressed: () => setState(() => _noteController.clear()),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+
+                                const Spacer(),
+
+                                // Date Selector Bar with Day Step Buttons
+                                Container(
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF1E293B),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(color: const Color(0xFF334155)),
+                                  ),
+                                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                                  child: Row(
+                                    children: [
+                                      IconButton(
+                                        icon: const Icon(Icons.chevron_left, size: 22, color: Colors.white70),
+                                        tooltip: 'Попередній день',
+                                        onPressed: () {
+                                          setState(() {
+                                            _selectedDate = _selectedDate.subtract(const Duration(days: 1));
+                                          });
+                                        },
+                                      ),
+                                      Expanded(
+                                        child: InkWell(
+                                          onTap: _pickDate,
+                                          borderRadius: BorderRadius.circular(8),
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(vertical: 8.0),
+                                            child: Row(
+                                              mainAxisAlignment: MainAxisAlignment.center,
+                                              children: [
+                                                const Icon(Icons.calendar_today_outlined, size: 16, color: Color(0xFF818CF8)),
+                                                const SizedBox(width: 8),
+                                                Text(
+                                                  _formatDate(_selectedDate),
+                                                  style: const TextStyle(
+                                                    fontSize: 14,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: Colors.white,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      IconButton(
+                                        icon: const Icon(Icons.chevron_right, size: 22, color: Colors.white70),
+                                        tooltip: 'Наступний день',
+                                        onPressed: () {
+                                          setState(() {
+                                            _selectedDate = _selectedDate.add(const Duration(days: 1));
+                                          });
+                                        },
+                                      ),
+                                    ],
+                                  ),
+                                ),
+
+                                const SizedBox(height: 10),
+
+                                // Three Icon-Only Action Buttons: Account, Category, Comment
+                                Row(
+                                  children: [
+                                    // Account Icon Button
+                                    Expanded(
+                                      child: Material(
+                                        color: const Color(0xFF1E293B),
+                                        borderRadius: BorderRadius.circular(12),
+                                        child: InkWell(
+                                          borderRadius: BorderRadius.circular(12),
+                                          onTap: _showAccountPicker,
+                                          child: Container(
+                                            height: 48,
+                                            decoration: BoxDecoration(
+                                              borderRadius: BorderRadius.circular(12),
+                                              border: Border.all(
+                                                color: _selectedAccount.isNotEmpty
+                                                    ? _getAccountColor(_selectedAccount).withOpacity(0.5)
+                                                    : const Color(0xFF334155),
+                                                width: _selectedAccount.isNotEmpty ? 1.5 : 1,
+                                              ),
+                                            ),
+                                            child: Center(
+                                              child: AppIcon(
+                                                iconId: _selectedAccount.isNotEmpty
+                                                    ? _getAccountIconId(_selectedAccount)
+                                                    : null,
+                                                fallback: Icons.account_balance_wallet_outlined,
+                                                size: 22,
+                                                color: _selectedAccount.isNotEmpty
+                                                    ? _getAccountColor(_selectedAccount)
+                                                    : Colors.white54,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
                                     ),
-                                    IconButton(
-                                      icon: const Icon(Icons.chevron_right, size: 22, color: Colors.white70),
-                                      tooltip: 'Наступний день',
-                                      onPressed: () {
-                                        setState(() {
-                                          _selectedDate = _selectedDate.add(const Duration(days: 1));
-                                        });
-                                      },
+                                    const SizedBox(width: 8),
+                                    // Category Icon Button
+                                    Expanded(
+                                      child: Material(
+                                        color: const Color(0xFF1E293B),
+                                        borderRadius: BorderRadius.circular(12),
+                                        child: InkWell(
+                                          borderRadius: BorderRadius.circular(12),
+                                          onTap: _showCategoryPicker,
+                                          child: Container(
+                                            height: 48,
+                                            decoration: BoxDecoration(
+                                              borderRadius: BorderRadius.circular(12),
+                                              border: Border.all(
+                                                color: _selectedCategory.isNotEmpty
+                                                    ? _getCategoryColor(_selectedCategory).withOpacity(0.5)
+                                                    : const Color(0xFF334155),
+                                                width: _selectedCategory.isNotEmpty ? 1.5 : 1,
+                                              ),
+                                            ),
+                                            child: Center(
+                                              child: AppIcon(
+                                                iconId: _selectedCategory.isNotEmpty
+                                                    ? _getCategoryIconId(_selectedCategory)
+                                                    : null,
+                                                fallback: Icons.category_outlined,
+                                                size: 22,
+                                                color: _selectedCategory.isNotEmpty
+                                                    ? _getCategoryColor(_selectedCategory)
+                                                    : Colors.white54,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    // Comment / Note Icon Button
+                                    Expanded(
+                                      child: Material(
+                                        color: const Color(0xFF1E293B),
+                                        borderRadius: BorderRadius.circular(12),
+                                        child: InkWell(
+                                          borderRadius: BorderRadius.circular(12),
+                                          onTap: _showNoteDialog,
+                                          child: Container(
+                                            height: 48,
+                                            decoration: BoxDecoration(
+                                              borderRadius: BorderRadius.circular(12),
+                                              border: Border.all(
+                                                color: _noteController.text.trim().isNotEmpty
+                                                    ? const Color(0xFF818CF8).withOpacity(0.6)
+                                                    : const Color(0xFF334155),
+                                                width: _noteController.text.trim().isNotEmpty ? 1.5 : 1,
+                                              ),
+                                            ),
+                                            child: Center(
+                                              child: Icon(
+                                                _noteController.text.trim().isNotEmpty
+                                                    ? Icons.chat_bubble
+                                                    : Icons.chat_bubble_outline,
+                                                size: 21,
+                                                color: _noteController.text.trim().isNotEmpty
+                                                    ? const Color(0xFF818CF8)
+                                                    : Colors.white54,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
                                     ),
                                   ],
                                 ),
-                              ),
 
-                              const SizedBox(height: 10),
+                                const SizedBox(height: 10),
 
-                              // Three Buttons Above Numpad: Account, Category, Comment
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: _buildSelectorCard(
-                                      icon: _getAccountIcon(_selectedAccount),
-                                      label: 'Рахунок',
-                                      value: _selectedAccount,
-                                      onTap: _showAccountPicker,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: _buildSelectorCard(
-                                      icon: Icons.folder_outlined,
-                                      label: 'Категорія',
-                                      value: categoryDisplay,
-                                      onTap: _showCategoryPicker,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: _buildSelectorCard(
-                                      icon: Icons.edit_note,
-                                      label: 'Коментар',
-                                      value: noteDisplay,
-                                      hasValue: _noteController.text.trim().isNotEmpty,
-                                      onTap: _showNoteDialog,
-                                    ),
-                                  ),
-                                ],
-                              ),
-
-                              const SizedBox(height: 10),
-
-                              // Numpad at the bottom
-                              NumpadWidget(
-                                onKeyPress: _onNumpadPress,
-                                onDelete: _onNumpadDelete,
-                                onClear: _onNumpadClear,
-                              ),
-
-                              const SizedBox(height: 10),
-
-                              // Submit Button
-                              ElevatedButton(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: _isExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981),
-                                  padding: const EdgeInsets.symmetric(vertical: 14),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                                // Numpad at the bottom
+                                NumpadWidget(
+                                  onKeyPress: _onNumpadPress,
+                                  onDelete: _onNumpadDelete,
+                                  onClear: _onNumpadClear,
                                 ),
-                                onPressed: _saveTransaction,
-                                child: Text(
-                                  _isEditing
-                                      ? 'Зберегти зміни'
-                                      : (_isExpense ? 'Записати витрату' : 'Записати прибуток'),
-                                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+
+                                const SizedBox(height: 10),
+
+                                // Submit Button
+                                ElevatedButton(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: _isExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981),
+                                    padding: const EdgeInsets.symmetric(vertical: 14),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                                  ),
+                                  onPressed: _saveTransaction,
+                                  child: Text(
+                                    _isEditing
+                                        ? 'Зберегти зміни'
+                                        : (_isExpense ? 'Записати витрату' : 'Записати прибуток'),
+                                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                    );
-                  },
+                      );
+                    },
+                  ),
                 ),
               ),
-            ),
+      ),
     );
   }
 }

@@ -1,23 +1,32 @@
 import 'package:flutter/material.dart';
 import '../models/account_model.dart';
+import '../models/category_model.dart';
 import '../models/monthly_budget.dart';
 import '../models/transaction_item.dart';
 import '../models/transfer_item.dart';
 import '../services/budget_repository_interface.dart';
+import '../services/color_catalog.dart';
+import '../services/icon_catalog.dart';
+import '../widgets/app_icon.dart';
 import 'accounts_screen.dart';
 import 'add_transaction_screen.dart';
 import 'add_transfer_screen.dart';
 import 'categories_screen.dart';
+import 'settings_dialog.dart';
 
 class _AccountDisplayItem {
   final String name;
   final double balance;
   final String currency;
+  final String? icon;
+  final String? color;
 
   _AccountDisplayItem({
     required this.name,
     required this.balance,
     required this.currency,
+    this.icon,
+    this.color,
   });
 }
 
@@ -56,6 +65,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String _selectedMonthId = '2026-10';
   MonthlyBudget? _currentBudget;
   List<AccountModel> _userAccounts = [];
+  List<CategoryModel> _userCategories = [];
   bool _isLoading = true;
 
   @override
@@ -94,9 +104,14 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() => _isLoading = true);
     final months = await widget.repository.listAvailableMonths();
     final accounts = await widget.repository.loadAccounts();
+    final categories = await widget.repository.loadCategories();
+    final customIcons = await widget.repository.loadCustomIcons();
+    IconCatalog.registerCustomIcons(customIcons);
+
     setState(() {
       _availableMonths = months;
       _userAccounts = accounts;
+      _userCategories = categories;
       if (_availableMonths.isNotEmpty && !_availableMonths.contains(_selectedMonthId)) {
         _selectedMonthId = _availableMonths.first;
       }
@@ -108,10 +123,15 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() => _isLoading = true);
     final budget = await widget.repository.loadMonth(monthId);
     final accounts = await widget.repository.loadAccounts();
+    final categories = await widget.repository.loadCategories();
+    final customIcons = await widget.repository.loadCustomIcons();
+    IconCatalog.registerCustomIcons(customIcons);
+
     setState(() {
       _selectedMonthId = monthId;
       _currentBudget = budget;
       _userAccounts = accounts;
+      _userCategories = categories;
       _isLoading = false;
     });
   }
@@ -142,6 +162,8 @@ class _HomeScreenState extends State<HomeScreen> {
         name: acc.name,
         balance: bal,
         currency: acc.currency,
+        icon: acc.icon,
+        color: acc.color,
       ));
       addedNames.add(acc.name);
     }
@@ -293,6 +315,24 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: const Icon(Icons.refresh),
             tooltip: 'Оновити дані з файлів',
             onPressed: () => _loadMonthData(_selectedMonthId),
+          ),
+          IconButton(
+            icon: const Icon(Icons.folder_special_outlined),
+            tooltip: 'Папка даних та налаштування',
+            onPressed: () async {
+              final changed = await SettingsDialog.show(context, repository: widget.repository);
+              if (changed == true) {
+                await _initData();
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      backgroundColor: Color(0xFF10B981),
+                      content: Text('Папку з даними успішно змінено та оновлено!'),
+                    ),
+                  );
+                }
+              }
+            },
           ),
         ],
       ),
@@ -464,28 +504,43 @@ class _HomeScreenState extends State<HomeScreen> {
                             itemBuilder: (context, index) {
                               final item = items[index];
                               final currSymbol = item.currency == 'USD' ? '\$' : '€';
+                              final accColor = item.color != null && item.color!.isNotEmpty
+                                  ? ColorCatalog.fromHex(item.color)
+                                  : ColorCatalog.suggestColorForAccount(item.name);
+                              final accIconId = item.icon != null && item.icon!.isNotEmpty
+                                  ? item.icon!
+                                  : IconCatalog.suggestIconForName(item.name);
+
                               return Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
                                 decoration: BoxDecoration(
                                   color: const Color(0xFF1E293B),
                                   borderRadius: BorderRadius.circular(9),
-                                  border: Border.all(color: Colors.white.withOpacity(0.06)),
+                                  border: Border.all(color: accColor.withOpacity(0.28)),
                                 ),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    Text(
-                                      item.name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 11.5,
-                                        color: Colors.white70,
-                                        fontWeight: FontWeight.w500,
-                                      ),
+                                    Row(
+                                      children: [
+                                        AppIcon(iconId: accIconId, size: 12.5, color: accColor),
+                                        const SizedBox(width: 4),
+                                        Expanded(
+                                          child: Text(
+                                            item.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              color: Colors.white70,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                    const SizedBox(height: 4),
+                                    const SizedBox(height: 3),
                                     FittedBox(
                                       fit: BoxFit.scaleDown,
                                       alignment: Alignment.centerLeft,
@@ -493,7 +548,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                         '${item.balance.toStringAsFixed(2)} $currSymbol',
                                         style: const TextStyle(
                                           fontWeight: FontWeight.bold,
-                                          fontSize: 13.5,
+                                          fontSize: 13,
                                           color: Colors.white,
                                         ),
                                       ),
@@ -720,6 +775,29 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildTransferCard(TransferItem tr, int index) {
     final curr = tr.currency == 'USD' ? '\$' : '€';
 
+    final fromAcc = _userAccounts.firstWhere(
+      (a) => a.name == tr.fromAccount,
+      orElse: () => AccountModel(name: tr.fromAccount, currency: tr.currency),
+    );
+    final toAcc = _userAccounts.firstWhere(
+      (a) => a.name == tr.toAccount,
+      orElse: () => AccountModel(name: tr.toAccount, currency: tr.currency),
+    );
+
+    final fromColor = fromAcc.color != null && fromAcc.color!.isNotEmpty
+        ? ColorCatalog.fromHex(fromAcc.color)
+        : const Color(0xFF60A5FA);
+    final fromIconId = fromAcc.icon != null && fromAcc.icon!.isNotEmpty
+        ? fromAcc.icon!
+        : IconCatalog.suggestIconForName(fromAcc.name);
+
+    final toColor = toAcc.color != null && toAcc.color!.isNotEmpty
+        ? ColorCatalog.fromHex(toAcc.color)
+        : const Color(0xFF60A5FA);
+    final toIconId = toAcc.icon != null && toAcc.icon!.isNotEmpty
+        ? toAcc.icon!
+        : IconCatalog.suggestIconForName(toAcc.name);
+
     return Card(
       margin: const EdgeInsets.only(bottom: 6),
       shape: RoundedRectangleBorder(
@@ -760,6 +838,8 @@ class _HomeScreenState extends State<HomeScreen> {
             Expanded(
               child: Row(
                 children: [
+                  AppIcon(iconId: fromIconId, size: 13, color: fromColor),
+                  const SizedBox(width: 4),
                   Flexible(
                     child: Text(
                       tr.fromAccount,
@@ -769,9 +849,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 4.0),
+                    padding: EdgeInsets.symmetric(horizontal: 5.0),
                     child: Icon(Icons.arrow_forward, size: 14, color: Color(0xFF60A5FA)),
                   ),
+                  if (tr.toAccount == '-')
+                    const Icon(Icons.block, size: 13, color: Colors.amberAccent)
+                  else
+                    AppIcon(iconId: toIconId, size: 13, color: toColor),
+                  const SizedBox(width: 4),
                   Flexible(
                     child: Text(
                       tr.toAccount == '-' ? '(без рахунку)' : tr.toAccount,
@@ -834,6 +919,42 @@ class _HomeScreenState extends State<HomeScreen> {
     final curr = tx.currency == 'USD' ? '\$' : '€';
     final isExpense = tx.isExpense;
 
+    final category = _userCategories.firstWhere(
+      (c) => c.name == tx.category,
+      orElse: () => CategoryModel(name: tx.category),
+    );
+    final subcategory = category.subcategoryItems.firstWhere(
+      (s) => s.name == tx.subcategory,
+      orElse: () => SubcategoryModel(name: tx.subcategory),
+    );
+    final account = _userAccounts.firstWhere(
+      (a) => a.name == tx.account,
+      orElse: () => AccountModel(name: tx.account, currency: tx.currency),
+    );
+
+    final hasSubColor = subcategory.color != null && subcategory.color!.isNotEmpty;
+    final hasCatColor = category.color != null && category.color!.isNotEmpty;
+    final iconColor = hasSubColor
+        ? ColorCatalog.fromHex(subcategory.color)
+        : hasCatColor
+            ? ColorCatalog.fromHex(category.color)
+            : ColorCatalog.suggestColorForName(tx.subcategory.isNotEmpty ? tx.subcategory : category.name);
+
+    final hasSubIcon = subcategory.icon != null && subcategory.icon!.isNotEmpty;
+    final hasCatIcon = category.icon != null && category.icon!.isNotEmpty;
+    final txIconId = hasSubIcon
+        ? subcategory.icon!
+        : hasCatIcon
+            ? category.icon!
+            : IconCatalog.suggestIconForName(tx.subcategory.isNotEmpty ? tx.subcategory : category.name);
+
+    final accColor = account.color != null && account.color!.isNotEmpty
+        ? ColorCatalog.fromHex(account.color)
+        : ColorCatalog.suggestColorForAccount(account.name);
+    final accIconId = account.icon != null && account.icon!.isNotEmpty
+        ? account.icon!
+        : IconCatalog.suggestIconForName(account.name);
+
     return Card(
       margin: const EdgeInsets.only(bottom: 6),
       child: ListTile(
@@ -855,11 +976,12 @@ class _HomeScreenState extends State<HomeScreen> {
           }
         },
         leading: CircleAvatar(
-          backgroundColor: isExpense ? const Color(0xFFEF4444).withOpacity(0.15) : const Color(0xFF10B981).withOpacity(0.15),
-          child: Icon(
-            isExpense ? Icons.arrow_downward : Icons.arrow_upward,
-            color: isExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981),
-            size: 18,
+          backgroundColor: iconColor.withOpacity(0.18),
+          child: AppIcon(
+            iconId: txIconId,
+            color: iconColor,
+            size: 20,
+            fallback: (isExpense ? Icons.arrow_downward : Icons.arrow_upward),
           ),
         ),
         title: Row(
@@ -885,14 +1007,33 @@ class _HomeScreenState extends State<HomeScreen> {
             Text(tx.date, style: const TextStyle(fontSize: 12, color: Colors.white54)),
             if (tx.subcategory.isNotEmpty) ...[
               const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF334155),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(tx.subcategory, style: const TextStyle(fontSize: 11, color: Colors.white70)),
-              ),
+              () {
+                final subColor = subcategory.color != null && subcategory.color!.isNotEmpty
+                    ? ColorCatalog.fromHex(subcategory.color)
+                    : iconColor.withOpacity(0.85);
+                final subIconId = subcategory.icon;
+                return Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                  decoration: BoxDecoration(
+                    color: subColor.withOpacity(0.18),
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(color: subColor.withOpacity(0.45)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (subIconId != null && subIconId.isNotEmpty) ...[
+                        AppIcon(iconId: subIconId, size: 11, color: subColor),
+                        const SizedBox(width: 3),
+                      ],
+                      Text(
+                        tx.subcategory,
+                        style: TextStyle(fontSize: 11, color: Colors.white.withOpacity(0.9), fontWeight: FontWeight.w500),
+                      ),
+                    ],
+                  ),
+                );
+              }(),
             ],
             if (tx.note.isNotEmpty) ...[
               const SizedBox(width: 6),
@@ -906,13 +1047,23 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
             const Spacer(),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
               decoration: BoxDecoration(
-                color: const Color(0xFF1E293B),
+                color: accColor.withOpacity(0.15),
                 borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: Colors.white24),
+                border: Border.all(color: accColor.withOpacity(0.4)),
               ),
-              child: Text(tx.account, style: const TextStyle(fontSize: 10, color: Colors.white70)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppIcon(iconId: accIconId, size: 11, color: accColor),
+                  const SizedBox(width: 4),
+                  Text(
+                    tx.account,
+                    style: TextStyle(fontSize: 10.5, color: Colors.white.withOpacity(0.9), fontWeight: FontWeight.w500),
+                  ),
+                ],
+              ),
             ),
           ],
         ),

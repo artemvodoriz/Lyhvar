@@ -3,6 +3,9 @@ import 'package:intl/intl.dart';
 import '../models/account_model.dart';
 import '../models/transfer_item.dart';
 import '../services/budget_repository_interface.dart';
+import '../services/color_catalog.dart';
+import '../services/icon_catalog.dart';
+import '../widgets/app_icon.dart';
 import '../widgets/numpad_widget.dart';
 
 /// Screen for adding and editing account-to-account fund transfers or debt settlements.
@@ -83,6 +86,28 @@ class _AddTransferScreenState extends State<AddTransferScreen> {
     setState(() {
       _selectedCurrency = acc.currency;
     });
+  }
+
+  String _getAccountIconId(String accountName) {
+    final acc = _accounts.firstWhere(
+      (a) => a.name == accountName,
+      orElse: () => AccountModel(name: accountName, currency: 'EUR'),
+    );
+    if (acc.icon != null && acc.icon!.isNotEmpty) {
+      return acc.icon!;
+    }
+    return IconCatalog.suggestIconForName(accountName);
+  }
+
+  Color _getAccountColor(String accountName) {
+    final acc = _accounts.firstWhere(
+      (a) => a.name == accountName,
+      orElse: () => AccountModel(name: accountName, currency: 'EUR'),
+    );
+    if (acc.color != null && acc.color!.isNotEmpty) {
+      return ColorCatalog.fromHex(acc.color);
+    }
+    return const Color(0xFF3B82F6);
   }
 
   void _onNumpadPress(String key) {
@@ -209,6 +234,8 @@ class _AddTransferScreenState extends State<AddTransferScreen> {
                     itemBuilder: (context, index) {
                       final acc = _accounts[index];
                       final isSelected = isFrom ? (_fromAccount == acc.name) : (_toAccount == acc.name);
+                      final accColor = _getAccountColor(acc.name);
+                      final accIconId = _getAccountIconId(acc.name);
 
                       return InkWell(
                         onTap: () {
@@ -226,24 +253,33 @@ class _AddTransferScreenState extends State<AddTransferScreen> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                           decoration: BoxDecoration(
-                            color: isSelected ? const Color(0xFF3B82F6) : const Color(0xFF0F172A),
+                            color: isSelected ? accColor.withOpacity(0.25) : const Color(0xFF0F172A),
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
-                              color: isSelected ? Colors.white : Colors.white.withOpacity(0.08),
+                              color: isSelected ? accColor : accColor.withOpacity(0.3),
                               width: isSelected ? 1.5 : 1,
                             ),
                           ),
                           alignment: Alignment.center,
-                          child: Text(
-                            acc.name,
-                            textAlign: TextAlign.center,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                              fontSize: 12.5,
-                              color: isSelected ? Colors.white : Colors.white70,
-                            ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              AppIcon(iconId: accIconId, size: 13, color: isSelected ? Colors.white : accColor),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  acc.name,
+                                  textAlign: TextAlign.center,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                    fontSize: 12.0,
+                                    color: isSelected ? Colors.white : Colors.white70,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       );
@@ -571,18 +607,26 @@ class _AddTransferScreenState extends State<AddTransferScreen> {
                               decoration: BoxDecoration(
                                 color: const Color(0xFF1E293B),
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: Colors.white.withOpacity(0.08)),
+                                border: Border.all(color: _getAccountColor(_fromAccount).withOpacity(0.3)),
                               ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   const Text('Звідки:', style: TextStyle(fontSize: 10.5, color: Colors.white54)),
                                   const SizedBox(height: 3),
-                                  Text(
-                                    _fromAccount,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.white),
+                                  Row(
+                                    children: [
+                                      AppIcon(iconId: _getAccountIconId(_fromAccount), size: 14, color: _getAccountColor(_fromAccount)),
+                                      const SizedBox(width: 5),
+                                      Expanded(
+                                        child: Text(
+                                          _fromAccount,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.white),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
@@ -602,22 +646,37 @@ class _AddTransferScreenState extends State<AddTransferScreen> {
                               decoration: BoxDecoration(
                                 color: const Color(0xFF1E293B),
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: Colors.white.withOpacity(0.08)),
+                                border: Border.all(
+                                  color: _toAccount == '-'
+                                      ? Colors.amber.withOpacity(0.3)
+                                      : _getAccountColor(_toAccount).withOpacity(0.3),
+                                ),
                               ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   const Text('Куди:', style: TextStyle(fontSize: 10.5, color: Colors.white54)),
                                   const SizedBox(height: 3),
-                                  Text(
-                                    _toAccount == '-' ? '(без рахунку)' : _toAccount,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 13,
-                                      color: _toAccount == '-' ? Colors.amberAccent : Colors.white,
-                                    ),
+                                  Row(
+                                    children: [
+                                      if (_toAccount == '-')
+                                        const Icon(Icons.block, size: 14, color: Colors.amberAccent)
+                                      else
+                                        AppIcon(iconId: _getAccountIconId(_toAccount), size: 14, color: _getAccountColor(_toAccount)),
+                                      const SizedBox(width: 5),
+                                      Expanded(
+                                        child: Text(
+                                          _toAccount == '-' ? '(без рахунку)' : _toAccount,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 13,
+                                            color: _toAccount == '-' ? Colors.amberAccent : Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),

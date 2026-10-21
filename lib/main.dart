@@ -7,7 +7,7 @@ import 'services/budget_repository_interface.dart';
 import 'services/http_budget_repository.dart';
 import 'theme/app_theme.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   final IBudgetRepository repository;
@@ -16,7 +16,8 @@ void main() {
     repository = HttpBudgetRepository();
   } else {
     // When running natively (e.g. Android or macOS desktop), access local files directly
-    repository = BudgetRepository(budgetDir: Directory('budget_data'));
+    final budgetDir = await BudgetRepository.resolveInitialBudgetDir();
+    repository = BudgetRepository(budgetDir: budgetDir);
   }
 
   runApp(LyhvarApp(repository: repository));

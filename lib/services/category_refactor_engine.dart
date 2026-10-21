@@ -125,15 +125,20 @@ class CategoryRefactorEngine {
               if (clearSubcategories) {
                 item['subcategories'] = [];
               } else if (oldSubcategory != null && newSubcategory != null) {
-                final subs = (item['subcategories'] as List?)?.map((e) => e.toString()).toList() ?? [];
-                final idx = subs.indexOf(oldSubcategory);
-                if (idx != -1) {
-                  if (newSubcategory.isEmpty) {
-                    subs.removeAt(idx);
-                  } else {
-                    subs[idx] = newSubcategory;
+                final subs = item['subcategories'] as List? ?? [];
+                for (int i = 0; i < subs.length; i++) {
+                  final s = subs[i];
+                  final sName = s is Map ? s['name']?.toString() : s?.toString();
+                  if (sName == oldSubcategory) {
+                    if (newSubcategory.isEmpty) {
+                      subs.removeAt(i);
+                      i--;
+                    } else if (s is Map) {
+                      s['name'] = newSubcategory;
+                    } else {
+                      subs[i] = newSubcategory;
+                    }
                   }
-                  item['subcategories'] = subs;
                 }
               }
             }

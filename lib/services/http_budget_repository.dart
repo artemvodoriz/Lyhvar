@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../models/account_model.dart';
 import '../models/category_model.dart';
+import '../models/custom_svg_icon.dart';
 import '../models/monthly_budget.dart';
 import '../models/transaction_item.dart';
 import '../models/transfer_item.dart';
@@ -173,9 +174,22 @@ class HttpBudgetRepository implements IBudgetRepository {
   }
 
   @override
+  Future<void> saveCategories(List<CategoryModel> categories) async {
+    await http.post(
+      Uri.parse(_url('/api/categories')),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode(categories.map((c) => c.toJson()).toList()),
+    );
+  }
+
+  @override
   Future<void> registerCategory({
     required String category,
     String? subcategory,
+    String? icon,
+    String? color,
+    String? subcategoryIcon,
+    String? subcategoryColor,
   }) async {
     await http.post(
       Uri.parse(_url('/api/category')),
@@ -183,6 +197,10 @@ class HttpBudgetRepository implements IBudgetRepository {
       body: jsonEncode({
         'category': category,
         'subcategory': subcategory,
+        'icon': icon,
+        'color': color,
+        'subcategoryIcon': subcategoryIcon,
+        'subcategoryColor': subcategoryColor,
       }),
     );
   }
@@ -341,5 +359,80 @@ class HttpBudgetRepository implements IBudgetRepository {
         'openingBalance': openingBalance,
       }),
     );
+  }
+
+  @override
+  Future<List<CustomSvgIcon>> loadCustomIcons() async {
+    final res = await http.get(Uri.parse(_url('/api/custom-icons')));
+    if (res.statusCode == 200) {
+      final list = jsonDecode(utf8.decode(res.bodyBytes)) as List;
+      return list.map((e) => CustomSvgIcon.fromJson(e as Map<String, dynamic>)).toList();
+    }
+    return [];
+  }
+
+  @override
+  Future<void> saveCustomIcons(List<CustomSvgIcon> icons) async {
+    await http.post(
+      Uri.parse(_url('/api/custom-icons')),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode(icons.map((e) => e.toJson()).toList()),
+    );
+  }
+
+  @override
+  Future<String?> fetchSvgFromAddress(String address) async {
+    final trimmed = address.trim();
+    if (trimmed.isEmpty) return null;
+
+    try {
+      final uri = Uri.parse(_url('/api/fetch-svg')).replace(
+        queryParameters: {'url': trimmed},
+      );
+      final res = await http.get(uri);
+      if (res.statusCode == 200) {
+        final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+        if (data['success'] == true && data['svg'] != null) {
+          return data['svg'] as String;
+        }
+      }
+    } catch (_) {}
+
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      try {
+        final res = await http.get(Uri.parse(trimmed));
+        if (res.statusCode == 200) {
+          return res.body;
+        }
+      } catch (_) {}
+    }
+
+    return null;
+  }
+
+  @override
+  Future<String> getDataDirectory() async {
+    final res = await http.get(Uri.parse(_url('/api/settings')));
+    if (res.statusCode == 200) {
+      final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+      return data['dataDirectory'] as String? ?? '';
+    }
+    return '';
+  }
+
+  @override
+  Future<Map<String, dynamic>> setDataDirectory(String path) async {
+    final res = await http.post(
+      Uri.parse(_url('/api/settings')),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'dataDirectory': path}),
+    );
+    if (res.statusCode == 200) {
+      return jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+    }
+    return {
+      'success': false,
+      'error': 'Помилка сервера: ${res.statusCode}',
+    };
   }
 }

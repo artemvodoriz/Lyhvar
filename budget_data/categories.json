@@ -1,62 +1,151 @@
 [
   {
     "name": "Харчові та побутові продукти",
-    "subcategories": []
-  },
-  {
-    "name": "Jobcenter",
-    "subcategories": []
-  },
-  {
-    "name": "Квартплата",
-    "subcategories": []
-  },
-  {
-    "name": "Комунальні платежі",
+    "icon": "shopping_cart",
+    "color": "#F59E0B",
     "subcategories": [
-      "Електрика",
-      "Опалення",
-      "Інтернет"
+      {
+        "name": "Kaufland",
+        "icon": "shopping_cart",
+        "color": "#FBBF24"
+      },
+      {
+        "name": "Rossmann",
+        "color": "#F7B13C"
+      }
     ]
-  },
-  {
-    "name": "Обіди",
-    "subcategories": []
-  },
-  {
-    "name": "Подарунки",
-    "subcategories": []
   },
   {
     "name": "Покупки",
+    "icon": "shopping_bag",
+    "color": "#EC4899",
     "subcategories": [
-      "Ігри",
-      "Різне"
+      {
+        "name": "Ігри",
+        "icon": "device_gamepad_2",
+        "color": "#F472B6"
+      },
+      {
+        "name": "Різне",
+        "icon": "tag",
+        "color": "#DB2777"
+      },
+      {
+        "name": "Книги",
+        "icon": "book",
+        "color": "#EE5FD1"
+      },
+      {
+        "name": "Амазон",
+        "icon": "shopping_bag",
+        "color": "#F176B3"
+      }
     ]
   },
   {
-    "name": "Покупки. Amazon.",
-    "subcategories": []
-  },
-  {
-    "name": "Прибуток",
+    "name": "Комунальні платежі",
+    "icon": "bolt",
+    "color": "#0EA5E9",
     "subcategories": [
-      "Patreon",
-      "ЗП"
+      {
+        "name": "Електрика",
+        "icon": "bolt",
+        "color": "#38BDF8"
+      },
+      {
+        "name": "Опалення",
+        "icon": "flame",
+        "color": "#7DD3FC"
+      },
+      {
+        "name": "Інтернет",
+        "icon": "wifi",
+        "color": "#0284C7"
+      },
+      {
+        "name": "Мобільний звʼязок",
+        "color": "#1FEFF2"
+      }
     ]
   },
   {
     "name": "Підписка",
-    "subcategories": []
-  },
-  {
-    "name": "Різне",
-    "subcategories": []
+    "icon": "brand_youtube",
+    "color": "#EF4444",
+    "subcategories": [
+      {
+        "name": "YouTube",
+        "icon": "brand_youtube",
+        "color": "#E21313"
+      },
+      {
+        "name": "Gemini",
+        "color": "#F7A1A1"
+      },
+      {
+        "name": "Amazon",
+        "icon": "shopping_bag",
+        "color": "#F37373"
+      }
+    ]
   },
   {
     "name": "Сімейні",
+    "icon": "users",
+    "color": "#D946EF",
     "subcategories": [
-      "Страхування"
+      {
+        "name": "Страхування",
+        "icon": "shield_check",
+        "color": "#E879F9"
+      }
+    ]
+  },
+  {
+    "name": "Різне",
+    "icon": "dots",
+    "color": "#64748B",
+    "subcategories": []
+  },
+  {
+    "name": "Jobcenter",
+    "icon": "briefcase",
+    "color": "#EF4444",
+    "subcategories": []
+  },
+  {
+    "name": "Квартплата",
+    "icon": "home",
+    "color": "#8B5CF6",
+    "subcategories": []
+  },
+  {
+    "name": "Обіди",
+    "icon": "tools_kitchen_2",
+    "color": "#F97316",
+    "subcategories": []
+  },
+  {
+    "name": "Подарунки",
+    "icon": "gift",
+    "color": "#EAB308",
+    "subcategories": []
+  },
+  {
+    "name": "Прибуток",
+    "icon": "cash",
+    "color": "#10B981",
+    "subcategories": [
+      {
+        "name": "Patreon",
+        "icon": "heart",
+        "color": "#34D399"
+      },
+      {
+        "name": "ЗП",
+        "icon": "cash",
+        "color": "#059669"
+      }
     ]
   }
 ]

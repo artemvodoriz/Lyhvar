@@ -1,5 +1,6 @@
 import '../models/account_model.dart';
 import '../models/category_model.dart';
+import '../models/custom_svg_icon.dart';
 import '../models/monthly_budget.dart';
 import '../models/transaction_item.dart';
 import '../models/transfer_item.dart';
@@ -35,7 +36,15 @@ abstract class IBudgetRepository {
     required TransferItem transfer,
   });
   Future<List<CategoryModel>> loadCategories();
-  Future<void> registerCategory({required String category, String? subcategory});
+  Future<void> saveCategories(List<CategoryModel> categories);
+  Future<void> registerCategory({
+    required String category,
+    String? subcategory,
+    String? icon,
+    String? color,
+    String? subcategoryIcon,
+    String? subcategoryColor,
+  });
   Future<void> deleteCategory({
     required String category,
     String? subcategory,
@@ -63,4 +72,9 @@ abstract class IBudgetRepository {
     required String accountName,
     required double openingBalance,
   });
+  Future<List<CustomSvgIcon>> loadCustomIcons();
+  Future<void> saveCustomIcons(List<CustomSvgIcon> icons);
+  Future<String?> fetchSvgFromAddress(String address);
+  Future<String> getDataDirectory();
+  Future<Map<String, dynamic>> setDataDirectory(String path);
 }

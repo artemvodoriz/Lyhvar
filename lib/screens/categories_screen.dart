@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 import '../models/category_model.dart';
 import '../services/budget_repository_interface.dart';
+import '../services/color_catalog.dart';
+import '../services/icon_catalog.dart';
+import '../widgets/app_icon.dart';
+import '../widgets/color_picker_widget.dart';
+import '../widgets/icon_picker_dialog.dart';
 
-/// Screen for managing categories, subcategories, and refactoring category names across history.
+/// Screen for managing categories, subcategories, custom icons, color palettes, and refactoring history.
 class CategoriesScreen extends StatefulWidget {
   final IBudgetRepository repository;
 
@@ -42,81 +47,178 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     }).toList();
   }
 
-  Future<void> _showRenameDialog(CategoryModel category) async {
-    final controller = TextEditingController(text: category.name);
+  String _getCategoryIconId(CategoryModel category) {
+    if (category.icon != null && category.icon!.isNotEmpty) {
+      return category.icon!;
+    }
+    return IconCatalog.suggestIconForName(category.name);
+  }
+
+  Color _getCategoryColor(CategoryModel category) {
+    if (category.color != null && category.color!.isNotEmpty) {
+      return ColorCatalog.fromHex(category.color);
+    }
+    return const Color(0xFF6366F1);
+  }
+
+  /// Opens the editor for an existing category (name, icon, base color).
+  Future<void> _showEditCategoryDialog(CategoryModel category) async {
+    final nameController = TextEditingController(text: category.name);
     final formKey = GlobalKey<FormState>();
     bool clearSubcategories = false;
+    String selectedIcon = category.icon ?? IconCatalog.suggestIconForName(category.name);
+    String selectedColor = category.color ?? '#6366F1';
 
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
           backgroundColor: const Color(0xFF1E293B),
-          title: const Text('Перейменувати категорію'),
-          content: Form(
-            key: formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Поточна назва: ${category.name}',
-                  style: const TextStyle(color: Colors.white70, fontSize: 13),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: controller,
-                  autofocus: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Нова назва',
-                    border: OutlineInputBorder(),
+          title: const Text('Редагувати категорію'),
+          content: SingleChildScrollView(
+            child: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Поточна категорія: ${category.name}',
+                    style: const TextStyle(color: Colors.white70, fontSize: 13),
                   ),
-                  validator: (val) {
-                    if (val == null || val.trim().isEmpty) return 'Введіть назву';
-                    if (val.trim() == category.name && !clearSubcategories) return 'Назва не змінилася';
-                    return null;
-                  },
-                ),
-                if (category.subcategories.isNotEmpty) ...[
                   const SizedBox(height: 12),
-                  CheckboxListTile(
-                    value: clearSubcategories,
-                    onChanged: (val) => setDialogState(() => clearSubcategories = val ?? false),
-                    title: const Text(
-                      'Очистити всі підкатегорії у старих записах',
-                      style: TextStyle(fontSize: 13, color: Colors.white),
+                  TextFormField(
+                    controller: nameController,
+                    autofocus: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Назва категорії',
+                      border: OutlineInputBorder(),
                     ),
-                    subtitle: Text(
-                      'Поточні підкатегорії: ${category.subcategories.join(", ")}',
-                      style: const TextStyle(fontSize: 11, color: Colors.white54),
-                    ),
-                    contentPadding: EdgeInsets.zero,
-                    controlAffinity: ListTileControlAffinity.leading,
-                    activeColor: const Color(0xFF6366F1),
+                    validator: (val) {
+                      if (val == null || val.trim().isEmpty) return 'Введіть назву';
+                      return null;
+                    },
                   ),
-                ],
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: Colors.amber.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.amber.withOpacity(0.3)),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Іконка та колір категорії:',
+                    style: TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
                   ),
-                  child: const Row(
+                  const SizedBox(height: 8),
+                  Row(
                     children: [
-                      Icon(Icons.info_outline, color: Colors.amber, size: 20),
-                      SizedBox(width: 8),
+                      InkWell(
+                        onTap: () async {
+                          final picked = await showIconPickerDialog(
+                            context,
+                            selectedIconName: selectedIcon,
+                            selectedColorHex: selectedColor,
+                            repository: widget.repository,
+                          );
+                          if (picked != null) {
+                            setDialogState(() => selectedIcon = picked);
+                          }
+                        },
+                        borderRadius: BorderRadius.circular(24),
+                        child: Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: ColorCatalog.fromHex(selectedColor).withOpacity(0.18),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: ColorCatalog.fromHex(selectedColor), width: 2),
+                          ),
+                          child: Center(
+                            child: AppIcon(
+                              iconId: selectedIcon,
+                              color: ColorCatalog.fromHex(selectedColor),
+                              size: 26,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
                       Expanded(
-                        child: Text(
-                          'Ця дія автоматично оновить назву категорії у списку та у всіх місяцях (.md файлах).',
-                          style: TextStyle(fontSize: 12, color: Colors.amberAccent),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              IconCatalog.find(selectedIcon)?.name ?? selectedIcon,
+                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
+                            ),
+                            const SizedBox(height: 2),
+                            OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                side: const BorderSide(color: Color(0xFF6366F1), width: 0.8),
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              ),
+                              icon: const Icon(Icons.palette_outlined, size: 14, color: Color(0xFF818CF8)),
+                              label: const Text('Обрати іншу іконку', style: TextStyle(fontSize: 12, color: Color(0xFF818CF8))),
+                              onPressed: () async {
+                                final picked = await showIconPickerDialog(
+                                  context,
+                                  selectedIconName: selectedIcon,
+                                  selectedColorHex: selectedColor,
+                                  repository: widget.repository,
+                                );
+                                if (picked != null) {
+                                  setDialogState(() => selectedIcon = picked);
+                                }
+                              },
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
-                ),
-              ],
+                  const SizedBox(height: 14),
+                  ColorPickerWidget(
+                    label: 'Основний колір категорії:',
+                    selectedHex: selectedColor,
+                    onColorSelected: (hex) => setDialogState(() => selectedColor = hex),
+                  ),
+                  if (category.subcategories.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    CheckboxListTile(
+                      value: clearSubcategories,
+                      onChanged: (val) => setDialogState(() => clearSubcategories = val ?? false),
+                      title: const Text(
+                        'Очистити всі підкатегорії у старих записах',
+                        style: TextStyle(fontSize: 13, color: Colors.white),
+                      ),
+                      subtitle: Text(
+                        'Поточні підкатегорії: ${category.subcategories.join(", ")}',
+                        style: const TextStyle(fontSize: 11, color: Colors.white54),
+                      ),
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      activeColor: const Color(0xFF6366F1),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.amber.withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.amber.withOpacity(0.3)),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(Icons.info_outline, color: Colors.amber, size: 20),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Зміна назви автоматично оновиться в categories.json та у всіх файлах (.md).',
+                            style: TextStyle(fontSize: 12, color: Colors.amberAccent),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           actions: [
@@ -131,7 +233,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                   Navigator.pop(ctx, true);
                 }
               },
-              child: const Text('Перейменувати всюди', style: TextStyle(color: Colors.white)),
+              child: const Text('Зберегти зміни', style: TextStyle(color: Colors.white)),
             ),
           ],
         ),
@@ -139,174 +241,442 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     );
 
     if (confirmed == true && mounted) {
-      final newName = controller.text.trim();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Оновлюю історію файлів...'), duration: Duration(seconds: 1)),
-      );
+      final newName = nameController.text.trim();
+      final nameChanged = newName != category.name;
 
-      final result = await widget.repository.refactorCategory(
-        oldCategory: category.name,
-        newCategory: newName,
-        clearSubcategories: clearSubcategories,
-      );
+      setState(() => _isLoading = true);
 
-      await _loadCategories();
+      try {
+        if (nameChanged) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Оновлюю історію файлів...'), duration: Duration(seconds: 1)),
+          );
+          await widget.repository.refactorCategory(
+            oldCategory: category.name,
+            newCategory: newName,
+            clearSubcategories: clearSubcategories,
+          );
+        }
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: const Color(0xFF10B981),
-            content: Text(
-              'Успішно! Оновлено ${result.totalRecordsUpdated} записів у ${result.totalFilesUpdated} файлах місяців.',
+        // Update icon & color in categories.json
+        final cats = await widget.repository.loadCategories();
+        final targetName = nameChanged ? newName : category.name;
+        final idx = cats.indexWhere((c) => c.name == targetName);
+        if (idx != -1) {
+          cats[idx] = cats[idx].copyWith(
+            icon: selectedIcon,
+            color: selectedColor,
+            subcategories: clearSubcategories ? [] : cats[idx].subcategoryItems,
+          );
+          await widget.repository.saveCategories(cats);
+        }
+
+        await _loadCategories();
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              backgroundColor: Color(0xFF10B981),
+              content: Text('Категорію успішно оновлено.'),
             ),
-          ),
-        );
+          );
+        }
+      } catch (e) {
+        setState(() => _isLoading = false);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(backgroundColor: Colors.redAccent, content: Text('Помилка збереження: $e')),
+          );
+        }
       }
     }
   }
 
-  Future<void> _showRenameSubcategoryDialog(CategoryModel category, String oldSubcategory) async {
-    final controller = TextEditingController(text: oldSubcategory);
+  /// Opens the editor for an existing subcategory (name, icon, parent-derived shade).
+  Future<void> _showEditSubcategoryDialog(CategoryModel category, SubcategoryModel oldSub) async {
+    final controller = TextEditingController(text: oldSub.name);
     final formKey = GlobalKey<FormState>();
+    final parentColor = _getCategoryColor(category);
+
+    String? selectedSubIcon = oldSub.icon;
+    // Default subcategory shade is either saved color or 2nd light shade of parent
+    String selectedSubColor = oldSub.color ??
+        ColorCatalog.toHex(ColorCatalog.generateSubcategoryShades(parentColor)[2]);
 
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1E293B),
-        title: const Text('Перейменувати підкатегорію'),
-        content: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Категорія: ${category.name}\nПоточна підкатегорія: $oldSubcategory',
-                style: const TextStyle(color: Colors.white70, fontSize: 13),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          backgroundColor: const Color(0xFF1E293B),
+          title: const Text('Редагувати підкатегорію'),
+          content: SingleChildScrollView(
+            child: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Категорія: ${category.name}',
+                    style: const TextStyle(color: Colors.white70, fontSize: 13),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: controller,
+                    autofocus: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Назва підкатегорії',
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: (val) {
+                      if (val == null || val.trim().isEmpty) return 'Введіть назву';
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Іконка підкатегорії:',
+                    style: TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      InkWell(
+                        onTap: () async {
+                          final picked = await showIconPickerDialog(
+                            context,
+                            selectedIconName: selectedSubIcon,
+                            selectedColorHex: selectedSubColor,
+                            repository: widget.repository,
+                          );
+                          if (picked != null) {
+                            setDialogState(() => selectedSubIcon = picked);
+                          }
+                        },
+                        borderRadius: BorderRadius.circular(24),
+                        child: Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: ColorCatalog.fromHex(selectedSubColor).withOpacity(0.2),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: ColorCatalog.fromHex(selectedSubColor), width: 2),
+                          ),
+                          child: Center(
+                            child: AppIcon(
+                              iconId: selectedSubIcon,
+                              color: ColorCatalog.fromHex(selectedSubColor),
+                              size: 22,
+                              fallback: Icons.subdirectory_arrow_right,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              selectedSubIcon != null
+                                  ? (IconCatalog.find(selectedSubIcon)?.name ?? selectedSubIcon!)
+                                  : 'За замовчуванням',
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white),
+                            ),
+                            const SizedBox(height: 2),
+                            Row(
+                              children: [
+                                OutlinedButton(
+                                  style: OutlinedButton.styleFrom(
+                                    visualDensity: VisualDensity.compact,
+                                    side: const BorderSide(color: Color(0xFF6366F1), width: 0.8),
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                  ),
+                                  onPressed: () async {
+                                    final picked = await showIconPickerDialog(
+                                      context,
+                                      selectedIconName: selectedSubIcon,
+                                      selectedColorHex: selectedSubColor,
+                                      repository: widget.repository,
+                                    );
+                                    if (picked != null) {
+                                      setDialogState(() => selectedSubIcon = picked);
+                                    }
+                                  },
+                                  child: const Text('Обрати іконку', style: TextStyle(fontSize: 11, color: Color(0xFF818CF8))),
+                                ),
+                                if (selectedSubIcon != null) ...[
+                                  const SizedBox(width: 6),
+                                  TextButton(
+                                    style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                                    onPressed: () => setDialogState(() => selectedSubIcon = null),
+                                    child: const Text('Скинути', style: TextStyle(fontSize: 11, color: Colors.white54)),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  ColorPickerWidget(
+                    label: 'Відтінок кольору категорії (${category.name}):',
+                    parentColor: parentColor,
+                    selectedHex: selectedSubColor,
+                    onColorSelected: (hex) => setDialogState(() => selectedSubColor = hex),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Зміна назви автоматично оновиться у всіх .md файлах та списку категорій.',
+                    style: TextStyle(fontSize: 12, color: Colors.amberAccent),
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: controller,
-                autofocus: true,
-                decoration: const InputDecoration(
-                  labelText: 'Нова назва підкатегорії',
-                  border: OutlineInputBorder(),
-                ),
-                validator: (val) {
-                  if (val == null || val.trim().isEmpty) return 'Введіть назву';
-                  if (val.trim() == oldSubcategory) return 'Назва не змінилася';
-                  return null;
-                },
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Назву буде автоматично оновлено у всіх .md файлах та списку категорій.',
-                style: TextStyle(fontSize: 12, color: Colors.amberAccent),
-              ),
-            ],
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Скасувати'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1)),
+              onPressed: () {
+                if (formKey.currentState?.validate() ?? false) {
+                  Navigator.pop(ctx, true);
+                }
+              },
+              child: const Text('Зберегти', style: TextStyle(color: Colors.white)),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Скасувати'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1)),
-            onPressed: () {
-              if (formKey.currentState?.validate() ?? false) {
-                Navigator.pop(ctx, true);
-              }
-            },
-            child: const Text('Перейменувати всюди', style: TextStyle(color: Colors.white)),
-          ),
-        ],
       ),
     );
 
     if (confirmed == true && mounted) {
       final newSub = controller.text.trim();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Оновлюю історію...'), duration: Duration(seconds: 1)),
-      );
+      final nameChanged = newSub != oldSub.name;
 
-      final result = await widget.repository.refactorCategory(
-        oldCategory: category.name,
-        newCategory: category.name,
-        oldSubcategory: oldSubcategory,
-        newSubcategory: newSub,
-      );
+      setState(() => _isLoading = true);
 
-      await _loadCategories();
+      try {
+        if (nameChanged) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Оновлюю історію...'), duration: Duration(seconds: 1)),
+          );
+          await widget.repository.refactorCategory(
+            oldCategory: category.name,
+            newCategory: category.name,
+            oldSubcategory: oldSub.name,
+            newSubcategory: newSub,
+          );
+        }
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: const Color(0xFF10B981),
-            content: Text(
-              'Оновлено ${result.totalRecordsUpdated} записів у ${result.totalFilesUpdated} файлах.',
+        // Update subcategory icon and color
+        final cats = await widget.repository.loadCategories();
+        final catIdx = cats.indexWhere((c) => c.name == category.name);
+        if (catIdx != -1) {
+          final targetSubName = nameChanged ? newSub : oldSub.name;
+          final updatedSubs = cats[catIdx].subcategoryItems.map((s) {
+            if (s.name == targetSubName) {
+              return s.copyWith(
+                name: targetSubName,
+                icon: selectedSubIcon,
+                color: selectedSubColor,
+              );
+            }
+            return s;
+          }).toList();
+
+          cats[catIdx] = cats[catIdx].copyWith(subcategories: updatedSubs);
+          await widget.repository.saveCategories(cats);
+        }
+
+        await _loadCategories();
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              backgroundColor: Color(0xFF10B981),
+              content: Text('Підкатегорію успішно оновлено.'),
             ),
-          ),
-        );
+          );
+        }
+      } catch (e) {
+        setState(() => _isLoading = false);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(backgroundColor: Colors.redAccent, content: Text('Помилка оновлення: $e')),
+          );
+        }
       }
     }
   }
 
+  /// Opens the dialog to add a new subcategory to a category with icon & shade picker.
   Future<void> _showAddSubcategoryDialog(CategoryModel category) async {
     final controller = TextEditingController();
     final formKey = GlobalKey<FormState>();
+    final parentColor = _getCategoryColor(category);
+
+    String? selectedSubIcon;
+    String selectedSubColor =
+        ColorCatalog.toHex(ColorCatalog.generateSubcategoryShades(parentColor)[2]);
 
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1E293B),
-        title: Text('Додати підкатегорію до «${category.name}»'),
-        content: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Введіть назву нової підкатегорії:',
-                style: TextStyle(color: Colors.white70, fontSize: 13),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          backgroundColor: const Color(0xFF1E293B),
+          title: Text('Додати підкатегорію до «${category.name}»'),
+          content: SingleChildScrollView(
+            child: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextFormField(
+                    controller: controller,
+                    autofocus: true,
+                    onChanged: (text) {
+                      if (selectedSubIcon == null) {
+                        final suggested = IconCatalog.suggestIconForName(text);
+                        if (suggested != 'tag') {
+                          setDialogState(() => selectedSubIcon = suggested);
+                        }
+                      }
+                    },
+                    decoration: const InputDecoration(
+                      labelText: 'Назва підкатегорії',
+                      hintText: 'наприклад: Електрика, Інтернет...',
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: (val) {
+                      final trimmed = val?.trim() ?? '';
+                      if (trimmed.isEmpty) return 'Введіть назву';
+                      if (category.subcategories.contains(trimmed)) {
+                        return 'Така підкатегорія вже існує';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Іконка підкатегорії (необов\'язково):',
+                    style: TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      InkWell(
+                        onTap: () async {
+                          final picked = await showIconPickerDialog(
+                            context,
+                            selectedIconName: selectedSubIcon,
+                            selectedColorHex: selectedSubColor,
+                            repository: widget.repository,
+                          );
+                          if (picked != null) {
+                            setDialogState(() => selectedSubIcon = picked);
+                          }
+                        },
+                        borderRadius: BorderRadius.circular(24),
+                        child: Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: ColorCatalog.fromHex(selectedSubColor).withOpacity(0.2),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: ColorCatalog.fromHex(selectedSubColor), width: 2),
+                          ),
+                          child: Center(
+                            child: AppIcon(
+                              iconId: selectedSubIcon,
+                              color: ColorCatalog.fromHex(selectedSubColor),
+                              size: 22,
+                              fallback: Icons.subdirectory_arrow_right,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              selectedSubIcon != null
+                                  ? (IconCatalog.find(selectedSubIcon)?.name ?? selectedSubIcon!)
+                                  : 'За замовчуванням',
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white),
+                            ),
+                            const SizedBox(height: 2),
+                            Row(
+                              children: [
+                                OutlinedButton(
+                                  style: OutlinedButton.styleFrom(
+                                    visualDensity: VisualDensity.compact,
+                                    side: const BorderSide(color: Color(0xFF6366F1), width: 0.8),
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                  ),
+                                  onPressed: () async {
+                                    final picked = await showIconPickerDialog(
+                                      context,
+                                      selectedIconName: selectedSubIcon,
+                                      selectedColorHex: selectedSubColor,
+                                      repository: widget.repository,
+                                    );
+                                    if (picked != null) {
+                                      setDialogState(() => selectedSubIcon = picked);
+                                    }
+                                  },
+                                  child: const Text('Обрати іконку', style: TextStyle(fontSize: 11, color: Color(0xFF818CF8))),
+                                ),
+                                if (selectedSubIcon != null) ...[
+                                  const SizedBox(width: 6),
+                                  TextButton(
+                                    style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                                    onPressed: () => setDialogState(() => selectedSubIcon = null),
+                                    child: const Text('Скинути', style: TextStyle(fontSize: 11, color: Colors.white54)),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  ColorPickerWidget(
+                    label: 'Відтінок кольору категорії (${category.name}):',
+                    parentColor: parentColor,
+                    selectedHex: selectedSubColor,
+                    onColorSelected: (hex) => setDialogState(() => selectedSubColor = hex),
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: controller,
-                autofocus: true,
-                decoration: const InputDecoration(
-                  labelText: 'Назва підкатегорії',
-                  hintText: 'наприклад: Електрика, Інтернет...',
-                  border: OutlineInputBorder(),
-                ),
-                validator: (val) {
-                  final trimmed = val?.trim() ?? '';
-                  if (trimmed.isEmpty) return 'Введіть назву';
-                  if (category.subcategories.contains(trimmed)) {
-                    return 'Така підкатегорія вже існує';
-                  }
-                  return null;
-                },
-              ),
-            ],
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Скасувати'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1)),
+              onPressed: () {
+                if (formKey.currentState?.validate() ?? false) {
+                  Navigator.pop(ctx, true);
+                }
+              },
+              child: const Text('Додати', style: TextStyle(color: Colors.white)),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Скасувати'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1)),
-            onPressed: () {
-              if (formKey.currentState?.validate() ?? false) {
-                Navigator.pop(ctx, true);
-              }
-            },
-            child: const Text('Додати', style: TextStyle(color: Colors.white)),
-          ),
-        ],
       ),
     );
 
@@ -315,6 +685,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       await widget.repository.registerCategory(
         category: category.name,
         subcategory: newSub,
+        subcategoryIcon: selectedSubIcon,
+        subcategoryColor: selectedSubColor,
       );
       await _loadCategories();
       if (mounted) {
@@ -438,60 +810,178 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     }
   }
 
+  /// Creates a new main category with optional icon, base color, and initial subcategory.
   Future<void> _showAddCategoryDialog() async {
     final catController = TextEditingController();
     final subcatController = TextEditingController();
+    String selectedIcon = 'tag';
+    String selectedColor = '#6366F1';
+
+    String? selectedSubIcon;
+    String selectedSubColor =
+        ColorCatalog.toHex(ColorCatalog.generateSubcategoryShades(const Color(0xFF6366F1))[2]);
 
     await showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1E293B),
-        title: const Text('Нова категорія'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: catController,
-              autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Назва категорії',
-                border: OutlineInputBorder(),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          final currentColor = ColorCatalog.fromHex(selectedColor);
+
+          return AlertDialog(
+            backgroundColor: const Color(0xFF1E293B),
+            title: const Text('Нова категорія'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: catController,
+                    autofocus: true,
+                    onChanged: (text) {
+                      if (selectedIcon == 'tag') {
+                        final suggested = IconCatalog.suggestIconForName(text);
+                        if (suggested != 'tag') {
+                          setDialogState(() => selectedIcon = suggested);
+                        }
+                      }
+                    },
+                    decoration: const InputDecoration(
+                      labelText: 'Назва категорії',
+                      hintText: 'наприклад: Продукти, Комуналка...',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Іконка та колір категорії:',
+                    style: TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      InkWell(
+                        onTap: () async {
+                          final picked = await showIconPickerDialog(
+                            context,
+                            selectedIconName: selectedIcon,
+                            selectedColorHex: selectedColor,
+                            repository: widget.repository,
+                          );
+                          if (picked != null) {
+                            setDialogState(() => selectedIcon = picked);
+                          }
+                        },
+                        borderRadius: BorderRadius.circular(24),
+                        child: Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: currentColor.withOpacity(0.18),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: currentColor, width: 2),
+                          ),
+                          child: Center(
+                            child: AppIcon(
+                              iconId: selectedIcon,
+                              color: currentColor,
+                              size: 26,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              IconCatalog.find(selectedIcon)?.name ?? selectedIcon,
+                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
+                            ),
+                            const SizedBox(height: 2),
+                            OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                side: const BorderSide(color: Color(0xFF6366F1), width: 0.8),
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              ),
+                              icon: const Icon(Icons.palette_outlined, size: 14, color: Color(0xFF818CF8)),
+                              label: const Text('Обрати іншу іконку', style: TextStyle(fontSize: 12, color: Color(0xFF818CF8))),
+                              onPressed: () async {
+                                final picked = await showIconPickerDialog(
+                                  context,
+                                  selectedIconName: selectedIcon,
+                                  selectedColorHex: selectedColor,
+                                  repository: widget.repository,
+                                );
+                                if (picked != null) {
+                                  setDialogState(() => selectedIcon = picked);
+                                }
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  ColorPickerWidget(
+                    label: 'Основний колір категорії:',
+                    selectedHex: selectedColor,
+                    onColorSelected: (hex) {
+                      setDialogState(() {
+                        selectedColor = hex;
+                        selectedSubColor = ColorCatalog.toHex(
+                          ColorCatalog.generateSubcategoryShades(ColorCatalog.fromHex(hex))[2],
+                        );
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  const Divider(color: Colors.white24),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: subcatController,
+                    decoration: const InputDecoration(
+                      labelText: 'Підкатегорія (необов\'язково)',
+                      hintText: 'наприклад: Супермаркет, Ринок...',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: subcatController,
-              decoration: const InputDecoration(
-                labelText: 'Підкатегорія (необов\'язково)',
-                border: OutlineInputBorder(),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Скасувати'),
               ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Скасувати'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1)),
-            onPressed: () async {
-              final cat = catController.text.trim();
-              final sub = subcatController.text.trim();
-              if (cat.isNotEmpty) {
-                await widget.repository.registerCategory(
-                  category: cat,
-                  subcategory: sub.isNotEmpty ? sub : null,
-                );
-                if (mounted) {
-                  Navigator.pop(ctx);
-                  _loadCategories();
-                }
-              }
-            },
-            child: const Text('Створити', style: TextStyle(color: Colors.white)),
-          ),
-        ],
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1)),
+                onPressed: () async {
+                  final cat = catController.text.trim();
+                  final sub = subcatController.text.trim();
+                  if (cat.isNotEmpty) {
+                    await widget.repository.registerCategory(
+                      category: cat,
+                      subcategory: sub.isNotEmpty ? sub : null,
+                      icon: selectedIcon,
+                      color: selectedColor,
+                      subcategoryIcon: sub.isNotEmpty ? selectedSubIcon : null,
+                      subcategoryColor: sub.isNotEmpty ? selectedSubColor : null,
+                    );
+                    if (mounted) {
+                      Navigator.pop(ctx);
+                      _loadCategories();
+                    }
+                  }
+                },
+                child: const Text('Створити', style: TextStyle(color: Colors.white)),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -617,9 +1107,17 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   }
 
   Widget _buildCategoryCard(CategoryModel cat, int index, {required bool isReorderable}) {
+    final catColor = _getCategoryColor(cat);
+    final catIconId = _getCategoryIconId(cat);
+
     return Card(
       key: ValueKey(cat.name),
       margin: const EdgeInsets.only(bottom: 8),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: catColor.withOpacity(0.35), width: 1),
+      ),
+      color: const Color(0xFF1E293B),
       child: Padding(
         padding: const EdgeInsets.all(12.0),
         child: Column(
@@ -661,8 +1159,12 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                   ),
                   const SizedBox(width: 8),
                 ],
-                const Icon(Icons.folder_outlined, color: Color(0xFF6366F1), size: 20),
-                const SizedBox(width: 8),
+                CircleAvatar(
+                  backgroundColor: catColor.withOpacity(0.18),
+                  radius: 17,
+                  child: AppIcon(iconId: catIconId, color: catColor, size: 19),
+                ),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     cat.name,
@@ -680,8 +1182,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                 ),
                 IconButton(
                   icon: const Icon(Icons.edit_outlined, size: 18, color: Colors.white70),
-                  tooltip: 'Перейменувати категорію всюди',
-                  onPressed: () => _showRenameDialog(cat),
+                  tooltip: 'Редагувати категорію (назву, іконку, колір)',
+                  onPressed: () => _showEditCategoryDialog(cat),
                 ),
                 IconButton(
                   icon: const Icon(Icons.delete_outline, size: 18, color: Colors.redAccent),
@@ -690,25 +1192,38 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             Wrap(
-              spacing: 6,
-              runSpacing: 6,
+              spacing: 8,
+              runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                ...cat.subcategories.map((sub) {
+                ...cat.subcategoryItems.map((subItem) {
+                  final subColor = subItem.color != null && subItem.color!.isNotEmpty
+                      ? ColorCatalog.fromHex(subItem.color)
+                      : ColorCatalog.generateSubcategoryShades(catColor)[2];
+                  final subIconId = subItem.icon;
+
                   return InputChip(
+                    avatar: subIconId != null && subIconId.isNotEmpty
+                        ? AppIcon(iconId: subIconId, size: 15, color: subColor)
+                        : null,
                     label: Text(
-                      sub,
-                      style: const TextStyle(fontSize: 12, color: Colors.white70),
+                      subItem.name,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: Colors.white.withOpacity(0.92),
+                      ),
                     ),
-                    backgroundColor: const Color(0xFF334155),
+                    backgroundColor: subColor.withOpacity(0.2),
+                    side: BorderSide(color: subColor.withOpacity(0.6), width: 1),
                     deleteIcon: const Icon(Icons.close, size: 14, color: Colors.white54),
-                    tooltip: 'Натисніть, щоб перейменувати підкатегорію',
-                    onPressed: () => _showRenameSubcategoryDialog(cat, sub),
-                    onDeleted: () => _confirmDeleteSubcategory(cat, sub),
+                    tooltip: 'Натисніть, щоб змінити назву, іконку чи відтінок',
+                    onPressed: () => _showEditSubcategoryDialog(cat, subItem),
+                    onDeleted: () => _confirmDeleteSubcategory(cat, subItem.name),
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   );
                 }),
                 ActionChip(
@@ -722,7 +1237,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                   tooltip: 'Додати підкатегорію до «${cat.name}»',
                   onPressed: () => _showAddSubcategoryDialog(cat),
                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 ),
               ],
             ),

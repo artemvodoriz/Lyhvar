@@ -1,0 +1,280 @@
+import 'dart:convert';
+import 'dart:io';
+import '../lib/models/account_model.dart';
+import '../lib/models/category_model.dart';
+import '../lib/models/transaction_item.dart';
+import '../lib/models/transfer_item.dart';
+import '../lib/services/budget_repository.dart';
+import '../lib/services/category_refactor_engine.dart';
+
+void main() async {
+  final budgetDir = Directory('budget_data');
+  if (!await budgetDir.exists()) {
+    await budgetDir.create(recursive: true);
+  }
+
+  final repository = BudgetRepository(budgetDir: budgetDir);
+  final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 8080);
+
+  print('=== Лихвар Сервер запущено на http://localhost:8080 ===');
+  print('Робоча папка: ${budgetDir.absolute.path}');
+
+  await for (final request in server) {
+    // Enable CORS for web requests
+    request.response.headers.add('Access-Control-Allow-Origin', '*');
+    request.response.headers.add('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    request.response.headers.add('Access-Control-Allow-Headers', 'Origin, Content-Type, Accept');
+
+    if (request.method == 'OPTIONS') {
+      request.response.statusCode = HttpStatus.ok;
+      await request.response.close();
+      continue;
+    }
+
+    final path = request.uri.path;
+
+    try {
+      if (path == '/api/months') {
+        final months = await repository.listAvailableMonths();
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode(months));
+      } else if (path == '/api/month') {
+        final monthId = request.uri.queryParameters['id'] ?? '';
+        final file = File('${budgetDir.path}/$monthId.md');
+        if (await file.exists()) {
+          final content = await file.readAsString();
+          request.response.headers.contentType = ContentType.text;
+          request.response.write(content);
+        } else {
+          request.response.statusCode = HttpStatus.notFound;
+          request.response.write('Month not found');
+        }
+      } else if (path == '/api/save-month' && request.method == 'POST') {
+        final body = await utf8.decodeStream(request);
+        final data = jsonDecode(body) as Map<String, dynamic>;
+        final monthId = data['monthId'] as String;
+        final content = data['content'] as String;
+        final file = File('${budgetDir.path}/$monthId.md');
+        await file.writeAsString(content);
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode({'success': true}));
+      } else if (path == '/api/update-opening-balance' && request.method == 'POST') {
+        final body = await utf8.decodeStream(request);
+        final data = jsonDecode(body) as Map<String, dynamic>;
+        await repository.updateAccountOpeningBalance(
+          monthId: data['monthId'] as String,
+          accountName: data['accountName'] as String,
+          openingBalance: (data['openingBalance'] as num).toDouble(),
+        );
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode({'success': true}));
+      } else if (path == '/api/transaction' && request.method == 'POST') {
+        final body = await utf8.decodeStream(request);
+        final data = jsonDecode(body) as Map<String, dynamic>;
+        final monthId = data['monthId'] as String;
+        final tx = TransactionItem(
+          date: data['date'] as String,
+          category: data['category'] as String,
+          subcategory: data['subcategory'] as String? ?? '',
+          note: data['note'] as String? ?? '',
+          account: data['account'] as String,
+          amount: (data['amount'] as num).toDouble(),
+          currency: data['currency'] as String? ?? 'EUR',
+        );
+
+        await repository.addTransaction(monthId: monthId, transaction: tx);
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode({'success': true}));
+      } else if (path == '/api/update-transaction' && request.method == 'POST') {
+        final body = await utf8.decodeStream(request);
+        final data = jsonDecode(body) as Map<String, dynamic>;
+        final monthId = data['monthId'] as String;
+        final txIndex = data['transactionIndex'] as int;
+        final oldTx = TransactionItem.fromJson(data['oldTransaction'] as Map<String, dynamic>);
+        final newTx = TransactionItem.fromJson(data['newTransaction'] as Map<String, dynamic>);
+
+        await repository.updateTransaction(
+          monthId: monthId,
+          transactionIndex: txIndex,
+          oldTransaction: oldTx,
+          newTransaction: newTx,
+        );
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode({'success': true}));
+      } else if (path == '/api/delete-transaction' && request.method == 'POST') {
+        final body = await utf8.decodeStream(request);
+        final data = jsonDecode(body) as Map<String, dynamic>;
+        final monthId = data['monthId'] as String;
+        final txIndex = data['transactionIndex'] as int;
+        final tx = TransactionItem.fromJson(data['transaction'] as Map<String, dynamic>);
+
+        await repository.deleteTransaction(
+          monthId: monthId,
+          transactionIndex: txIndex,
+          transaction: tx,
+        );
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode({'success': true}));
+      } else if (path == '/api/transfer' && request.method == 'POST') {
+        final body = await utf8.decodeStream(request);
+        final data = jsonDecode(body) as Map<String, dynamic>;
+        final monthId = data['monthId'] as String;
+        final tr = TransferItem.fromJson(data['transfer'] as Map<String, dynamic>);
+
+        await repository.addTransfer(monthId: monthId, transfer: tr);
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode({'success': true}));
+      } else if (path == '/api/update-transfer' && request.method == 'POST') {
+        final body = await utf8.decodeStream(request);
+        final data = jsonDecode(body) as Map<String, dynamic>;
+        final monthId = data['monthId'] as String;
+        final trIndex = data['transferIndex'] as int;
+        final oldTr = TransferItem.fromJson(data['oldTransfer'] as Map<String, dynamic>);
+        final newTr = TransferItem.fromJson(data['newTransfer'] as Map<String, dynamic>);
+
+        await repository.updateTransfer(
+          monthId: monthId,
+          transferIndex: trIndex,
+          oldTransfer: oldTr,
+          newTransfer: newTr,
+        );
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode({'success': true}));
+      } else if (path == '/api/delete-transfer' && request.method == 'POST') {
+        final body = await utf8.decodeStream(request);
+        final data = jsonDecode(body) as Map<String, dynamic>;
+        final monthId = data['monthId'] as String;
+        final trIndex = data['transferIndex'] as int;
+        final tr = TransferItem.fromJson(data['transfer'] as Map<String, dynamic>);
+
+        await repository.deleteTransfer(
+          monthId: monthId,
+          transferIndex: trIndex,
+          transfer: tr,
+        );
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode({'success': true}));
+      } else if (path == '/api/categories') {
+        final cats = await repository.loadCategories();
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode(cats.map((c) => c.toJson()).toList()));
+      } else if (path == '/api/category' && request.method == 'POST') {
+        final body = await utf8.decodeStream(request);
+        final data = jsonDecode(body) as Map<String, dynamic>;
+        await repository.registerCategory(
+          category: data['category'] as String,
+          subcategory: data['subcategory'] as String?,
+        );
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode({'success': true}));
+      } else if (path == '/api/delete-category' && request.method == 'POST') {
+        final body = await utf8.decodeStream(request);
+        final data = jsonDecode(body) as Map<String, dynamic>;
+        await repository.deleteCategory(
+          category: data['category'] as String,
+          subcategory: data['subcategory'] as String?,
+          deleteFromHistory: data['deleteFromHistory'] as bool? ?? false,
+        );
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode({'success': true}));
+      } else if (path == '/api/reorder-categories' && request.method == 'POST') {
+        final body = await utf8.decodeStream(request);
+        final list = jsonDecode(body) as List;
+        final reordered = list.map((e) => CategoryModel.fromJson(e as Map<String, dynamic>)).toList();
+        await repository.reorderCategories(reordered);
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode({'success': true}));
+      } else if (path == '/api/refactor-category' && request.method == 'POST') {
+        final body = await utf8.decodeStream(request);
+        final data = jsonDecode(body) as Map<String, dynamic>;
+        final res = await repository.refactorCategory(
+          oldCategory: data['oldCategory'] as String,
+          newCategory: data['newCategory'] as String,
+          oldSubcategory: data['oldSubcategory'] as String?,
+          newSubcategory: data['newSubcategory'] as String?,
+          clearSubcategories: data['clearSubcategories'] as bool? ?? false,
+        );
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode({
+          'oldName': res.oldName,
+          'newName': res.newName,
+          'totalFilesUpdated': res.totalFilesUpdated,
+          'totalRecordsUpdated': res.totalRecordsUpdated,
+          'updatedFileNames': res.updatedFileNames,
+        }));
+      } else if (path == '/api/accounts' && request.method == 'GET') {
+        final accounts = await repository.loadAccounts();
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode(accounts.map((a) => a.toJson()).toList()));
+      } else if (path == '/api/accounts' && request.method == 'POST') {
+        final body = await utf8.decodeStream(request);
+        final list = jsonDecode(body) as List;
+        final accounts = list.map((e) => AccountModel.fromJson(e as Map<String, dynamic>)).toList();
+        await repository.saveAccounts(accounts);
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode({'success': true}));
+      } else if (path == '/api/account' && request.method == 'POST') {
+        final body = await utf8.decodeStream(request);
+        final data = jsonDecode(body) as Map<String, dynamic>;
+        await repository.addAccount(AccountModel.fromJson(data));
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode({'success': true}));
+      } else if (path == '/api/delete-account' && request.method == 'POST') {
+        final body = await utf8.decodeStream(request);
+        final data = jsonDecode(body) as Map<String, dynamic>;
+        await repository.deleteAccount(data['name'] as String);
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode({'success': true}));
+      } else if (path == '/api/refactor-account' && request.method == 'POST') {
+        final body = await utf8.decodeStream(request);
+        final data = jsonDecode(body) as Map<String, dynamic>;
+        final res = await repository.refactorAccount(
+          oldAccount: data['oldAccount'] as String,
+          newAccount: data['newAccount'] as String,
+          updateHistory: data['updateHistory'] as bool? ?? true,
+        );
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode({
+          'oldName': res.oldName,
+          'newName': res.newName,
+          'totalFilesUpdated': res.totalFilesUpdated,
+          'totalRecordsUpdated': res.totalRecordsUpdated,
+          'updatedFileNames': res.updatedFileNames,
+        }));
+      } else {
+        // Serve static web build
+        var filePath = path == '/' ? '/index.html' : path;
+        var file = File('build/web$filePath');
+        if (!await file.exists()) {
+          file = File('build/web/index.html');
+        }
+
+        if (await file.exists()) {
+          if (file.path.endsWith('.html')) {
+            request.response.headers.contentType = ContentType.html;
+          } else if (file.path.endsWith('.js')) {
+            request.response.headers.contentType = ContentType('application', 'javascript');
+          } else if (file.path.endsWith('.css')) {
+            request.response.headers.contentType = ContentType('text', 'css');
+          } else if (file.path.endsWith('.json')) {
+            request.response.headers.contentType = ContentType.json;
+          } else if (file.path.endsWith('.png')) {
+            request.response.headers.contentType = ContentType('image', 'png');
+          } else if (file.path.endsWith('.wasm')) {
+            request.response.headers.contentType = ContentType('application', 'wasm');
+          }
+          await file.openRead().pipe(request.response);
+          continue;
+        } else {
+          request.response.statusCode = HttpStatus.notFound;
+          request.response.write('Not found');
+        }
+      }
+    } catch (e) {
+      request.response.statusCode = HttpStatus.internalServerError;
+      request.response.write(e.toString());
+    }
+
+    await request.response.close();
+  }
+}

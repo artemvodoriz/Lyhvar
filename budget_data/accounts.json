@@ -1,0 +1,34 @@
+[
+  {
+    "name": "DB Euro",
+    "currency": "EUR"
+  },
+  {
+    "name": "DB Business",
+    "currency": "EUR"
+  },
+  {
+    "name": "Гаманець",
+    "currency": "EUR"
+  },
+  {
+    "name": "Vanda DB",
+    "currency": "EUR"
+  },
+  {
+    "name": "PayPal",
+    "currency": "EUR"
+  },
+  {
+    "name": "Bar EUR",
+    "currency": "EUR"
+  },
+  {
+    "name": "Bar USD",
+    "currency": "USD"
+  },
+  {
+    "name": "BTB USD",
+    "currency": "USD"
+  }
+]

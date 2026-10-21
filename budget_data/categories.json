@@ -1,0 +1,62 @@
+[
+  {
+    "name": "Харчові та побутові продукти",
+    "subcategories": []
+  },
+  {
+    "name": "Jobcenter",
+    "subcategories": []
+  },
+  {
+    "name": "Квартплата",
+    "subcategories": []
+  },
+  {
+    "name": "Комунальні платежі",
+    "subcategories": [
+      "Електрика",
+      "Опалення",
+      "Інтернет"
+    ]
+  },
+  {
+    "name": "Обіди",
+    "subcategories": []
+  },
+  {
+    "name": "Подарунки",
+    "subcategories": []
+  },
+  {
+    "name": "Покупки",
+    "subcategories": [
+      "Ігри",
+      "Різне"
+    ]
+  },
+  {
+    "name": "Покупки. Amazon.",
+    "subcategories": []
+  },
+  {
+    "name": "Прибуток",
+    "subcategories": [
+      "Patreon",
+      "ЗП"
+    ]
+  },
+  {
+    "name": "Підписка",
+    "subcategories": []
+  },
+  {
+    "name": "Різне",
+    "subcategories": []
+  },
+  {
+    "name": "Сімейні",
+    "subcategories": [
+      "Страхування"
+    ]
+  }
+]

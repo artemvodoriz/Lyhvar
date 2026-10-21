@@ -918,7 +918,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                 // 3-Line Summary Card Under Amount Display: Account, Category, Comment
                                 Container(
                                   margin: const EdgeInsets.only(top: 8),
-                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                                   decoration: BoxDecoration(
                                     color: const Color(0xFF1E293B),
                                     borderRadius: BorderRadius.circular(14),
@@ -931,7 +931,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                         onTap: _showAccountPicker,
                                         borderRadius: BorderRadius.circular(8),
                                         child: Padding(
-                                          padding: const EdgeInsets.symmetric(vertical: 4),
+                                          padding: const EdgeInsets.symmetric(vertical: 6),
                                           child: Row(
                                             children: [
                                               AppIcon(
@@ -939,29 +939,31 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                                     ? _getAccountIconId(_selectedAccount)
                                                     : null,
                                                 fallback: Icons.account_balance_wallet_outlined,
-                                                size: 18,
+                                                size: 24,
                                                 color: _selectedAccount.isNotEmpty
                                                     ? _getAccountColor(_selectedAccount)
-                                                    : Colors.amberAccent,
+                                                    : const Color(0xFFFBBF24),
                                               ),
-                                              const SizedBox(width: 10),
+                                              const SizedBox(width: 12),
                                               Expanded(
                                                 child: Text(
                                                   _selectedAccount.isNotEmpty
                                                       ? _selectedAccount
                                                       : 'Оберіть рахунок',
                                                   style: TextStyle(
-                                                    fontSize: 13.5,
-                                                    fontWeight: FontWeight.w600,
+                                                    fontSize: 16.5,
+                                                    fontWeight: _selectedAccount.isNotEmpty
+                                                        ? FontWeight.w600
+                                                        : FontWeight.bold,
                                                     color: _selectedAccount.isNotEmpty
                                                         ? Colors.white
-                                                        : Colors.amberAccent,
+                                                        : const Color(0xFFFBBF24),
                                                   ),
                                                 ),
                                               ),
                                               if (_selectedAccount.isNotEmpty)
                                                 Container(
-                                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                                   decoration: BoxDecoration(
                                                     color: _getAccountColor(_selectedAccount).withOpacity(0.18),
                                                     borderRadius: BorderRadius.circular(6),
@@ -969,27 +971,27 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                                   child: Text(
                                                     _currency,
                                                     style: TextStyle(
-                                                      fontSize: 11,
+                                                      fontSize: 12,
                                                       fontWeight: FontWeight.bold,
                                                       color: _getAccountColor(_selectedAccount),
                                                     ),
                                                   ),
                                                 )
                                               else
-                                                const Icon(Icons.chevron_right, size: 16, color: Colors.white38),
+                                                const Icon(Icons.chevron_right, size: 20, color: Colors.white38),
                                             ],
                                           ),
                                         ),
                                       ),
 
-                                      const Divider(color: Color(0xFF334155), height: 10),
+                                      const Divider(color: Color(0xFF334155), height: 12),
 
                                       // Row 2: Selected Category
                                       InkWell(
                                         onTap: _showCategoryPicker,
                                         borderRadius: BorderRadius.circular(8),
                                         child: Padding(
-                                          padding: const EdgeInsets.symmetric(vertical: 4),
+                                          padding: const EdgeInsets.symmetric(vertical: 6),
                                           child: Row(
                                             children: [
                                               AppIcon(
@@ -997,12 +999,12 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                                     ? _getCategoryIconId(_selectedCategory)
                                                     : null,
                                                 fallback: Icons.category_outlined,
-                                                size: 18,
+                                                size: 24,
                                                 color: _selectedCategory.isNotEmpty
                                                     ? _getCategoryColor(_selectedCategory)
-                                                    : Colors.amberAccent,
+                                                    : const Color(0xFFFBBF24),
                                               ),
-                                              const SizedBox(width: 10),
+                                              const SizedBox(width: 12),
                                               Expanded(
                                                 child: Row(
                                                   children: [
@@ -1014,21 +1016,23 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                                         maxLines: 1,
                                                         overflow: TextOverflow.ellipsis,
                                                         style: TextStyle(
-                                                          fontSize: 13.5,
-                                                          fontWeight: FontWeight.w600,
+                                                          fontSize: 16.5,
+                                                          fontWeight: _selectedCategory.isNotEmpty
+                                                              ? FontWeight.w600
+                                                              : FontWeight.bold,
                                                           color: _selectedCategory.isNotEmpty
                                                               ? Colors.white
-                                                              : Colors.amberAccent,
+                                                              : const Color(0xFFFBBF24),
                                                         ),
                                                       ),
                                                     ),
                                                     if (_selectedSubcategory.isNotEmpty) ...[
-                                                      const SizedBox(width: 6),
+                                                      const SizedBox(width: 8),
                                                       Container(
-                                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                                         decoration: BoxDecoration(
                                                           color: _getCategoryColor(_selectedCategory).withOpacity(0.2),
-                                                          borderRadius: BorderRadius.circular(4),
+                                                          borderRadius: BorderRadius.circular(6),
                                                           border: Border.all(
                                                             color: _getCategoryColor(_selectedCategory).withOpacity(0.4),
                                                           ),
@@ -1036,7 +1040,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                                         child: Text(
                                                           _selectedSubcategory,
                                                           style: TextStyle(
-                                                            fontSize: 11,
+                                                            fontSize: 12.5,
                                                             color: _getCategoryColor(_selectedCategory),
                                                             fontWeight: FontWeight.w600,
                                                           ),
@@ -1046,7 +1050,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                                   ],
                                                 ),
                                               ),
-                                              const Icon(Icons.chevron_right, size: 16, color: Colors.white38),
+                                              const Icon(Icons.chevron_right, size: 20, color: Colors.white38),
                                             ],
                                           ),
                                         ),
@@ -1054,34 +1058,34 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
                                       // Row 3: Comment (Only if comment is added!)
                                       if (_noteController.text.trim().isNotEmpty) ...[
-                                        const Divider(color: Color(0xFF334155), height: 10),
+                                        const Divider(color: Color(0xFF334155), height: 12),
                                         InkWell(
                                           onTap: _showNoteDialog,
                                           borderRadius: BorderRadius.circular(8),
                                           child: Padding(
-                                            padding: const EdgeInsets.symmetric(vertical: 4),
+                                            padding: const EdgeInsets.symmetric(vertical: 6),
                                             child: Row(
                                               children: [
                                                 const Icon(
                                                   Icons.chat_bubble_outline,
-                                                  size: 16,
+                                                  size: 20,
                                                   color: Color(0xFF818CF8),
                                                 ),
-                                                const SizedBox(width: 10),
+                                                const SizedBox(width: 12),
                                                 Expanded(
                                                   child: Text(
                                                     _noteController.text.trim(),
                                                     maxLines: 2,
                                                     overflow: TextOverflow.ellipsis,
                                                     style: const TextStyle(
-                                                      fontSize: 12.5,
+                                                      fontSize: 14.5,
                                                       color: Colors.white70,
                                                       fontWeight: FontWeight.w500,
                                                     ),
                                                   ),
                                                 ),
                                                 IconButton(
-                                                  icon: const Icon(Icons.close, size: 15, color: Colors.white38),
+                                                  icon: const Icon(Icons.close, size: 18, color: Colors.white38),
                                                   padding: EdgeInsets.zero,
                                                   constraints: const BoxConstraints(),
                                                   onPressed: () => setState(() => _noteController.clear()),
@@ -1167,7 +1171,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                           borderRadius: BorderRadius.circular(12),
                                           onTap: _showAccountPicker,
                                           child: Container(
-                                            height: 48,
+                                            height: 52,
                                             decoration: BoxDecoration(
                                               borderRadius: BorderRadius.circular(12),
                                               border: Border.all(
@@ -1183,7 +1187,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                                     ? _getAccountIconId(_selectedAccount)
                                                     : null,
                                                 fallback: Icons.account_balance_wallet_outlined,
-                                                size: 22,
+                                                size: 24,
                                                 color: _selectedAccount.isNotEmpty
                                                     ? _getAccountColor(_selectedAccount)
                                                     : Colors.white54,
@@ -1203,7 +1207,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                           borderRadius: BorderRadius.circular(12),
                                           onTap: _showCategoryPicker,
                                           child: Container(
-                                            height: 48,
+                                            height: 52,
                                             decoration: BoxDecoration(
                                               borderRadius: BorderRadius.circular(12),
                                               border: Border.all(
@@ -1219,7 +1223,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                                     ? _getCategoryIconId(_selectedCategory)
                                                     : null,
                                                 fallback: Icons.category_outlined,
-                                                size: 22,
+                                                size: 24,
                                                 color: _selectedCategory.isNotEmpty
                                                     ? _getCategoryColor(_selectedCategory)
                                                     : Colors.white54,
@@ -1239,7 +1243,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                           borderRadius: BorderRadius.circular(12),
                                           onTap: _showNoteDialog,
                                           child: Container(
-                                            height: 48,
+                                            height: 52,
                                             decoration: BoxDecoration(
                                               borderRadius: BorderRadius.circular(12),
                                               border: Border.all(
@@ -1254,7 +1258,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                                 _noteController.text.trim().isNotEmpty
                                                     ? Icons.chat_bubble
                                                     : Icons.chat_bubble_outline,
-                                                size: 21,
+                                                size: 22,
                                                 color: _noteController.text.trim().isNotEmpty
                                                     ? const Color(0xFF818CF8)
                                                     : Colors.white54,
@@ -1278,19 +1282,28 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
                                 const SizedBox(height: 10),
 
-                                // Submit Button
-                                ElevatedButton(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: _isExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981),
-                                    padding: const EdgeInsets.symmetric(vertical: 14),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                                  ),
-                                  onPressed: _saveTransaction,
-                                  child: Text(
-                                    _isEditing
-                                        ? 'Зберегти зміни'
-                                        : (_isExpense ? 'Записати витрату' : 'Записати прибуток'),
-                                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                                // Submit Button (Larger height matching numpad buttons)
+                                SizedBox(
+                                  width: double.infinity,
+                                  height: 54,
+                                  child: ElevatedButton(
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: _isExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981),
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                                      elevation: 3,
+                                    ),
+                                    onPressed: _saveTransaction,
+                                    child: Text(
+                                      _isEditing
+                                          ? 'Зберегти зміни'
+                                          : (_isExpense ? 'Записати витрату' : 'Записати прибуток'),
+                                      style: const TextStyle(
+                                        fontSize: 17.5,
+                                        fontWeight: FontWeight.bold,
+                                        letterSpacing: 0.3,
+                                        color: Colors.white,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ],

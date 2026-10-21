@@ -340,308 +340,326 @@ class _HomeScreenState extends State<HomeScreen> {
           ? const Center(child: CircularProgressIndicator())
           : budget == null
               ? const Center(child: Text('Дані місяця відсутні'))
-              : RefreshIndicator(
-                  onRefresh: () => _loadMonthData(_selectedMonthId),
-                  child: ListView(
-                    padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-                    children: [
-                      // Month Selector Bar
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Fixed Top Section (Month Selector, Net Card, Accounts, Header, Filters)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16.0, 6.0, 16.0, 0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          IconButton(
-                            icon: const Icon(Icons.chevron_left),
-                            onPressed: _availableMonths.indexOf(_selectedMonthId) < _availableMonths.length - 1
-                                ? _prevMonth
-                                : null,
-                          ),
-                          DropdownButton<String>(
-                            value: _selectedMonthId,
-                            underline: const SizedBox(),
-                            dropdownColor: const Color(0xFF1E293B),
-                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
-                            items: _availableMonths.map((m) {
-                              return DropdownMenuItem(
-                                value: m,
-                                child: Text(_formatMonthDisplay(m)),
-                              );
-                            }).toList(),
-                            onChanged: (val) {
-                              if (val != null) _loadMonthData(val);
-                            },
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.chevron_right),
-                            onPressed: _availableMonths.indexOf(_selectedMonthId) > 0 ? _nextMonth : null,
-                          ),
-                        ],
-                      ),
-
-                      const SizedBox(height: 8),
-
-                      // Monthly Net & In/Out Card
-                      Card(
-                        elevation: 2,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                        child: Padding(
-                          padding: const EdgeInsets.all(18.0),
-                          child: Row(
+                          // Month Selector Bar
+                          Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
-                              // Left: Larger Net Total (no date duplication)
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Text(
-                                      'Чистий підсумок',
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        color: Colors.white60,
-                                        fontWeight: FontWeight.w500,
-                                        letterSpacing: 0.3,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      alignment: Alignment.centerLeft,
-                                      child: Text(
-                                        '${budget.netResultEur >= 0 ? '+' : ''}${budget.netResultEur.toStringAsFixed(2)} €',
-                                        style: TextStyle(
-                                          fontSize: 34,
-                                          fontWeight: FontWeight.w800,
-                                          letterSpacing: -0.5,
-                                          color: budget.netResultEur >= 0
-                                              ? const Color(0xFF10B981)
-                                              : const Color(0xFFEF4444),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                              IconButton(
+                                icon: const Icon(Icons.chevron_left),
+                                onPressed: _availableMonths.indexOf(_selectedMonthId) < _availableMonths.length - 1
+                                    ? _prevMonth
+                                    : null,
                               ),
-                              const SizedBox(width: 16),
-                              // Right: Income and Expense stacked vertically
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Column(
-                                    crossAxisAlignment: CrossAxisAlignment.end,
-                                    children: [
-                                      const Text(
-                                        'Доходи',
-                                        style: TextStyle(fontSize: 11, color: Colors.white54, fontWeight: FontWeight.w500),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        '+${budget.totalIncomeEur.toStringAsFixed(2)} €',
-                                        style: const TextStyle(
-                                          color: Color(0xFF10B981),
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 15,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 10),
-                                  Column(
-                                    crossAxisAlignment: CrossAxisAlignment.end,
-                                    children: [
-                                      const Text(
-                                        'Витрати',
-                                        style: TextStyle(fontSize: 11, color: Colors.white54, fontWeight: FontWeight.w500),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        '${budget.totalExpenseEur.toStringAsFixed(2)} €',
-                                        style: const TextStyle(
-                                          color: Color(0xFFEF4444),
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 15,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
+                              DropdownButton<String>(
+                                value: _selectedMonthId,
+                                underline: const SizedBox(),
+                                dropdownColor: const Color(0xFF1E293B),
+                                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
+                                items: _availableMonths.map((m) {
+                                  return DropdownMenuItem(
+                                    value: m,
+                                    child: Text(_formatMonthDisplay(m)),
+                                  );
+                                }).toList(),
+                                onChanged: (val) {
+                                  if (val != null) _loadMonthData(val);
+                                },
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.chevron_right),
+                                onPressed: _availableMonths.indexOf(_selectedMonthId) > 0 ? _nextMonth : null,
                               ),
                             ],
                           ),
-                        ),
-                      ),
 
-                      const SizedBox(height: 18),
+                          const SizedBox(height: 6),
 
-                      // Account Balances (4 Columns Grid, uniform compact size, in configured order)
-                      const Text(
-                        'Залишки на рахунках:',
-                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Colors.white70),
-                      ),
-                      const SizedBox(height: 8),
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          final items = _getOrderedAccountBalances(budget);
-                          const crossAxisCount = 4;
-                          const spacing = 8.0;
-                          final totalSpacing = (crossAxisCount - 1) * spacing;
-                          final itemWidth = (constraints.maxWidth - totalSpacing) / crossAxisCount;
-                          const targetHeight = 58.0;
-                          final childAspectRatio = (itemWidth / targetHeight).clamp(0.5, 10.0);
-
-                          return GridView.builder(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            itemCount: items.length,
-                            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: crossAxisCount,
-                              crossAxisSpacing: spacing,
-                              mainAxisSpacing: spacing,
-                              childAspectRatio: childAspectRatio,
-                            ),
-                            itemBuilder: (context, index) {
-                              final item = items[index];
-                              final currSymbol = item.currency == 'USD' ? '\$' : '€';
-                              final accColor = item.color != null && item.color!.isNotEmpty
-                                  ? ColorCatalog.fromHex(item.color)
-                                  : ColorCatalog.suggestColorForAccount(item.name);
-                              final accIconId = item.icon != null && item.icon!.isNotEmpty
-                                  ? item.icon!
-                                  : IconCatalog.suggestIconForName(item.name);
-
-                              return Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF1E293B),
-                                  borderRadius: BorderRadius.circular(9),
-                                  border: Border.all(color: accColor.withOpacity(0.28)),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Row(
+                          // Monthly Net & In/Out Card
+                          Card(
+                            elevation: 2,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 14.0),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  // Left: Larger Net Total (no date duplication)
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        AppIcon(iconId: accIconId, size: 12.5, color: accColor),
-                                        const SizedBox(width: 4),
-                                        Expanded(
+                                        const Text(
+                                          'Чистий підсумок',
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            color: Colors.white60,
+                                            fontWeight: FontWeight.w500,
+                                            letterSpacing: 0.3,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          alignment: Alignment.centerLeft,
                                           child: Text(
-                                            item.name,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              fontSize: 11,
-                                              color: Colors.white70,
-                                              fontWeight: FontWeight.w500,
+                                            '${budget.netResultEur >= 0 ? '+' : ''}${budget.netResultEur.toStringAsFixed(2)} €',
+                                            style: TextStyle(
+                                              fontSize: 32,
+                                              fontWeight: FontWeight.w800,
+                                              letterSpacing: -0.5,
+                                              color: budget.netResultEur >= 0
+                                                  ? const Color(0xFF10B981)
+                                                  : const Color(0xFFEF4444),
                                             ),
                                           ),
                                         ),
                                       ],
                                     ),
-                                    const SizedBox(height: 3),
-                                    FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      alignment: Alignment.centerLeft,
-                                      child: Text(
-                                        '${item.balance.toStringAsFixed(2)} $currSymbol',
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 13,
-                                          color: Colors.white,
-                                        ),
+                                  ),
+                                  const SizedBox(width: 16),
+                                  // Right: Income and Expense stacked vertically
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Column(
+                                        crossAxisAlignment: CrossAxisAlignment.end,
+                                        children: [
+                                          const Text(
+                                            'Доходи',
+                                            style: TextStyle(fontSize: 11, color: Colors.white54, fontWeight: FontWeight.w500),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            '+${budget.totalIncomeEur.toStringAsFixed(2)} €',
+                                            style: const TextStyle(
+                                              color: Color(0xFF10B981),
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 15,
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                    ),
-                                  ],
+                                      const SizedBox(height: 8),
+                                      Column(
+                                        crossAxisAlignment: CrossAxisAlignment.end,
+                                        children: [
+                                          const Text(
+                                            'Витрати',
+                                            style: TextStyle(fontSize: 11, color: Colors.white54, fontWeight: FontWeight.w500),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            '${budget.totalExpenseEur.toStringAsFixed(2)} €',
+                                            style: const TextStyle(
+                                              color: Color(0xFFEF4444),
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 15,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+
+                          const SizedBox(height: 12),
+
+                          // Account Balances (4 Columns Grid, uniform compact size, in configured order)
+                          const Text(
+                            'Залишки на рахунках:',
+                            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Colors.white70),
+                          ),
+                          const SizedBox(height: 6),
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              final items = _getOrderedAccountBalances(budget);
+                              const crossAxisCount = 4;
+                              const spacing = 8.0;
+                              final totalSpacing = (crossAxisCount - 1) * spacing;
+                              final itemWidth = (constraints.maxWidth - totalSpacing) / crossAxisCount;
+                              const targetHeight = 56.0;
+                              final childAspectRatio = (itemWidth / targetHeight).clamp(0.5, 10.0);
+
+                              return GridView.builder(
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                itemCount: items.length,
+                                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: crossAxisCount,
+                                  crossAxisSpacing: spacing,
+                                  mainAxisSpacing: spacing,
+                                  childAspectRatio: childAspectRatio,
                                 ),
+                                itemBuilder: (context, index) {
+                                  final item = items[index];
+                                  final currSymbol = item.currency == 'USD' ? '\$' : '€';
+                                  final accColor = item.color != null && item.color!.isNotEmpty
+                                      ? ColorCatalog.fromHex(item.color)
+                                      : ColorCatalog.suggestColorForAccount(item.name);
+                                  final accIconId = item.icon != null && item.icon!.isNotEmpty
+                                      ? item.icon!
+                                      : IconCatalog.suggestIconForName(item.name);
+
+                                  return Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF1E293B),
+                                      borderRadius: BorderRadius.circular(9),
+                                      border: Border.all(color: accColor.withOpacity(0.28)),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            AppIcon(iconId: accIconId, size: 12.5, color: accColor),
+                                            const SizedBox(width: 4),
+                                            Expanded(
+                                              child: Text(
+                                                item.name,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  fontSize: 10.5,
+                                                  color: Colors.white70,
+                                                  fontWeight: FontWeight.w500,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 3),
+                                        FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          alignment: Alignment.centerLeft,
+                                          child: Text(
+                                            '${item.balance.toStringAsFixed(2)} $currSymbol',
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 12.5,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                },
                               );
                             },
-                          );
-                        },
-                      ),
-
-                      const SizedBox(height: 16),
-
-                      // Feed Header & Filters
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Записи (${budget.transactions.length + budget.transfers.length})',
-                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: Colors.white),
                           ),
-                          Text(
-                            'Файл: ${budget.monthId}.md',
-                            style: const TextStyle(fontSize: 12, color: Colors.white54),
+
+                          const SizedBox(height: 12),
+
+                          // Feed Header & Filters
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Записи (${budget.transactions.length + budget.transfers.length})',
+                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5, color: Colors.white),
+                              ),
+                              Text(
+                                'Файл: ${budget.monthId}.md',
+                                style: const TextStyle(fontSize: 11.5, color: Colors.white54),
+                              ),
+                            ],
                           ),
+                          const SizedBox(height: 6),
+
+                          // Filter chips
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                _buildFilterChip('all', 'Всі (${budget.transactions.length + budget.transfers.length})'),
+                                const SizedBox(width: 6),
+                                _buildFilterChip(
+                                  'expenses',
+                                  'Витрати (${budget.transactions.where((t) => t.isExpense).length})',
+                                  color: const Color(0xFFEF4444),
+                                ),
+                                const SizedBox(width: 6),
+                                _buildFilterChip(
+                                  'incomes',
+                                  'Прибутки (${budget.transactions.where((t) => t.isIncome).length})',
+                                  color: const Color(0xFF10B981),
+                                ),
+                                const SizedBox(width: 6),
+                                _buildFilterChip(
+                                  'transfers',
+                                  'Трансфери (${budget.transfers.length})',
+                                  color: const Color(0xFF3B82F6),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 6),
                         ],
                       ),
-                      const SizedBox(height: 8),
+                    ),
 
-                      // Filter chips
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [
-                            _buildFilterChip('all', 'Всі (${budget.transactions.length + budget.transfers.length})'),
-                            const SizedBox(width: 6),
-                            _buildFilterChip(
-                              'expenses',
-                              'Витрати (${budget.transactions.where((t) => t.isExpense).length})',
-                              color: const Color(0xFFEF4444),
-                            ),
-                            const SizedBox(width: 6),
-                            _buildFilterChip(
-                              'incomes',
-                              'Прибутки (${budget.transactions.where((t) => t.isIncome).length})',
-                              color: const Color(0xFF10B981),
-                            ),
-                            const SizedBox(width: 6),
-                            _buildFilterChip(
-                              'transfers',
-                              'Трансфери (${budget.transfers.length})',
-                              color: const Color(0xFF3B82F6),
-                            ),
-                          ],
+                    // Scrollable Feed List
+                    Expanded(
+                      child: RefreshIndicator(
+                        onRefresh: () => _loadMonthData(_selectedMonthId),
+                        child: Builder(
+                          builder: (context) {
+                            final feedItems = _buildFeedItems(budget);
+
+                            if (feedItems.isEmpty) {
+                              return ListView(
+                                physics: const AlwaysScrollableScrollPhysics(),
+                                children: const [
+                                  Padding(
+                                    padding: EdgeInsets.symmetric(vertical: 40.0, horizontal: 16.0),
+                                    child: Center(
+                                      child: Text(
+                                        'Записів для обраного фільтра ще немає.\nНатисніть кнопку нижче, щоб додати!',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(color: Colors.white54),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              );
+                            }
+
+                            return ListView.builder(
+                              padding: const EdgeInsets.fromLTRB(16.0, 2.0, 16.0, 16.0),
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              itemCount: feedItems.length,
+                              itemBuilder: (context, index) {
+                                final item = feedItems[index];
+                                if (item is _TransactionFeedItem) {
+                                  return _buildTransactionCard(item.transaction, item.index);
+                                } else if (item is _TransferFeedItem) {
+                                  return _buildTransferCard(item.transfer, item.index);
+                                }
+                                return const SizedBox();
+                              },
+                            );
+                          },
                         ),
                       ),
-                      const SizedBox(height: 10),
-
-                      // Combined Feed Items (Transactions & Transfers)
-                      Builder(
-                        builder: (context) {
-                          final feedItems = _buildFeedItems(budget);
-
-                          if (feedItems.isEmpty) {
-                            return const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 32.0),
-                              child: Center(
-                                child: Text(
-                                  'Записів для обраного фільтра ще немає.\nНатисніть кнопку нижче, щоб додати!',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(color: Colors.white54),
-                                ),
-                              ),
-                            );
-                          }
-
-                          return Column(
-                            children: feedItems.map((item) {
-                              if (item is _TransactionFeedItem) {
-                                return _buildTransactionCard(item.transaction, item.index);
-                              } else if (item is _TransferFeedItem) {
-                                return _buildTransferCard(item.transfer, item.index);
-                              }
-                              return const SizedBox();
-                            }).toList(),
-                          );
-                        },
-                      ),
-
-                      const SizedBox(height: 16),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
       bottomNavigationBar: SafeArea(
         child: Container(

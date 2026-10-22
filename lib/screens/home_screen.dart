@@ -388,7 +388,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           Card(
                             elevation: 2,
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
+                              borderRadius: BorderRadius.circular(16),
                               side: BorderSide(
                                 color: (budget.netResultEur >= 0
                                         ? const Color(0xFF10B981)
@@ -397,7 +397,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                             ),
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 18.0),
+                              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 30.0),
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 crossAxisAlignment: CrossAxisAlignment.center,
@@ -406,9 +406,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                   FittedBox(
                                     fit: BoxFit.scaleDown,
                                     alignment: Alignment.center,
-                                    child: VfdDisplay(
-                                      text: '${budget.netResultEur.toStringAsFixed(2)} €',
-                                      fontSize: 56,
+                                    child: VfdDisplay.fixed(
+                                      value: budget.netResultEur,
+                                      fontSize: 72,
                                       fontWeight: FontWeight.normal,
                                       letterSpacing: 2.0,
                                       color: budget.netResultEur >= 0

@@ -376,12 +376,6 @@ class _AddTransferScreenState extends State<AddTransferScreen> {
   Future<void> _saveTransfer() async {
     final amount = double.tryParse(_amountString);
     if (amount == null || amount <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          backgroundColor: Color(0xFFEF4444),
-          content: Text('Будь ласка, вкажіть суму трансферу'),
-        ),
-      );
       return;
     }
 
@@ -556,22 +550,26 @@ class _AddTransferScreenState extends State<AddTransferScreen> {
                     // Big Amount Display (Blue Theme)
                     Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
+                      padding: const EdgeInsets.symmetric(vertical: 30, horizontal: 16),
                       decoration: BoxDecoration(
                         color: const Color(0xFF1E293B),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFF3B82F6).withOpacity(0.3)),
+                        border: Border.all(
+                          color: const Color(0xFF3B82F6).withOpacity(0.4),
+                          width: 1.5,
+                        ),
                       ),
-                      alignment: Alignment.center,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: VfdDisplay(
-                          text: '$displayAmount $currSymbol',
-                          fontSize: 54,
-                          fontWeight: FontWeight.normal,
-                          letterSpacing: 2.0,
-                          alignment: Alignment.center,
-                          color: const Color(0xFF60A5FA),
+                      child: Center(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: VfdDisplay.fixed(
+                            value: _amountString,
+                            fontSize: 72,
+                            fontWeight: FontWeight.normal,
+                            letterSpacing: 2.0,
+                            alignment: Alignment.center,
+                            color: const Color(0xFF60A5FA),
+                          ),
                         ),
                       ),
                     ),
@@ -725,29 +723,46 @@ class _AddTransferScreenState extends State<AddTransferScreen> {
                     onClear: _onNumpadClear,
                   ),
                   const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 56,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-                        elevation: 3,
-                      ),
-                      onPressed: _saveTransfer,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.sync_alt, size: 22, color: Colors.white),
-                          const SizedBox(width: 8),
-                          Text(
-                            _isEditing ? 'Оновити трансфер' : 'Зберегти трансфер',
-                            style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold, color: Colors.white),
+                  Builder(
+                    builder: (context) {
+                      final amount = double.tryParse(_amountString);
+                      final bool canSubmit = amount != null && amount > 0;
+
+                      return SizedBox(
+                        width: double.infinity,
+                        height: 56,
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF2563EB),
+                            foregroundColor: Colors.white,
+                            disabledBackgroundColor: const Color(0xFF334155),
+                            disabledForegroundColor: Colors.white38,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+                            elevation: canSubmit ? 3 : 0,
                           ),
-                        ],
-                      ),
-                    ),
+                          onPressed: canSubmit ? _saveTransfer : null,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.sync_alt,
+                                size: 22,
+                                color: canSubmit ? Colors.white : Colors.white38,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                _isEditing ? 'Оновити трансфер' : 'Зберегти трансфер',
+                                style: TextStyle(
+                                  fontSize: 16.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: canSubmit ? Colors.white : Colors.white38,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ],
               ),

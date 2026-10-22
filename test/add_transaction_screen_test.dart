@@ -52,23 +52,24 @@ void main() {
     // Three icon-only action buttons are present
     expect(find.byType(InkWell), findsWidgets);
 
-    // Attempting to press Submit button without amount or account/category should block
+    // When no amount is entered, submit button is disabled (grey) and does not show any error message
     final submitButton = find.text('Записати витрату');
     expect(submitButton, findsOneWidget);
 
-    await tester.tap(submitButton);
-    await tester.pump();
-
-    // Shows validation error for amount
-    expect(find.text('Введіть суму більше 0'), findsOneWidget);
+    final elevatedButton = tester.widget<ElevatedButton>(find.byType(ElevatedButton));
+    expect(elevatedButton.enabled, isFalse);
 
     // Enter an amount via numpad: tap '5', '0'
-    await tester.tap(find.text('5'));
+    await tester.tap(find.widgetWithText(InkWell, '5'));
     await tester.pump();
-    await tester.tap(find.text('0'));
+    await tester.tap(find.widgetWithText(InkWell, '0'));
     await tester.pump();
 
-    // Now press submit again: should block because account and category are missing,
+    // Now button is enabled
+    final enabledButton = tester.widget<ElevatedButton>(find.byType(ElevatedButton));
+    expect(enabledButton.enabled, isTrue);
+
+    // Now press submit: should block because account and category are missing,
     // with no bottom snackbar text (gentle blink animation instead)
     await tester.tap(submitButton);
     await tester.pump();

@@ -757,12 +757,6 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
         transaction: widget.initialTransaction!,
       );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            backgroundColor: Color(0xFFEF4444),
-            content: Text('Запис видалено.'),
-          ),
-        );
         Navigator.pop(context, true);
       }
     }
@@ -787,7 +781,6 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
   Future<void> _saveTransaction() async {
     final amountVal = double.tryParse(_amountString);
     if (amountVal == null || amountVal <= 0) {
-      _showError('Введіть суму більше 0');
       return;
     }
 
@@ -878,9 +871,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                // Compact Amount Display fitted snugly to font height
+                                // Amount Display with 30px top and bottom padding
                                 Container(
-                                  padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 16),
+                                  padding: const EdgeInsets.symmetric(vertical: 30, horizontal: 16),
                                   decoration: BoxDecoration(
                                     color: const Color(0xFF1E293B),
                                     borderRadius: BorderRadius.circular(16),
@@ -894,8 +887,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
                                   child: Center(
                                     child: FittedBox(
                                       fit: BoxFit.scaleDown,
-                                      child: VfdDisplay(
-                                        text: '${_amountString.isEmpty ? '0' : _amountString} ${_currency == 'EUR' ? '€' : '\$'}',
+                                      child: VfdDisplay.fixed(
+                                        value: _amountString,
                                         fontSize: 72,
                                         fontWeight: FontWeight.normal,
                                         letterSpacing: 2.0,
@@ -1387,41 +1380,50 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
 
                                 const SizedBox(height: 10),
 
-                                // Submit Button (Larger height matching numpad buttons)
-                                SizedBox(
-                                  width: double.infinity,
-                                  height: 56,
-                                  child: ElevatedButton(
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: _isExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981),
-                                      foregroundColor: Colors.white,
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-                                      elevation: 3,
-                                    ),
-                                    onPressed: _saveTransaction,
-                                    child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
-                                        Icon(
-                                          _isExpense ? Icons.remove_circle_outline : Icons.add_circle_outline,
-                                          size: 22,
-                                          color: Colors.white,
+                                // Submit Button (Disabled and grey until amount is entered)
+                                Builder(
+                                  builder: (context) {
+                                    final amountVal = double.tryParse(_amountString);
+                                    final bool canSubmit = amountVal != null && amountVal > 0;
+
+                                    return SizedBox(
+                                      width: double.infinity,
+                                      height: 56,
+                                      child: ElevatedButton(
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: _isExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981),
+                                          foregroundColor: Colors.white,
+                                          disabledBackgroundColor: const Color(0xFF334155),
+                                          disabledForegroundColor: Colors.white38,
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+                                          elevation: canSubmit ? 3 : 0,
                                         ),
-                                        const SizedBox(width: 8),
-                                        Text(
-                                          _isEditing
-                                              ? 'Зберегти зміни'
-                                              : (_isExpense ? 'Записати витрату' : 'Записати прибуток'),
-                                          style: const TextStyle(
-                                            fontSize: 17.5,
-                                            fontWeight: FontWeight.bold,
-                                            letterSpacing: 0.3,
-                                            color: Colors.white,
-                                          ),
+                                        onPressed: canSubmit ? _saveTransaction : null,
+                                        child: Row(
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            Icon(
+                                              _isExpense ? Icons.remove_circle_outline : Icons.add_circle_outline,
+                                              size: 22,
+                                              color: canSubmit ? Colors.white : Colors.white38,
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Text(
+                                              _isEditing
+                                                  ? 'Зберегти зміни'
+                                                  : (_isExpense ? 'Записати витрату' : 'Записати прибуток'),
+                                              style: TextStyle(
+                                                fontSize: 17.5,
+                                                fontWeight: FontWeight.bold,
+                                                letterSpacing: 0.3,
+                                                color: canSubmit ? Colors.white : Colors.white38,
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                      ],
-                                    ),
-                                  ),
+                                      ),
+                                    );
+                                  },
                                 ),
                               ],
                             ),

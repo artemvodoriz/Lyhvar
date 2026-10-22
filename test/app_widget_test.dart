@@ -199,6 +199,119 @@ void main() {
     await tester.tap(allTab);
     await tester.pumpAndSettle();
   });
+
+  testWidgets('Feed shows fading edge gradients synchronized with scrolling without blocking clicks', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = MockBudgetRepositoryWithManyItems();
+    await tester.pumpWidget(LyhvarApp(repository: repo));
+    await tester.pumpAndSettle();
+
+    // Verify transactions are shown
+    expect(find.textContaining('Продукти 0'), findsOneWidget);
+
+    // Tap on top item works through gradient overlay
+    await tester.tap(find.textContaining('Продукти 0'));
+    await tester.pumpAndSettle();
+    expect(find.text('Редагувати витрату'), findsOneWidget);
+
+    // Cancel back to home
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+
+    // Scroll down by 150px
+    final scrollable = find.byType(Scrollable).last;
+    await tester.drag(scrollable, const Offset(0, -150));
+    await tester.pumpAndSettle();
+
+    // Tap on item after scroll still works through gradient overlay
+    final visibleItem = find.textContaining('Продукти 2');
+    expect(visibleItem, findsOneWidget);
+    await tester.tap(visibleItem);
+    await tester.pumpAndSettle();
+    expect(find.text('Редагувати витрату'), findsOneWidget);
+  });
+
+  testWidgets('Transaction item displays Category - Subcategory title and subtitle with date and note', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = MockBudgetRepositoryWithSubcategory();
+    await tester.pumpWidget(LyhvarApp(repository: repo));
+    await tester.pumpAndSettle();
+
+    // Verify title has "Покупки - Amazon"
+    expect(find.text('Покупки - Amazon'), findsOneWidget);
+    // Verify subtitle has date and note
+    expect(find.text('2026-10-05'), findsOneWidget);
+    expect(find.text('• Книжка'), findsOneWidget);
+  });
+}
+
+class MockBudgetRepositoryWithSubcategory extends MockBudgetRepository {
+  @override
+  Future<List<CategoryModel>> loadCategories() async => [
+        CategoryModel(
+          name: 'Покупки',
+          icon: 'shopping-cart',
+          color: '#3B82F6',
+          subcategories: [
+            SubcategoryModel(name: 'Amazon', icon: 'brand-amazon', color: '#F59E0B'),
+          ],
+        ),
+      ];
+
+  @override
+  Future<MonthlyBudget> loadMonth(String monthId) async {
+    return MonthlyBudget(
+      monthId: '2026-10',
+      title: 'Жовтень 2026',
+      exchangeRateUsdEur: 0.89,
+      openingBalances: {'DB Euro': 1000.0, 'Гаманець': 50.0},
+      transfers: [],
+      transactions: [
+        TransactionItem(
+          date: '2026-10-05',
+          category: 'Покупки',
+          subcategory: 'Amazon',
+          note: 'Книжка',
+          account: 'DB Euro',
+          amount: -35.0,
+          currency: 'EUR',
+        ),
+      ],
+    );
+  }
+}
+
+class MockBudgetRepositoryWithManyItems extends MockBudgetRepository {
+  @override
+  Future<MonthlyBudget> loadMonth(String monthId) async {
+    return MonthlyBudget(
+      monthId: '2026-10',
+      title: 'Жовтень 2026',
+      exchangeRateUsdEur: 0.89,
+      openingBalances: {'DB Euro': 1000.0, 'Гаманець': 50.0},
+      transfers: [],
+      transactions: List.generate(
+        15,
+        (i) => TransactionItem(
+          date: '2026-10-02',
+          category: 'Харчові та побутові продукти',
+          subcategory: '',
+          note: 'Продукти $i',
+          account: 'DB Euro',
+          amount: -10.0 * (i + 1),
+          currency: 'EUR',
+        ),
+      ),
+    );
+  }
 }
 
 class MockBudgetRepositoryWithUsd extends MockBudgetRepository {

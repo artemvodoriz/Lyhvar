@@ -115,10 +115,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   bool _animateVfdRoll = true;
 
   String _selectedFilter = 'all';
+  late final ScrollController _feedScrollController;
 
   @override
   void initState() {
     super.initState();
+    _feedScrollController = ScrollController();
     _blinkController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 700),
@@ -146,6 +148,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   @override
   void dispose() {
+    _feedScrollController.dispose();
     _blinkController.dispose();
     _txNoteController.dispose();
     _transferNoteController.dispose();
@@ -1838,131 +1841,136 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         // 20px bottom spacing before filter tabs
         const SizedBox(height: 20),
 
-        // Filter tabs row (All, Expense, Income, Transfer)
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0),
-          child: Row(
-            children: [
-              _buildFilterTab(
-                filterKey: 'all',
-                icon: Icons.format_list_bulleted_rounded,
-                unselectedBgColor: const Color(0xFF23143B),
-                selectedBgColor: const Color(0xFF5B21B6),
-                accentColor: const Color(0xFF8B5CF6),
-                tooltip: 'Всі',
-              ),
-              const SizedBox(width: 8),
-              _buildFilterTab(
-                filterKey: 'expense',
-                icon: Icons.remove_circle_outline,
-                unselectedBgColor: const Color(0xFF330E14),
-                selectedBgColor: const Color(0xFF991B1B),
-                accentColor: const Color(0xFFEF4444),
-                tooltip: 'Витрати',
-              ),
-              const SizedBox(width: 8),
-              _buildFilterTab(
-                filterKey: 'income',
-                icon: Icons.add_circle_outline,
-                unselectedBgColor: const Color(0xFF07261B),
-                selectedBgColor: const Color(0xFF065F46),
-                accentColor: const Color(0xFF10B981),
-                tooltip: 'Прибутки',
-              ),
-              const SizedBox(width: 8),
-              _buildFilterTab(
-                filterKey: 'transfer',
-                icon: Icons.sync_alt,
-                unselectedBgColor: const Color(0xFF0C1D3B),
-                selectedBgColor: const Color(0xFF1D4ED8),
-                accentColor: const Color(0xFF2563EB),
-                tooltip: 'Трансфери',
-              ),
-            ],
-          ),
-        ),
+        // Universal folder tabs bar (All, Expense, Income, Transfer)
+        _buildFilterTabBar(),
 
-        const SizedBox(height: 6),
-
-        // Transactions & transfers feed
+        // Transactions & transfers feed flush with tabs baseline
         Expanded(
           child: feedItems.isEmpty
               ? const Center(child: Text('Немає операцій за вибраним фільтром', style: TextStyle(color: Colors.white54)))
-              : ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
-                  itemCount: feedItems.length,
-                  itemBuilder: (context, index) {
-                    final item = feedItems[index];
-                    if (item is _TransactionFeedItem) {
-                      return _buildTransactionCard(item.transaction, item.index);
-                    } else if (item is _TransferFeedItem) {
-                      return _buildTransferCard(item.transfer, item.index);
-                    }
-                    return const SizedBox.shrink();
-                  },
+              : _FeedWithFadingEdges(
+                  scrollController: _feedScrollController,
+                  minHeight: 20.0,
+                  maxHeight: 64.0,
+                  backgroundColor: const Color(0xFF0F172A),
+                  child: ListView.builder(
+                    controller: _feedScrollController,
+                    padding: const EdgeInsets.fromLTRB(16.0, 8.0, 16.0, 12.0),
+                    itemCount: feedItems.length,
+                    itemBuilder: (context, index) {
+                      final item = feedItems[index];
+                      if (item is _TransactionFeedItem) {
+                        return _buildTransactionCard(item.transaction, item.index);
+                      } else if (item is _TransferFeedItem) {
+                        return _buildTransferCard(item.transfer, item.index);
+                      }
+                      return const SizedBox.shrink();
+                    },
+                  ),
                 ),
         ),
       ],
     );
   }
 
-  Widget _buildFilterTab({
-    required String filterKey,
-    required IconData icon,
-    required Color unselectedBgColor,
-    required Color selectedBgColor,
-    required Color accentColor,
-    required String tooltip,
-  }) {
-    final isSelected = _selectedFilter == filterKey;
-    return Expanded(
-      child: Tooltip(
-        message: tooltip,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            key: ValueKey('filter_$filterKey'),
-            borderRadius: BorderRadius.circular(10),
-            onTap: () {
-              if (_selectedFilter != filterKey) {
-                setState(() => _selectedFilter = filterKey);
-              }
-            },
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeInOut,
-              height: 40,
-              decoration: BoxDecoration(
-                color: isSelected ? selectedBgColor : unselectedBgColor,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: isSelected
-                      ? accentColor.withOpacity(0.85)
-                      : accentColor.withOpacity(0.25),
-                  width: isSelected ? 1.5 : 1.0,
+  Widget _buildFilterTabBar() {
+    const tabs = [
+      _FilterTabItem(
+        key: 'all',
+        icon: Icons.format_list_bulleted_rounded,
+        color: Color(0xFFF97316),
+        tooltip: 'Всі',
+      ),
+      _FilterTabItem(
+        key: 'expense',
+        icon: Icons.remove_circle_outline,
+        color: Color(0xFFEF4444),
+        tooltip: 'Витрати',
+      ),
+      _FilterTabItem(
+        key: 'income',
+        icon: Icons.add_circle_outline,
+        color: Color(0xFF10B981),
+        tooltip: 'Прибутки',
+      ),
+      _FilterTabItem(
+        key: 'transfer',
+        icon: Icons.sync_alt,
+        color: Color(0xFF3B82F6),
+        tooltip: 'Трансфери',
+      ),
+    ];
+
+    final selectedIndex = tabs.indexWhere((t) => t.key == _selectedFilter).clamp(0, tabs.length - 1);
+    const double tabHeight = 42.0;
+    const double gap = 8.0;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final totalWidth = constraints.maxWidth;
+          return SizedBox(
+            height: tabHeight,
+            width: totalWidth,
+            child: Stack(
+              children: [
+                // 1. Custom painter drawing the folder tab contours and branching baseline
+                Positioned.fill(
+                  child: CustomPaint(
+                    painter: _FolderTabsPainter(
+                      selectedIndex: selectedIndex,
+                      tabColors: tabs.map((t) => t.color).toList(),
+                      gap: gap,
+                      radius: 10.0,
+                    ),
+                  ),
                 ),
-                boxShadow: isSelected
-                    ? [
-                        BoxShadow(
-                          color: accentColor.withOpacity(0.22),
-                          blurRadius: 8,
-                          spreadRadius: 1,
+
+                // 2. Interactive Row of icons and tap handlers
+                Row(
+                  children: [
+                    for (int i = 0; i < tabs.length; i++) ...[
+                      if (i > 0) const SizedBox(width: gap),
+                      Expanded(
+                        child: Tooltip(
+                          message: tabs[i].tooltip,
+                          child: Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              key: ValueKey('filter_${tabs[i].key}'),
+                              borderRadius: const BorderRadius.vertical(top: Radius.circular(10)),
+                              onTap: () {
+                                if (_selectedFilter != tabs[i].key) {
+                                  setState(() => _selectedFilter = tabs[i].key);
+                                  if (_feedScrollController.hasClients) {
+                                    _feedScrollController.jumpTo(0.0);
+                                  }
+                                }
+                              },
+                              child: SizedBox(
+                                height: tabHeight,
+                                child: Center(
+                                  child: Icon(
+                                    tabs[i].icon,
+                                    size: 20,
+                                    color: i == selectedIndex
+                                        ? tabs[i].color
+                                        : tabs[i].color.withOpacity(0.35),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
-                      ]
-                    : null,
-              ),
-              child: Center(
-                child: Icon(
-                  icon,
-                  size: 20,
-                  color: isSelected
-                      ? Colors.white
-                      : accentColor.withOpacity(0.65),
+                      ),
+                    ],
+                  ],
                 ),
-              ),
+              ],
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
@@ -2041,13 +2049,21 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       account = _userAccounts.firstWhere((a) => a.name == tx.account);
     } catch (_) {}
 
-    final iconColor = category != null && category.color != null && category.color!.isNotEmpty
-        ? ColorCatalog.fromHex(category.color)
-        : (isExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981));
+    final hasSubcategory = tx.subcategory.isNotEmpty;
+    final subIcon = subcategory?.icon;
+    final subColor = subcategory?.color;
 
-    final txIconId = category != null && category.icon != null && category.icon!.isNotEmpty
-        ? category.icon!
-        : (isExpense ? 'arrow-down' : 'arrow-up');
+    final iconColor = (hasSubcategory && subColor != null && subColor.isNotEmpty)
+        ? ColorCatalog.fromHex(subColor)
+        : (category != null && category.color != null && category.color!.isNotEmpty
+            ? ColorCatalog.fromHex(category.color)
+            : (isExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981)));
+
+    final txIconId = (hasSubcategory && subIcon != null && subIcon.isNotEmpty)
+        ? subIcon
+        : (category != null && category.icon != null && category.icon!.isNotEmpty
+            ? category.icon!
+            : (isExpense ? 'arrow-down' : 'arrow-up'));
 
     final accColor = account != null && account.color != null && account.color!.isNotEmpty
         ? ColorCatalog.fromHex(account.color)
@@ -2056,6 +2072,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final accIconId = account != null && account.icon != null && account.icon!.isNotEmpty
         ? account.icon!
         : IconCatalog.suggestIconForName(tx.account);
+
+    final String titleText = hasSubcategory
+        ? '${tx.category} - ${tx.subcategory}'
+        : tx.category;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 6),
@@ -2079,10 +2099,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           children: [
             Expanded(
               child: Text(
-                tx.category,
+                titleText,
                 style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                overflow: TextOverflow.ellipsis,
               ),
             ),
+            const SizedBox(width: 8),
             Text(
               '${isExpense ? '' : '+'}${tx.amount.toStringAsFixed(2)} $curr',
               style: TextStyle(
@@ -2096,37 +2118,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         subtitle: Row(
           children: [
             Text(tx.date, style: const TextStyle(fontSize: 12, color: Colors.white54)),
-            if (tx.subcategory.isNotEmpty && subcategory != null) ...[
-              const SizedBox(width: 6),
-              () {
-                final sub = subcategory!;
-                final subColor = sub.color != null && sub.color!.isNotEmpty
-                    ? ColorCatalog.fromHex(sub.color)
-                    : iconColor.withOpacity(0.85);
-                final subIconId = sub.icon;
-                return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                  decoration: BoxDecoration(
-                    color: subColor.withOpacity(0.18),
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(color: subColor.withOpacity(0.45)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (subIconId != null && subIconId.isNotEmpty) ...[
-                        AppIcon(iconId: subIconId, size: 11, color: subColor),
-                        const SizedBox(width: 3),
-                      ],
-                      Text(
-                        tx.subcategory,
-                        style: TextStyle(fontSize: 11, color: Colors.white.withOpacity(0.9), fontWeight: FontWeight.w500),
-                      ),
-                    ],
-                  ),
-                );
-              }(),
-            ],
             if (tx.note.isNotEmpty) ...[
               const SizedBox(width: 6),
               Expanded(
@@ -2136,8 +2127,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   style: const TextStyle(fontSize: 12, color: Colors.white60),
                 ),
               ),
+            ] else ...[
+              const Spacer(),
             ],
-            const Spacer(),
+            const SizedBox(width: 6),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
               decoration: BoxDecoration(
@@ -2455,9 +2448,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 10.0),
                   decoration: const BoxDecoration(
                     color: Color(0xFF0F172A),
-                    border: Border(
-                      top: BorderSide(color: Color(0xFF1E293B), width: 1.5),
-                    ),
                   ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2545,3 +2535,293 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     );
   }
 }
+
+class _FilterTabItem {
+  final String key;
+  final IconData icon;
+  final Color color;
+  final String tooltip;
+
+  const _FilterTabItem({
+    required this.key,
+    required this.icon,
+    required this.color,
+    required this.tooltip,
+  });
+}
+
+class _FolderTabsPainter extends CustomPainter {
+  final int selectedIndex;
+  final List<Color> tabColors;
+  final double gap;
+  final double radius;
+
+  _FolderTabsPainter({
+    required this.selectedIndex,
+    required this.tabColors,
+    required this.gap,
+    required this.radius,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double w = size.width;
+    final double h = size.height - 0.5;
+    final int count = tabColors.length;
+    final double tabWidth = (w - (count - 1) * gap) / count;
+
+    // 1. Draw unselected tabs outlines (dimmer contour, open at bottom)
+    for (int i = 0; i < count; i++) {
+      if (i == selectedIndex) continue;
+      final double left = i * (tabWidth + gap);
+      final double right = left + tabWidth;
+
+      final paint = Paint()
+        ..color = tabColors[i].withOpacity(0.35)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.65
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round;
+
+      final path = Path()
+        ..moveTo(left, h)
+        ..lineTo(left, radius)
+        ..arcToPoint(Offset(left + radius, 0), radius: Radius.circular(radius))
+        ..lineTo(right - radius, 0)
+        ..arcToPoint(Offset(right, radius), radius: Radius.circular(radius))
+        ..lineTo(right, h);
+
+      canvas.drawPath(path, paint);
+    }
+
+    // 2. Draw active tab and baseline branching outwards
+    final activeColor = tabColors[selectedIndex];
+    final double selLeft = selectedIndex * (tabWidth + gap);
+    final double selRight = selLeft + tabWidth;
+
+    final activePaint = Paint()
+      ..color = activeColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final glowPaint = Paint()
+      ..color = activeColor.withOpacity(0.25)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.2);
+
+    final baselinePath = Path();
+
+    // Baseline line to the left of active tab
+    if (selectedIndex > 0) {
+      baselinePath.moveTo(0, h);
+      baselinePath.lineTo(selLeft, h);
+      baselinePath.lineTo(selLeft, radius);
+    } else {
+      baselinePath.moveTo(selLeft, h);
+      baselinePath.lineTo(selLeft, radius);
+    }
+
+    // Active tab top contour (curved top-left, top horizontal line, curved top-right, right vertical line)
+    baselinePath.arcToPoint(
+      Offset(selLeft + radius, 0),
+      radius: Radius.circular(radius),
+    );
+    baselinePath.lineTo(selRight - radius, 0);
+    baselinePath.arcToPoint(
+      Offset(selRight, radius),
+      radius: Radius.circular(radius),
+    );
+    baselinePath.lineTo(selRight, h);
+
+    // Baseline line to the right of active tab
+    if (selectedIndex < count - 1) {
+      baselinePath.lineTo(w, h);
+    }
+
+    // Draw neon glow under active contour and baseline
+    canvas.drawPath(baselinePath, glowPaint);
+    // Draw sharp vibrant contour and baseline
+    canvas.drawPath(baselinePath, activePaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _FolderTabsPainter oldDelegate) {
+    return oldDelegate.selectedIndex != selectedIndex ||
+        oldDelegate.tabColors != tabColors ||
+        oldDelegate.gap != gap ||
+        oldDelegate.radius != radius;
+  }
+}
+
+/// A wrapper around the scrollable feed that renders smooth non-blocking fade gradients
+/// at the top and bottom edges with dynamic height expansion (20px to 64px) synchronized with scroll.
+class _FeedWithFadingEdges extends StatefulWidget {
+  final Widget child;
+  final ScrollController scrollController;
+  final double minHeight;
+  final double maxHeight;
+  final double scrollRange;
+  final Color backgroundColor;
+
+  const _FeedWithFadingEdges({
+    Key? key,
+    required this.child,
+    required this.scrollController,
+    this.minHeight = 20.0,
+    this.maxHeight = 64.0,
+    this.scrollRange = 64.0,
+    this.backgroundColor = const Color(0xFF0F172A),
+  }) : super(key: key);
+
+  @override
+  State<_FeedWithFadingEdges> createState() => _FeedWithFadingEdgesState();
+}
+
+class _FeedWithFadingEdgesState extends State<_FeedWithFadingEdges> {
+  late final ValueNotifier<double> _topHeight;
+  late final ValueNotifier<double> _bottomHeight;
+
+  @override
+  void initState() {
+    super.initState();
+    _topHeight = ValueNotifier<double>(widget.minHeight);
+    _bottomHeight = ValueNotifier<double>(widget.maxHeight);
+    widget.scrollController.addListener(_updateMetrics);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _updateMetrics());
+  }
+
+  @override
+  void didUpdateWidget(covariant _FeedWithFadingEdges oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.scrollController != widget.scrollController) {
+      oldWidget.scrollController.removeListener(_updateMetrics);
+      widget.scrollController.addListener(_updateMetrics);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _updateMetrics());
+  }
+
+  @override
+  void dispose() {
+    widget.scrollController.removeListener(_updateMetrics);
+    _topHeight.dispose();
+    _bottomHeight.dispose();
+    super.dispose();
+  }
+
+  void _updateMetrics() {
+    if (!mounted || !widget.scrollController.hasClients) return;
+    final pos = widget.scrollController.position;
+    final maxScroll = pos.maxScrollExtent;
+    final offset = pos.pixels;
+
+    double topH = widget.minHeight;
+    double bottomH = widget.maxHeight;
+
+    if (maxScroll > 0) {
+      final effectiveRange = maxScroll < widget.scrollRange ? maxScroll : widget.scrollRange;
+
+      // Top height: 20px at top, expanding smoothly up to 64px as user scrolls down
+      final double tTop = (offset / effectiveRange).clamp(0.0, 1.0);
+      topH = widget.minHeight + (widget.maxHeight - widget.minHeight) * tTop;
+
+      // Bottom height: 64px away from bottom, shrinking smoothly to 20px at the very bottom
+      final double remaining = maxScroll - offset;
+      final double tBottom = (remaining / effectiveRange).clamp(0.0, 1.0);
+      bottomH = widget.minHeight + (widget.maxHeight - widget.minHeight) * tBottom;
+    } else {
+      topH = widget.minHeight;
+      bottomH = widget.minHeight;
+    }
+
+    if ((_topHeight.value - topH).abs() > 0.1) {
+      _topHeight.value = topH;
+    }
+    if ((_bottomHeight.value - bottomH).abs() > 0.1) {
+      _bottomHeight.value = bottomH;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        if (notification.metrics.axis == Axis.vertical) {
+          _updateMetrics();
+        }
+        return false;
+      },
+      child: Stack(
+        children: [
+          // Underlying scrollable feed list (clips internally to its viewport)
+          Positioned.fill(child: widget.child),
+
+          // Top fading edge (starts flush with tabs baseline, never obscuring it)
+          ValueListenableBuilder<double>(
+            valueListenable: _topHeight,
+            builder: (context, height, _) {
+              return Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: height,
+                child: IgnorePointer(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          widget.backgroundColor,
+                          widget.backgroundColor.withOpacity(0.7),
+                          widget.backgroundColor.withOpacity(0.25),
+                          widget.backgroundColor.withOpacity(0.0),
+                        ],
+                        stops: const [0.0, 0.35, 0.75, 1.0],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+
+          // Bottom fading edge (height scales from 64px down to 20px at bottom)
+          ValueListenableBuilder<double>(
+            valueListenable: _bottomHeight,
+            builder: (context, height, _) {
+              return Positioned(
+                bottom: 0,
+                left: 0,
+                right: 0,
+                height: height,
+                child: IgnorePointer(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.bottomCenter,
+                        end: Alignment.topCenter,
+                        colors: [
+                          widget.backgroundColor,
+                          widget.backgroundColor.withOpacity(0.7),
+                          widget.backgroundColor.withOpacity(0.25),
+                          widget.backgroundColor.withOpacity(0.0),
+                        ],
+                        stops: const [0.0, 0.35, 0.75, 1.0],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+

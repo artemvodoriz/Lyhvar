@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/account_model.dart';
 import '../models/category_model.dart';
+import '../models/monthly_budget.dart';
 import '../models/transaction_item.dart';
 import '../services/budget_repository_interface.dart';
 import '../services/color_catalog.dart';
@@ -111,14 +112,62 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
     _blinkController.forward(from: 0.0);
   }
 
+  MonthlyBudget? _monthlyBudget;
+
   Future<void> _loadData() async {
     final cats = await widget.repository.loadCategories();
     final accs = await widget.repository.loadAccounts();
+    final monthId = '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}';
+    MonthlyBudget? budget;
+    try {
+      budget = await widget.repository.loadMonth(monthId);
+    } catch (_) {
+      budget = null;
+    }
+    if (mounted) {
+      setState(() {
+        _categories = cats;
+        _accounts = accs;
+        _monthlyBudget = budget;
+        _isLoading = false;
+      });
+    }
+  }
+
+  void _onDateChanged(DateTime newDate) {
+    final oldMonth = '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}';
+    final newMonth = '${newDate.year}-${newDate.month.toString().padLeft(2, '0')}';
     setState(() {
-      _categories = cats;
-      _accounts = accs;
-      _isLoading = false;
+      _selectedDate = newDate;
     });
+    if (oldMonth != newMonth) {
+      widget.repository.loadMonth(newMonth).then((b) {
+        if (mounted) {
+          setState(() => _monthlyBudget = b);
+        }
+      }).catchError((_) {});
+    }
+  }
+
+  double _getProjectedAccountBalance() {
+    if (_selectedAccount.isEmpty) return 0.0;
+    final balances = _monthlyBudget?.closingBalances ?? {};
+    double baseBalance = balances[_selectedAccount] ?? 0.0;
+
+    if (_isEditing && widget.initialTransaction != null) {
+      if (widget.initialTransaction!.account == _selectedAccount) {
+        baseBalance -= widget.initialTransaction!.amount;
+      }
+    }
+
+    final double enteredAmount = double.tryParse(_amountString) ?? 0.0;
+    final double delta = _isExpense ? -enteredAmount : enteredAmount;
+
+    return baseBalance + delta;
+  }
+
+  String get _currencySymbol {
+    return _currency == 'USD' ? '\$' : '€';
   }
 
   void _onNumpadPress(String key) {
@@ -248,7 +297,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
       lastDate: DateTime(2035),
     );
     if (picked != null) {
-      setState(() => _selectedDate = picked);
+      _onDateChanged(picked);
     }
   }
 
@@ -860,9 +909,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
             ? const Center(child: CircularProgressIndicator())
             : SafeArea(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+                  padding: const EdgeInsets.fromLTRB(16.0, 6.0, 16.0, 12.0),
                   child: LayoutBuilder(
                     builder: (context, constraints) {
+                      final double projectedBalance = _getProjectedAccountBalance();
                       return SingleChildScrollView(
                         physics: const ClampingScrollPhysics(),
                         child: ConstrainedBox(
@@ -871,30 +921,128 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                // Amount Display with 30px top and bottom padding
-                                Container(
-                                  padding: const EdgeInsets.symmetric(vertical: 30, horizontal: 16),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF1E293B),
+                                // Top Date Selector Bar with Day Step Buttons
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    IconButton(
+                                      icon: const Icon(Icons.chevron_left),
+                                      tooltip: 'Попередній день',
+                                      onPressed: () {
+                                        _onDateChanged(_selectedDate.subtract(const Duration(days: 1)));
+                                      },
+                                    ),
+                                    InkWell(
+                                      onTap: _pickDate,
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(Icons.calendar_today_outlined, size: 18, color: Color(0xFF818CF8)),
+                                            const SizedBox(width: 8),
+                                            Text(
+                                              _formatDate(_selectedDate),
+                                              style: const TextStyle(
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.bold,
+                                                color: Colors.white,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(Icons.chevron_right),
+                                      tooltip: 'Наступний день',
+                                      onPressed: () {
+                                        _onDateChanged(_selectedDate.add(const Duration(days: 1)));
+                                      },
+                                    ),
+                                  ],
+                                ),
+
+                                const SizedBox(height: 6),
+
+                                // Amount Display Card with Projected Account Balance
+                                Card(
+                                  elevation: 2,
+                                  shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(16),
-                                    border: Border.all(
-                                      color: _isExpense
-                                          ? const Color(0xFFEF4444).withOpacity(0.4)
-                                          : const Color(0xFF10B981).withOpacity(0.4),
-                                      width: 1.5,
+                                    side: BorderSide(
+                                      color: (_isExpense
+                                              ? const Color(0xFFEF4444)
+                                              : const Color(0xFF10B981))
+                                          .withOpacity(0.28),
                                     ),
                                   ),
-                                  child: Center(
-                                    child: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: VfdDisplay.fixed(
-                                        value: _amountString,
-                                        fontSize: 72,
-                                        fontWeight: FontWeight.normal,
-                                        letterSpacing: 2.0,
-                                        alignment: Alignment.center,
-                                        color: _isExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981),
-                                      ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 30.0),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment: CrossAxisAlignment.center,
+                                      children: [
+                                        FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          alignment: Alignment.center,
+                                          child: VfdDisplay.fixed(
+                                            value: _amountString,
+                                            fontSize: 72,
+                                            fontWeight: FontWeight.normal,
+                                            letterSpacing: 2.0,
+                                            alignment: Alignment.center,
+                                            color: _isExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 20),
+                                        SizedBox(
+                                          height: 28,
+                                          child: Center(
+                                            child: _selectedAccount.isEmpty
+                                                ? InkWell(
+                                                    onTap: _showAccountPicker,
+                                                    borderRadius: BorderRadius.circular(6),
+                                                    child: const Padding(
+                                                      padding: EdgeInsets.symmetric(horizontal: 8.0, vertical: 2.0),
+                                                      child: Text(
+                                                        'Рахунок не обрано',
+                                                        style: TextStyle(
+                                                          color: Colors.white54,
+                                                          fontSize: 17,
+                                                          fontWeight: FontWeight.w600,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  )
+                                                : Row(
+                                                    mainAxisSize: MainAxisSize.min,
+                                                    crossAxisAlignment: CrossAxisAlignment.center,
+                                                    children: [
+                                                      Icon(
+                                                        _isExpense ? Icons.south_east : Icons.north_east,
+                                                        size: 20,
+                                                        color: _isExpense
+                                                            ? const Color(0xFFEF4444)
+                                                            : const Color(0xFF10B981),
+                                                      ),
+                                                      const SizedBox(width: 4),
+                                                      Text(
+                                                        '${projectedBalance.toStringAsFixed(2)} $_currencySymbol',
+                                                        style: TextStyle(
+                                                          color: _isExpense
+                                                              ? const Color(0xFFEF4444)
+                                                              : const Color(0xFF10B981),
+                                                          fontWeight: FontWeight.w700,
+                                                          fontSize: 20,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ),
@@ -1167,63 +1315,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
 
                                 const Spacer(),
 
-                                // Date Selector Bar with Day Step Buttons
-                                Container(
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF1E293B),
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(color: const Color(0xFF334155)),
-                                  ),
-                                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                                  child: Row(
-                                    children: [
-                                      IconButton(
-                                        icon: const Icon(Icons.chevron_left, size: 22, color: Colors.white70),
-                                        tooltip: 'Попередній день',
-                                        onPressed: () {
-                                          setState(() {
-                                            _selectedDate = _selectedDate.subtract(const Duration(days: 1));
-                                          });
-                                        },
-                                      ),
-                                      Expanded(
-                                        child: InkWell(
-                                          onTap: _pickDate,
-                                          borderRadius: BorderRadius.circular(8),
-                                          child: Padding(
-                                            padding: const EdgeInsets.symmetric(vertical: 8.0),
-                                            child: Row(
-                                              mainAxisAlignment: MainAxisAlignment.center,
-                                              children: [
-                                                const Icon(Icons.calendar_today_outlined, size: 16, color: Color(0xFF818CF8)),
-                                                const SizedBox(width: 8),
-                                                Text(
-                                                  _formatDate(_selectedDate),
-                                                  style: const TextStyle(
-                                                    fontSize: 14,
-                                                    fontWeight: FontWeight.w600,
-                                                    color: Colors.white,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                      IconButton(
-                                        icon: const Icon(Icons.chevron_right, size: 22, color: Colors.white70),
-                                        tooltip: 'Наступний день',
-                                        onPressed: () {
-                                          setState(() {
-                                            _selectedDate = _selectedDate.add(const Duration(days: 1));
-                                          });
-                                        },
-                                      ),
-                                    ],
-                                  ),
-                                ),
 
-                                const SizedBox(height: 10),
 
                                 // Three Icon-Only Action Buttons: Account, Category, Comment
                                 Row(

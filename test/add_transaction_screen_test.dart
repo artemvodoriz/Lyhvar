@@ -5,7 +5,13 @@ import 'package:lyhvar/models/category_model.dart';
 import 'package:lyhvar/screens/add_transaction_screen.dart';
 import 'package:lyhvar/services/budget_repository_interface.dart';
 
+import 'package:lyhvar/models/monthly_budget.dart';
+
 class MockBudgetRepository implements IBudgetRepository {
+  final MonthlyBudget? mockBudget;
+
+  MockBudgetRepository({this.mockBudget});
+
   @override
   Future<List<CategoryModel>> loadCategories() async => [
         CategoryModel(name: 'Харчові та побутові продукти'),
@@ -16,6 +22,9 @@ class MockBudgetRepository implements IBudgetRepository {
   Future<List<AccountModel>> loadAccounts() async => [
         AccountModel(name: 'DB Euro', currency: 'EUR'),
       ];
+
+  @override
+  Future<MonthlyBudget?> loadMonth(String monthId) async => mockBudget;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -45,6 +54,13 @@ void main() {
     // Verify 3-line summary: Prompt for account and category are displayed
     expect(find.text('Оберіть рахунок'), findsOneWidget);
     expect(find.text('Оберіть категорію'), findsOneWidget);
+
+    // Verify top date selector is present
+    expect(find.byTooltip('Попередній день'), findsOneWidget);
+    expect(find.byTooltip('Наступний день'), findsOneWidget);
+
+    // Verify 'Рахунок не обрано' is displayed inside the amount card
+    expect(find.text('Рахунок не обрано'), findsOneWidget);
 
     // Comment line should not be visible because no comment is entered
     expect(find.text('Коментар'), findsNothing);
@@ -82,5 +98,99 @@ void main() {
     await tester.tap(backArrow);
     await tester.pumpAndSettle();
     expect(find.byType(AddTransactionScreen), findsNothing);
+  });
+
+  testWidgets('AddTransactionScreen projected balance updates dynamically for Expense', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final budget = MonthlyBudget(
+      monthId: '2026-10',
+      title: 'Жовтень 2026',
+      openingBalances: {'DB Euro': 500.0},
+      transfers: [],
+      transactions: [],
+    );
+    final repo = MockBudgetRepository(mockBudget: budget);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AddTransactionScreen(
+          repository: repo,
+          currentMonthId: '2026-10',
+          initialIsExpense: true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Open account picker and select 'DB Euro'
+    await tester.tap(find.text('Оберіть рахунок'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('DB Euro').last);
+    await tester.pumpAndSettle();
+
+    // Now projected balance should be 500.00 € with south_east arrow
+    expect(find.byIcon(Icons.south_east), findsOneWidget);
+    expect(find.text('500.00 €'), findsOneWidget);
+
+    // Enter 50 via numpad
+    await tester.tap(find.widgetWithText(InkWell, '5'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(InkWell, '0'));
+    await tester.pump();
+
+    // Projected balance should now be 450.00 € (500 - 50)
+    expect(find.text('450.00 €'), findsOneWidget);
+  });
+
+  testWidgets('AddTransactionScreen projected balance updates dynamically for Income', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final budget = MonthlyBudget(
+      monthId: '2026-10',
+      title: 'Жовтень 2026',
+      openingBalances: {'DB Euro': 500.0},
+      transfers: [],
+      transactions: [],
+    );
+    final repo = MockBudgetRepository(mockBudget: budget);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AddTransactionScreen(
+          repository: repo,
+          currentMonthId: '2026-10',
+          initialIsExpense: false,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Select account
+    await tester.tap(find.text('Оберіть рахунок'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('DB Euro').last);
+    await tester.pumpAndSettle();
+
+    // Income should display north_east arrow
+    expect(find.byIcon(Icons.north_east), findsOneWidget);
+    expect(find.text('500.00 €'), findsOneWidget);
+
+    // Enter 100 via numpad
+    await tester.tap(find.widgetWithText(InkWell, '1'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(InkWell, '0'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(InkWell, '0'));
+    await tester.pump();
+
+    // Projected balance should now be 600.00 € (500 + 100)
+    expect(find.text('600.00 €'), findsOneWidget);
   });
 }

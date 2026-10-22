@@ -128,5 +128,53 @@ void main() {
       final fiveText = tester.widget<Text>(fiveFinder);
       expect(fiveText.style?.color, equals(testColor));
     });
+
+    testWidgets('RollingVfdDisplay animates analog countdown roll-down when value cleared', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: RollingVfdDisplay(
+              value: 556.38,
+              fontSize: 72,
+              color: Colors.green,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      // Check initial active numbers
+      expect(find.text('5'), findsNWidgets(2));
+      expect(find.text('6'), findsOneWidget);
+      expect(find.text('3'), findsOneWidget);
+      expect(find.text('8'), findsOneWidget);
+
+      // Now switch to empty value
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: RollingVfdDisplay(
+              value: '',
+              fontSize: 72,
+              color: Colors.red,
+            ),
+          ),
+        ),
+      );
+      // Advance by one tick (25ms): 5->4, 6->5, 3->2, 8->7
+      await tester.pump(const Duration(milliseconds: 25));
+      expect(find.text('4'), findsNWidgets(2));
+      expect(find.text('5'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
+      expect(find.text('7'), findsOneWidget);
+
+      // Advance by 250ms: full roll-down completes and all numbers vanish
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text('4'), findsNothing);
+      expect(find.text('5'), findsNothing);
+      expect(find.text('6'), findsNothing);
+      expect(find.text('7'), findsNothing);
+      expect(find.text('8'), findsNothing);
+    });
   });
 }

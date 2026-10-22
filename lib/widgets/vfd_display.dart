@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 /// A widget that renders numbers in the style of a Vacuum Fluorescent Display (VFD)
@@ -51,6 +52,12 @@ class VfdDisplay extends StatelessWidget {
   /// Opacity for the unlit background segments (strictly 20% by default).
   final double backgroundOpacity;
 
+  final List<String?>? customIntSlots;
+  final List<String>? customOverflow;
+  final bool? customIsDotActive;
+  final String? customDecSlot0;
+  final String? customDecSlot1;
+
   const VfdDisplay({
     super.key,
     required this.text,
@@ -64,7 +71,12 @@ class VfdDisplay extends StatelessWidget {
     this.enableGlow = true,
     this.backgroundOpacity = 0.20,
   })  : value = null,
-        isFixedLayout = false;
+        isFixedLayout = false,
+        customIntSlots = null,
+        customOverflow = null,
+        customIsDotActive = null,
+        customDecSlot0 = null,
+        customDecSlot1 = null;
 
   /// Factory constructor for a fixed-slot digital VFD display matching "X XXX XXX. XX".
   /// Digits occupy strictly stationary positions, right-aligned, with 20% opacity underlays.
@@ -83,7 +95,38 @@ class VfdDisplay extends StatelessWidget {
     this.backgroundOpacity = 0.20,
     this.backgroundTemplate = defaultFixedTemplate,
   })  : isFixedLayout = true,
+        customIntSlots = null,
+        customOverflow = null,
+        customIsDotActive = null,
+        customDecSlot0 = null,
+        customDecSlot1 = null,
         text = formatFixedSlot(value, padDecimals: padDecimals);
+
+  /// Constructor for cell-driven display (used by animated displays).
+  const VfdDisplay.cells({
+    super.key,
+    required List<String?> intSlots,
+    List<String> overflow = const [],
+    required bool isDotActive,
+    String? decSlot0,
+    String? decSlot1,
+    required this.fontSize,
+    required this.color,
+    this.fontWeight = FontWeight.normal,
+    this.letterSpacing = 1.0,
+    this.alignment = Alignment.center,
+    this.fontFamily = 'DSEG14',
+    this.enableGlow = true,
+    this.backgroundOpacity = 0.20,
+  })  : value = null,
+        text = '',
+        isFixedLayout = true,
+        backgroundTemplate = null,
+        customIntSlots = intSlots,
+        customOverflow = overflow,
+        customIsDotActive = isDotActive,
+        customDecSlot0 = decSlot0,
+        customDecSlot1 = decSlot1;
 
   /// Converts input text for the foreground layer:
   /// - Maps Euro symbol '€' (U+20AC) to 'E' (U+0045).
@@ -282,7 +325,12 @@ class VfdDisplay extends StatelessWidget {
     );
 
     if (isFixedLayout) {
-      final parsed = parseFixedSlots(value);
+      final List<String?> intSlots = customIntSlots ?? parseFixedSlots(value).intSlots;
+      final List<String> overflow = customOverflow ?? parseFixedSlots(value).overflow;
+      final bool dotActive = customIsDotActive ?? parseFixedSlots(value).isDotActive;
+      final String? dec0 = customIntSlots != null ? customDecSlot0 : parseFixedSlots(value).decSlot0;
+      final String? dec1 = customIntSlots != null ? customDecSlot1 : parseFixedSlots(value).decSlot1;
+      final String label = customIntSlots != null ? 'VFD' : parseFixedSlots(value).semanticLabel;
 
       Widget buildDigitCell(String? char) {
         return Stack(
@@ -307,7 +355,7 @@ class VfdDisplay extends StatelessWidget {
       }
 
       return Semantics(
-        label: parsed.semanticLabel,
+        label: label,
         child: FittedBox(
           fit: BoxFit.scaleDown,
           alignment: alignment,
@@ -316,31 +364,31 @@ class VfdDisplay extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               // Overflow cells (if number has >= 8 digits)
-              for (final char in parsed.overflow)
+              for (final char in overflow)
                 buildDigitCell(char),
 
               // Millions (Slot 0)
-              buildDigitCell(parsed.intSlots[0]),
+              buildDigitCell(intSlots[0]),
               Text(' ', style: baseStyle),
 
               // Thousands (Slots 1, 2, 3)
-              buildDigitCell(parsed.intSlots[1]),
-              buildDigitCell(parsed.intSlots[2]),
-              buildDigitCell(parsed.intSlots[3]),
+              buildDigitCell(intSlots[1]),
+              buildDigitCell(intSlots[2]),
+              buildDigitCell(intSlots[3]),
               Text(' ', style: baseStyle),
 
               // Units (Slots 4, 5, 6)
-              buildDigitCell(parsed.intSlots[4]),
-              buildDigitCell(parsed.intSlots[5]),
-              buildDigitCell(parsed.intSlots[6]),
+              buildDigitCell(intSlots[4]),
+              buildDigitCell(intSlots[5]),
+              buildDigitCell(intSlots[6]),
 
               // Dot (Slot 7)
-              buildDotCell(parsed.isDotActive),
+              buildDotCell(dotActive),
               Text(' ', style: baseStyle),
 
               // Decimals (Slots 8, 9)
-              buildDigitCell(parsed.decSlot0),
-              buildDigitCell(parsed.decSlot1),
+              buildDigitCell(dec0),
+              buildDigitCell(dec1),
             ],
           ),
         ),
@@ -380,3 +428,259 @@ class VfdDisplay extends StatelessWidget {
     );
   }
 }
+
+/// An animated VFD display that simulates analog mechanical odometer / countdown rolls.
+///
+/// When transitioning from a non-zero number to empty/zero, digits rapidly count down
+/// (e.g. 5->4->3->2->1->0->unlit) in a snappy analog style (~22ms per step).
+/// When transitioning to a non-zero number, digits can rapidly roll up (0->1->2...->target).
+class RollingVfdDisplay extends StatefulWidget {
+  final dynamic value;
+  final double fontSize;
+  final Color color;
+  final FontWeight fontWeight;
+  final double letterSpacing;
+  final AlignmentGeometry alignment;
+  final String fontFamily;
+  final bool enableGlow;
+  final double backgroundOpacity;
+  final bool rollOnChange;
+  final VoidCallback? onRollComplete;
+
+  const RollingVfdDisplay({
+    super.key,
+    required this.value,
+    this.fontSize = 72,
+    required this.color,
+    this.fontWeight = FontWeight.normal,
+    this.letterSpacing = 2.0,
+    this.alignment = Alignment.center,
+    this.fontFamily = 'DSEG14',
+    this.enableGlow = true,
+    this.backgroundOpacity = 0.20,
+    this.rollOnChange = true,
+    this.onRollComplete,
+  });
+
+  @override
+  State<RollingVfdDisplay> createState() => RollingVfdDisplayState();
+}
+
+class RollingVfdDisplayState extends State<RollingVfdDisplay> {
+  List<String?> _intSlots = List.filled(7, null);
+  final List<String> _overflow = [];
+  String? _decSlot0;
+  String? _decSlot1;
+  bool _isDotActive = false;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _setSlotsFromValue(widget.value);
+  }
+
+  void _setSlotsFromValue(dynamic val) {
+    if (val == null || val.toString().trim().isEmpty) {
+      _intSlots = List.filled(7, null);
+      _overflow.clear();
+      _decSlot0 = null;
+      _decSlot1 = null;
+      _isDotActive = false;
+    } else {
+      final parsed = VfdDisplay.parseFixedSlots(val);
+      _intSlots = List.from(parsed.intSlots);
+      _overflow.clear();
+      _overflow.addAll(parsed.overflow);
+      _decSlot0 = parsed.decSlot0;
+      _decSlot1 = parsed.decSlot1;
+      _isDotActive = parsed.isDotActive;
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant RollingVfdDisplay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.value != widget.value) {
+      final wasNonEmpty = oldWidget.value != null &&
+          oldWidget.value.toString().trim().isNotEmpty &&
+          oldWidget.value.toString().trim() != '0' &&
+          oldWidget.value.toString().trim() != '0.00';
+      final isNowEmpty = widget.value == null ||
+          widget.value.toString().trim().isEmpty ||
+          widget.value.toString().trim() == '0' ||
+          widget.value.toString().trim() == '0.00';
+
+      if (widget.rollOnChange && wasNonEmpty && isNowEmpty) {
+        // Roll-down countdown animation: 5->4->3->2->1->0->blank!
+        _startRollDown();
+      } else {
+        _timer?.cancel();
+        setState(() {
+          _setSlotsFromValue(widget.value);
+        });
+      }
+    }
+  }
+
+  /// Manually triggers an analog roll-down to blank.
+  void rollDownToBlank() {
+    _startRollDown();
+  }
+
+  /// Manually triggers an analog roll-up to a target value.
+  void rollUpToValue(dynamic targetValue) {
+    _startRollUp(targetValue);
+  }
+
+  void _startRollDown() {
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(milliseconds: 22), (timer) {
+      bool anyChanged = false;
+      bool hasActiveDigit = false;
+
+      setState(() {
+        for (int i = 0; i < _intSlots.length; i++) {
+          final s = _intSlots[i];
+          if (s != null) {
+            final digit = int.tryParse(s);
+            if (digit != null) {
+              if (digit > 0) {
+                _intSlots[i] = (digit - 1).toString();
+                anyChanged = true;
+                hasActiveDigit = true;
+              } else {
+                _intSlots[i] = null; // 0 extinguished
+                anyChanged = true;
+              }
+            } else {
+              _intSlots[i] = null;
+              anyChanged = true;
+            }
+          }
+        }
+
+        if (_decSlot0 != null) {
+          final d = int.tryParse(_decSlot0!);
+          if (d != null && d > 0) {
+            _decSlot0 = (d - 1).toString();
+            anyChanged = true;
+            hasActiveDigit = true;
+          } else {
+            _decSlot0 = null;
+            anyChanged = true;
+          }
+        }
+
+        if (_decSlot1 != null) {
+          final d = int.tryParse(_decSlot1!);
+          if (d != null && d > 0) {
+            _decSlot1 = (d - 1).toString();
+            anyChanged = true;
+            hasActiveDigit = true;
+          } else {
+            _decSlot1 = null;
+            anyChanged = true;
+          }
+        }
+
+        if (!hasActiveDigit && _decSlot0 == null && _decSlot1 == null) {
+          _isDotActive = false;
+        }
+      });
+
+      if (!anyChanged) {
+        timer.cancel();
+        _timer = null;
+        widget.onRollComplete?.call();
+      }
+    });
+  }
+
+  void _startRollUp(dynamic targetVal) {
+    _timer?.cancel();
+    final target = VfdDisplay.parseFixedSlots(targetVal);
+
+    setState(() {
+      _isDotActive = target.isDotActive;
+      for (int i = 0; i < 7; i++) {
+        if (target.intSlots[i] != null && int.tryParse(target.intSlots[i]!) != null) {
+          _intSlots[i] = '0';
+        } else {
+          _intSlots[i] = target.intSlots[i];
+        }
+      }
+      _decSlot0 = target.decSlot0 != null ? '0' : null;
+      _decSlot1 = target.decSlot1 != null ? '0' : null;
+    });
+
+    _timer = Timer.periodic(const Duration(milliseconds: 22), (timer) {
+      bool anyChanged = false;
+
+      setState(() {
+        for (int i = 0; i < 7; i++) {
+          final tgt = target.intSlots[i];
+          final cur = _intSlots[i];
+          if (tgt != null && cur != null) {
+            final tDigit = int.tryParse(tgt);
+            final cDigit = int.tryParse(cur);
+            if (tDigit != null && cDigit != null && cDigit < tDigit) {
+              _intSlots[i] = (cDigit + 1).toString();
+              anyChanged = true;
+            }
+          }
+        }
+
+        if (target.decSlot0 != null && _decSlot0 != null) {
+          final t = int.tryParse(target.decSlot0!);
+          final c = int.tryParse(_decSlot0!);
+          if (t != null && c != null && c < t) {
+            _decSlot0 = (c + 1).toString();
+            anyChanged = true;
+          }
+        }
+
+        if (target.decSlot1 != null && _decSlot1 != null) {
+          final t = int.tryParse(target.decSlot1!);
+          final c = int.tryParse(_decSlot1!);
+          if (t != null && c != null && c < t) {
+            _decSlot1 = (c + 1).toString();
+            anyChanged = true;
+          }
+        }
+      });
+
+      if (!anyChanged) {
+        timer.cancel();
+        _timer = null;
+        widget.onRollComplete?.call();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return VfdDisplay.cells(
+      intSlots: _intSlots,
+      overflow: _overflow,
+      isDotActive: _isDotActive,
+      decSlot0: _decSlot0,
+      decSlot1: _decSlot1,
+      fontSize: widget.fontSize,
+      color: widget.color,
+      fontWeight: widget.fontWeight,
+      letterSpacing: widget.letterSpacing,
+      alignment: widget.alignment,
+      fontFamily: widget.fontFamily,
+      enableGlow: widget.enableGlow,
+      backgroundOpacity: widget.backgroundOpacity,
+    );
+  }
+}
+

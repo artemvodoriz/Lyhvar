@@ -392,6 +392,37 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Створити прибуток'), findsOneWidget);
   });
+
+  testWidgets('ChartsScreen renders year trend chart with 3 lines and monthly expense breakdown', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = MockBudgetRepository();
+    await tester.pumpWidget(LyhvarApp(repository: repo));
+    await tester.pumpAndSettle();
+
+    // Tap on the Charts icon in AppBar
+    expect(find.byIcon(Icons.show_chart), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.show_chart));
+    await tester.pumpAndSettle();
+
+    // Verify ChartsScreen title
+    expect(find.text('Графіки та аналітика'), findsOneWidget);
+
+    // Verify Year selector
+    expect(find.text('2026'), findsWidgets);
+
+    // Verify Annual Trend Card & Legends
+    expect(find.text('Динаміка за рік'), findsOneWidget);
+    expect(find.text('Прибутки'), findsWidgets);
+    expect(find.text('Витрати'), findsWidgets);
+    expect(find.text('Чистий прибуток'), findsOneWidget);
+
+    // Verify Monthly Expense Breakdown section
+    expect(find.text('Структура витрат'), findsOneWidget);
+  });
 }
 
 class MockBudgetRepositoryWithSubcategory extends MockBudgetRepository {

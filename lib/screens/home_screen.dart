@@ -14,6 +14,7 @@ import '../widgets/transfer_input_panel.dart';
 import '../widgets/vfd_display.dart';
 import 'accounts_screen.dart';
 import 'categories_screen.dart';
+import 'charts_screen.dart';
 import 'settings_dialog.dart';
 
 /// App shell operational modes.
@@ -2388,6 +2389,22 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   context,
                   MaterialPageRoute(
                     builder: (ctx) => CategoriesScreen(repository: widget.repository),
+                  ),
+                );
+                _loadMonthData(_selectedMonthId);
+              },
+            ),
+            IconButton(
+              icon: const Icon(Icons.show_chart),
+              tooltip: 'Графіки та аналітика',
+              onPressed: () async {
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (ctx) => ChartsScreen(
+                      repository: widget.repository,
+                      currentMonthId: _selectedMonthId,
+                    ),
                   ),
                 );
                 _loadMonthData(_selectedMonthId);

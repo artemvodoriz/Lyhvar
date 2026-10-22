@@ -25,21 +25,25 @@ class BudgetRepository implements IBudgetRepository {
 
   /// Lists all month IDs available in the budget directory (sorted descending).
   Future<List<String>> listAvailableMonths() async {
-    if (!await _budgetDir.exists()) return [];
+    try {
+      if (!await _budgetDir.exists()) return [];
 
-    final files = await _budgetDir
-        .list()
-        .where((e) => e is File && e.path.endsWith('.md'))
-        .cast<File>()
-        .toList();
+      final files = await _budgetDir
+          .list()
+          .where((e) => e is File && e.path.endsWith('.md'))
+          .cast<File>()
+          .toList();
 
-    final months = files
-        .map((f) => f.uri.pathSegments.last.replaceAll('.md', ''))
-        .where((m) => RegExp(r'^\d{4}-\d{2}$').hasMatch(m))
-        .toList();
+      final months = files
+          .map((f) => f.uri.pathSegments.last.replaceAll('.md', ''))
+          .where((m) => RegExp(r'^\d{4}-\d{2}$').hasMatch(m))
+          .toList();
 
-    months.sort((a, b) => b.compareTo(a)); // Descending: latest first
-    return months;
+      months.sort((a, b) => b.compareTo(a)); // Descending: latest first
+      return months;
+    } catch (_) {
+      return [];
+    }
   }
 
   /// Loads a specific month's budget.

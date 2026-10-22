@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/budget_repository_interface.dart';
+import '../services/mobile_budget_init.dart';
 
 /// Dialog allowing the user to view and change the local data directory
 /// containing monthly .md files, categories.json, and accounts.json.
@@ -70,6 +71,34 @@ class _SettingsDialogState extends State<SettingsDialog> {
     }
   }
 
+  Future<void> _resetToDefault() async {
+    setState(() {
+      _isSaving = true;
+      _errorMessage = null;
+    });
+
+    try {
+      await MobileBudgetInit.resetToDefaultDirectory();
+      final defaultDir = await MobileBudgetInit.getDefaultDirectory();
+      final res = await widget.repository.setDataDirectory(defaultDir.path);
+      if (res['success'] == true) {
+        if (mounted) {
+          Navigator.pop(context, true);
+        }
+      } else {
+        setState(() {
+          _errorMessage = res['error']?.toString() ?? 'Не вдалося скинути папку';
+          _isSaving = false;
+        });
+      }
+    } catch (e) {
+      setState(() {
+        _errorMessage = 'Помилка: $e';
+        _isSaving = false;
+      });
+    }
+  }
+
   Future<void> _saveDirectory() async {
     final newPath = _pathController.text.trim();
     if (newPath.isEmpty) {
@@ -83,8 +112,19 @@ class _SettingsDialogState extends State<SettingsDialog> {
     });
 
     try {
+      // Check and request Android storage permissions if external path
+      final hasPermission = await MobileBudgetInit.ensureStoragePermission(newPath);
+      if (!hasPermission) {
+        setState(() {
+          _errorMessage = 'Потрібен дозвіл на доступ до всіх файлів для цієї папки у налаштуваннях Android.';
+          _isSaving = false;
+        });
+        return;
+      }
+
       final res = await widget.repository.setDataDirectory(newPath);
       if (res['success'] == true) {
+        await MobileBudgetInit.persistCustomDirectory(newPath);
         if (mounted) {
           Navigator.pop(context, true);
         }
@@ -260,6 +300,10 @@ class _SettingsDialogState extends State<SettingsDialog> {
               ),
       ),
       actions: [
+        TextButton(
+          onPressed: _isSaving ? null : _resetToDefault,
+          child: const Text('Скинути за замовчуванням', style: TextStyle(color: Colors.amberAccent)),
+        ),
         TextButton(
           onPressed: _isSaving ? null : () => Navigator.pop(context, false),
           child: const Text('Скасувати'),

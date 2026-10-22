@@ -16,6 +16,8 @@ import 'accounts_screen.dart';
 import 'categories_screen.dart';
 import 'charts_screen.dart';
 import 'settings_dialog.dart';
+import 'package:permission_handler/permission_handler.dart';
+import '../services/mobile_budget_init.dart';
 
 /// App shell operational modes.
 enum AppShellMode {
@@ -83,6 +85,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   List<AccountModel> _userAccounts = [];
   List<CategoryModel> _userCategories = [];
   bool _isLoading = true;
+  String? _initErrorMessage;
 
   DateTime _selectedDate = DateTime.now();
 
@@ -201,42 +204,171 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   Future<void> _initData() async {
-    setState(() => _isLoading = true);
-    final months = await widget.repository.listAvailableMonths();
-    final accounts = await widget.repository.loadAccounts();
-    final categories = await widget.repository.loadCategories();
-    final customIcons = await widget.repository.loadCustomIcons();
-    IconCatalog.registerCustomIcons(customIcons);
-
     setState(() {
-      _availableMonths = months;
-      _userAccounts = accounts;
-      _userCategories = categories;
-      if (_availableMonths.isNotEmpty && !_availableMonths.contains(_selectedMonthId)) {
-        _selectedMonthId = _availableMonths.first;
-      }
+      _isLoading = true;
+      _initErrorMessage = null;
     });
-    await _loadMonthData(_selectedMonthId);
+
+    try {
+      final months = await widget.repository.listAvailableMonths();
+      final accounts = await widget.repository.loadAccounts();
+      final categories = await widget.repository.loadCategories();
+      final customIcons = await widget.repository.loadCustomIcons();
+      IconCatalog.registerCustomIcons(customIcons);
+
+      if (mounted) {
+        setState(() {
+          _availableMonths = months;
+          _userAccounts = accounts;
+          _userCategories = categories;
+          if (_availableMonths.isNotEmpty && !_availableMonths.contains(_selectedMonthId)) {
+            _selectedMonthId = _availableMonths.first;
+          }
+        });
+      }
+      await _loadMonthData(_selectedMonthId);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _initErrorMessage = e.toString();
+          _isLoading = false;
+        });
+      }
+    } finally {
+      if (mounted && _isLoading) {
+        setState(() => _isLoading = false);
+      }
+    }
   }
 
   Future<void> _loadMonthData(String monthId) async {
     if (_currentBudget == null) {
       setState(() => _isLoading = true);
     }
-    final budget = await widget.repository.loadMonth(monthId);
-    final accounts = await widget.repository.loadAccounts();
-    final categories = await widget.repository.loadCategories();
-    final customIcons = await widget.repository.loadCustomIcons();
-    IconCatalog.registerCustomIcons(customIcons);
+    try {
+      final budget = await widget.repository.loadMonth(monthId);
+      final accounts = await widget.repository.loadAccounts();
+      final categories = await widget.repository.loadCategories();
+      final customIcons = await widget.repository.loadCustomIcons();
+      IconCatalog.registerCustomIcons(customIcons);
 
-    setState(() {
-      _selectedMonthId = monthId;
-      _currentBudget = budget;
-      _userAccounts = accounts;
-      _userCategories = categories;
-      _isLoading = false;
-      _animateVfdRoll = true;
-    });
+      if (mounted) {
+        setState(() {
+          _selectedMonthId = monthId;
+          _currentBudget = budget;
+          _userAccounts = accounts;
+          _userCategories = categories;
+          _isLoading = false;
+          _animateVfdRoll = true;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _initErrorMessage = e.toString();
+          _isLoading = false;
+        });
+      }
+    } finally {
+      if (mounted && _isLoading) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  Widget _buildEmptyOrErrorView() {
+    final isError = _initErrorMessage != null;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+        child: Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: const Color(0xFF1E293B),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isError ? Colors.redAccent.withOpacity(0.4) : const Color(0xFF334155),
+              width: 1.5,
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                isError ? Icons.warning_amber_rounded : Icons.folder_open_outlined,
+                color: isError ? Colors.orangeAccent : const Color(0xFF6366F1),
+                size: 56,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                isError ? 'Помилка доступу до записів' : 'Дані бюджету відсутні',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                isError
+                    ? (_initErrorMessage!.contains('Permission') || _initErrorMessage!.contains('errno = 13')
+                        ? 'Android заблокував доступ до обраної папки. Необхідно надати дозвіл на керування всіма файлами для додатку Лихвар.'
+                        : _initErrorMessage!)
+                    : 'В обраній папці не знайдено помісячних звітів (.md файлів). Ви можете змінити папку або скинути до стандартної.',
+                style: const TextStyle(fontSize: 13, color: Colors.white70, height: 1.4),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 20),
+              if (isError && (_initErrorMessage!.contains('Permission') || _initErrorMessage!.contains('errno = 13'))) ...[
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF10B981),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  ),
+                  icon: const Icon(Icons.security, color: Colors.white),
+                  label: const Text('Надати дозвіл на файли (Settings)', style: TextStyle(color: Colors.white)),
+                  onPressed: () async {
+                    await openAppSettings();
+                  },
+                ),
+                const SizedBox(height: 10),
+              ],
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF6366F1),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                ),
+                icon: const Icon(Icons.folder_special_outlined, color: Colors.white),
+                label: const Text('Змінити папку даних', style: TextStyle(color: Colors.white)),
+                onPressed: () async {
+                  final changed = await SettingsDialog.show(context, repository: widget.repository);
+                  if (changed == true) {
+                    await _initData();
+                  }
+                },
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.amberAccent,
+                  side: const BorderSide(color: Colors.amberAccent),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                ),
+                icon: const Icon(Icons.restore, color: Colors.amberAccent),
+                label: const Text('Скинути до стандартної папки'),
+                onPressed: () async {
+                  await MobileBudgetInit.resetToDefaultDirectory();
+                  final defDir = await MobileBudgetInit.getDefaultDirectory();
+                  await widget.repository.setDataDirectory(defDir.path);
+                  await _initData();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _nextMonth() {
@@ -2517,8 +2649,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         appBar: _buildAppBar(),
         body: _isLoading
             ? const Center(child: CircularProgressIndicator())
-            : budget == null
-                ? const Center(child: Text('Дані місяця відсутні'))
+            : (_initErrorMessage != null || budget == null)
+                ? _buildEmptyOrErrorView()
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [

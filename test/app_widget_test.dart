@@ -8,6 +8,7 @@ import 'package:lyhvar/models/transaction_item.dart';
 import 'package:lyhvar/models/transfer_item.dart';
 import 'package:lyhvar/services/budget_repository_interface.dart';
 import 'package:lyhvar/screens/categories_screen.dart';
+import 'package:lyhvar/screens/accounts_screen.dart';
 
 import 'package:lyhvar/models/custom_svg_icon.dart';
 import 'package:lyhvar/widgets/vfd_display.dart';
@@ -325,6 +326,72 @@ void main() {
     expect(find.text('ЗП'), findsOneWidget);
     expect(find.text('Харчові та побутові продукти'), findsNothing);
   });
+
+  testWidgets('Accounts grid shows max 6 accounts initially and expands via flat arrow when > 6', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = MockBudgetRepositoryWithManyAccounts();
+    await tester.pumpWidget(LyhvarApp(repository: repo));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('accounts_summary_section')), findsOneWidget);
+
+    // Initial state: first 6 visible, 7th hidden
+    expect(find.text('Рахунок 1'), findsOneWidget);
+    expect(find.text('Рахунок 6'), findsOneWidget);
+    expect(find.text('Рахунок 7'), findsNothing);
+    expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+
+    // Tap arrow to expand
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
+    await tester.pumpAndSettle();
+
+    // Expanded state: 7th visible, arrow points up
+    expect(find.text('Рахунок 7'), findsOneWidget);
+    expect(find.byIcon(Icons.keyboard_arrow_up), findsOneWidget);
+
+    // Tap arrow to collapse back
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Рахунок 7'), findsNothing);
+    expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+  });
+
+  testWidgets('AccountsScreen and CategoriesScreen show only drag indicators on the right without arrow buttons', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = MockBudgetRepository();
+    await tester.pumpWidget(MaterialApp(home: AccountsScreen(repository: repo, currentMonthId: '2026-10')));
+    await tester.pumpAndSettle();
+
+    // AccountsScreen should have drag indicators, no up/down arrows, and bottom Add Account button
+    expect(find.byIcon(Icons.drag_indicator), findsWidgets);
+    expect(find.byTooltip('Підняти вище'), findsNothing);
+    expect(find.byTooltip('Опустити нижче'), findsNothing);
+    expect(find.text('Додати рахунок'), findsOneWidget);
+
+    await tester.pumpWidget(MaterialApp(home: CategoriesScreen(repository: repo)));
+    await tester.pumpAndSettle();
+
+    // CategoriesScreen should have drag indicators, no up/down arrows, bottom bar button, and no FAB
+    expect(find.byIcon(Icons.drag_indicator), findsWidgets);
+    expect(find.byIcon(Icons.keyboard_arrow_up), findsNothing);
+    expect(find.byIcon(Icons.keyboard_arrow_down), findsNothing);
+    expect(find.byType(FloatingActionButton), findsNothing);
+    expect(find.text('Створити витрату'), findsOneWidget);
+
+    // Switch to income tab
+    await tester.tap(find.textContaining('Прибутки'));
+    await tester.pumpAndSettle();
+    expect(find.text('Створити прибуток'), findsOneWidget);
+  });
 }
 
 class MockBudgetRepositoryWithSubcategory extends MockBudgetRepository {
@@ -407,5 +474,30 @@ class MockBudgetRepositoryWithUsd extends MockBudgetRepository {
     );
   }
 }
+
+class MockBudgetRepositoryWithManyAccounts extends MockBudgetRepository {
+  @override
+  Future<List<AccountModel>> loadAccounts() async => List.generate(
+        7,
+        (i) => AccountModel(name: 'Рахунок ${i + 1}', currency: 'EUR'),
+      );
+
+  @override
+  Future<MonthlyBudget> loadMonth(String monthId) async {
+    final balances = <String, double>{};
+    for (int i = 1; i <= 7; i++) {
+      balances['Рахунок $i'] = 100.0 * i;
+    }
+    return MonthlyBudget(
+      monthId: '2026-10',
+      title: 'Жовтень 2026',
+      exchangeRateUsdEur: 0.89,
+      openingBalances: balances,
+      transfers: [],
+      transactions: [],
+    );
+  }
+}
+
 
 

@@ -4,7 +4,6 @@ import '../services/budget_repository_interface.dart';
 import '../services/color_catalog.dart';
 import '../services/icon_catalog.dart';
 import '../widgets/app_icon.dart';
-import '../widgets/color_picker_widget.dart';
 import '../widgets/icon_picker_dialog.dart';
 
 /// Screen for managing categories, subcategories, custom icons, color palettes, and refactoring history.
@@ -1046,21 +1045,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPr
     );
   }
 
-  Future<void> _moveUp(int index) async {
-    if (index <= 0) return;
-    final currentTabList = _currentTabCategories;
-    final item = currentTabList.removeAt(index);
-    currentTabList.insert(index - 1, item);
-    await _syncReorderedCategories(currentTabList);
-  }
 
-  Future<void> _moveDown(int index) async {
-    final currentTabList = _currentTabCategories;
-    if (index >= currentTabList.length - 1) return;
-    final item = currentTabList.removeAt(index);
-    currentTabList.insert(index + 1, item);
-    await _syncReorderedCategories(currentTabList);
-  }
 
   Future<void> _onReorder(int oldIndex, int newIndex) async {
     final currentTabList = _currentTabCategories;
@@ -1183,7 +1168,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPr
                   Icon(Icons.info_outline, size: 14, color: Colors.white54),
                   SizedBox(width: 6),
                   Text(
-                    'Тягніть за ручку ⋮⋮ або стрілки для зміни порядку слотів',
+                    'Тягніть за ручку ⋮⋮ для зміни порядку категорій',
                     style: TextStyle(fontSize: 12, color: Colors.white54),
                   ),
                 ],
@@ -1223,13 +1208,46 @@ class _CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPr
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: _isIncomeTab ? const Color(0xFF10B981) : const Color(0xFF6366F1),
-        onPressed: () => _showAddCategoryDialog(isIncomeDefault: _isIncomeTab),
-        icon: const Icon(Icons.add, color: Colors.white),
-        label: Text(
-          _isIncomeTab ? 'Створити прибуток' : 'Створити витрату',
-          style: const TextStyle(color: Colors.white),
+      bottomNavigationBar: SafeArea(
+        child: Container(
+          height: 76,
+          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
+          decoration: const BoxDecoration(
+            color: Color(0xFF0F172A),
+          ),
+          child: SizedBox(
+            width: double.infinity,
+            height: 56,
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _isIncomeTab ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+                elevation: 3,
+              ),
+              onPressed: () => _showAddCategoryDialog(isIncomeDefault: _isIncomeTab),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    _isIncomeTab ? Icons.add_circle_outline : Icons.remove_circle_outline,
+                    size: 22,
+                    color: Colors.white,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    _isIncomeTab ? 'Створити прибуток' : 'Створити витрату',
+                    style: const TextStyle(
+                      fontSize: 17.5,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 0.3,
+                      color: Colors.white,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -1254,40 +1272,6 @@ class _CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPr
           children: [
             Row(
               children: [
-                if (isReorderable) ...[
-                  ReorderableDragStartListener(
-                    index: index,
-                    child: const MouseRegion(
-                      cursor: SystemMouseCursors.grab,
-                      child: Padding(
-                        padding: EdgeInsets.only(right: 8.0),
-                        child: Icon(Icons.drag_indicator, color: Colors.white38, size: 22),
-                      ),
-                    ),
-                  ),
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      InkWell(
-                        onTap: index > 0 ? () => _moveUp(index) : null,
-                        child: Icon(
-                          Icons.keyboard_arrow_up,
-                          size: 18,
-                          color: index > 0 ? Colors.white70 : Colors.white24,
-                        ),
-                      ),
-                      InkWell(
-                        onTap: index < _currentTabCategories.length - 1 ? () => _moveDown(index) : null,
-                        child: Icon(
-                          Icons.keyboard_arrow_down,
-                          size: 18,
-                          color: index < _currentTabCategories.length - 1 ? Colors.white70 : Colors.white24,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(width: 8),
-                ],
                 CircleAvatar(
                   backgroundColor: catColor.withOpacity(0.18),
                   radius: 17,
@@ -1319,55 +1303,57 @@ class _CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPr
                   tooltip: 'Видалити категорію зі списку',
                   onPressed: () => _confirmDeleteCategory(cat),
                 ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                ...cat.subcategoryItems.map((subItem) {
-                  final subColor = catColor;
-                  final subIconId = subItem.icon;
-
-                  return InputChip(
-                    avatar: subIconId != null && subIconId.isNotEmpty
-                        ? AppIcon(iconId: subIconId, size: 15, color: subColor)
-                        : null,
-                    label: Text(
-                      subItem.name,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.white.withOpacity(0.92),
+                if (isReorderable) ...[
+                  const SizedBox(width: 4),
+                  ReorderableDragStartListener(
+                    index: index,
+                    child: const MouseRegion(
+                      cursor: SystemMouseCursors.grab,
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 6.0, vertical: 4.0),
+                        child: Icon(Icons.drag_indicator, color: Colors.white38, size: 22),
                       ),
                     ),
-                    backgroundColor: subColor.withOpacity(0.2),
-                    side: BorderSide(color: subColor.withOpacity(0.6), width: 1),
-                    deleteIcon: const Icon(Icons.close, size: 14, color: Colors.white54),
-                    tooltip: 'Натисніть, щоб змінити назву чи іконку',
-                    onPressed: () => _showEditSubcategoryDialog(cat, subItem),
-                    onDeleted: () => _confirmDeleteSubcategory(cat, subItem.name),
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  );
-                }),
-                ActionChip(
-                  avatar: const Icon(Icons.add, size: 14, color: Color(0xFF818CF8)),
-                  label: const Text(
-                    'Підкатегорія',
-                    style: TextStyle(fontSize: 11, color: Color(0xFF818CF8)),
                   ),
-                  backgroundColor: const Color(0xFF1E293B),
-                  side: BorderSide(color: const Color(0xFF6366F1).withOpacity(0.5), width: 0.8),
-                  tooltip: 'Додати підкатегорію до «${cat.name}»',
-                  onPressed: () => _showAddSubcategoryDialog(cat),
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                ),
+                ],
               ],
             ),
+            if (cat.subcategoryItems.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  ...cat.subcategoryItems.map((subItem) {
+                    final subColor = catColor;
+                    final subIconId = subItem.icon;
+
+                    return InputChip(
+                      avatar: subIconId != null && subIconId.isNotEmpty
+                          ? AppIcon(iconId: subIconId, size: 15, color: subColor)
+                          : null,
+                      label: Text(
+                        subItem.name,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.white.withOpacity(0.92),
+                        ),
+                      ),
+                      backgroundColor: subColor.withOpacity(0.2),
+                      side: BorderSide(color: subColor.withOpacity(0.6), width: 1),
+                      deleteIcon: const Icon(Icons.close, size: 14, color: Colors.white54),
+                      tooltip: 'Натисніть, щоб змінити назву чи іконку',
+                      onPressed: () => _showEditSubcategoryDialog(cat, subItem),
+                      onDeleted: () => _confirmDeleteSubcategory(cat, subItem.name),
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    );
+                  }),
+                ],
+              ),
+            ],
           ],
         ),
       ),

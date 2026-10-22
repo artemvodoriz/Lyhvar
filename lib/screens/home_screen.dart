@@ -115,6 +115,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   bool _animateVfdRoll = true;
 
   String _selectedFilter = 'all';
+  bool _isAccountsExpanded = false;
   late final ScrollController _feedScrollController;
 
   @override
@@ -1741,8 +1742,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       key: const ValueKey('home_dashboard_view'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 20px top spacing from persistent VFD display
-        const SizedBox(height: 20),
+        // 12px top spacing from persistent VFD display
+        const SizedBox(height: 12),
 
         // Account Balances Section (Grid of account buttons + centered totals below)
         Padding(
@@ -1750,140 +1751,179 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           padding: const EdgeInsets.symmetric(horizontal: 16.0),
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  return GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: accountBalances.length,
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 4,
-                      crossAxisSpacing: 8,
-                      mainAxisSpacing: 8,
-                      childAspectRatio: 1.75,
-                    ),
-                    itemBuilder: (context, index) {
-                      final acc = accountBalances[index];
-                      const accColor = Color(0xFFFB923C);
-                      final accIconId = acc.icon != null && acc.icon!.isNotEmpty
-                          ? acc.icon!
-                          : IconCatalog.suggestIconForName(acc.name);
-                      final curr = acc.currency == 'USD' ? '\$' : '€';
+              AnimatedSize(
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeInOut,
+                alignment: Alignment.topCenter,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final hasMoreThanSix = accountBalances.length > 6;
+                    final displayedAccounts = (hasMoreThanSix && !_isAccountsExpanded)
+                        ? accountBalances.sublist(0, 6)
+                        : accountBalances;
 
-                      return Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          onTap: () async {
-                            await Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (ctx) => AccountsScreen(
-                                  repository: widget.repository,
-                                  currentMonthId: _selectedMonthId,
-                                ),
-                              ),
-                            );
-                            _loadMonthData(_selectedMonthId);
-                          },
-                          borderRadius: BorderRadius.circular(10),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF1E293B),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: accColor.withOpacity(0.35)),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                Opacity(
-                                  opacity: 0.50,
-                                  child: AppIcon(
-                                    iconId: accIconId,
-                                    size: 24,
-                                    color: accColor,
+                    final cardWidth = (constraints.maxWidth - 16) / 3;
+                    const cardHeight = 52.0;
+                    final aspectRatio = (cardWidth / cardHeight).clamp(1.2, 6.0);
+
+                    return GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: displayedAccounts.length,
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 3,
+                        crossAxisSpacing: 8,
+                        mainAxisSpacing: 8,
+                        childAspectRatio: aspectRatio,
+                      ),
+                      itemBuilder: (context, index) {
+                        final acc = displayedAccounts[index];
+                        const accColor = Color(0xFFFB923C);
+                        final accIconId = acc.icon != null && acc.icon!.isNotEmpty
+                            ? acc.icon!
+                            : IconCatalog.suggestIconForName(acc.name);
+                        final curr = acc.currency == 'USD' ? '\$' : '€';
+
+                        return Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            onTap: () async {
+                              await Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (ctx) => AccountsScreen(
+                                    repository: widget.repository,
+                                    currentMonthId: _selectedMonthId,
                                   ),
                                 ),
-                                const SizedBox(width: 6),
-                                Expanded(
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        acc.name,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w600,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 1),
-                                      FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        alignment: Alignment.centerLeft,
-                                        child: Text(
-                                          '${acc.balance.toStringAsFixed(2)} $curr',
+                              );
+                              _loadMonthData(_selectedMonthId);
+                            },
+                            borderRadius: BorderRadius.circular(10),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF1E293B),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: accColor.withOpacity(0.35)),
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  Opacity(
+                                    opacity: 0.50,
+                                    child: AppIcon(
+                                      iconId: accIconId,
+                                      size: 24,
+                                      color: accColor,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Column(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          acc.name,
                                           maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
                                           style: const TextStyle(
                                             fontSize: 14,
-                                            fontWeight: FontWeight.bold,
-                                            color: accColor,
+                                            fontWeight: FontWeight.w600,
+                                            color: Colors.white,
+                                            height: 1.15,
                                           ),
                                         ),
-                                      ),
-                                    ],
+                                        const SizedBox(height: 1),
+                                        FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          alignment: Alignment.centerLeft,
+                                          child: Text(
+                                            '${acc.balance.toStringAsFixed(2)} $curr',
+                                            maxLines: 1,
+                                            style: const TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.bold,
+                                              color: accColor,
+                                              height: 1.15,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                      );
-                    },
-                  );
-                },
+                        );
+                      },
+                    );
+                  },
+                ),
               ),
-              const SizedBox(height: 12),
-              // Centered total balances (EUR and optionally USD)
+              const SizedBox(height: 10),
+              // Totals on the left, flat arrow toggle on the right
               Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Text(
-                    '${totalEur.toStringAsFixed(2)} €',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                      letterSpacing: 0.3,
-                    ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '${totalEur.toStringAsFixed(2)} €',
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                          letterSpacing: 0.3,
+                        ),
+                      ),
+                      if (showUsd) ...[
+                        const SizedBox(width: 16),
+                        Text(
+                          '${totalUsd.toStringAsFixed(2)} \$',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFFFB923C),
+                            letterSpacing: 0.3,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
-                  if (showUsd) ...[
-                    const SizedBox(width: 24),
-                    Text(
-                      '${totalUsd.toStringAsFixed(2)} \$',
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFFFB923C),
-                        letterSpacing: 0.3,
+                  if (accountBalances.length > 6)
+                    InkWell(
+                      key: const ValueKey('toggle_accounts_expansion_button'),
+                      onTap: () {
+                        setState(() {
+                          _isAccountsExpanded = !_isAccountsExpanded;
+                        });
+                      },
+                      borderRadius: BorderRadius.circular(6),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        child: Icon(
+                          _isAccountsExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+                          color: const Color(0xFFFB923C),
+                          size: 26,
+                        ),
                       ),
                     ),
-                  ],
                 ],
               ),
             ],
           ),
         ),
 
-        // 20px bottom spacing before filter tabs
-        const SizedBox(height: 20),
+        // 12px bottom spacing before filter tabs
+        const SizedBox(height: 12),
 
         // Universal folder tabs bar (All, Expense, Income, Transfer)
         _buildFilterTabBar(),

@@ -30,6 +30,12 @@
     "color": "#F97316"
   },
   {
+    "name": "BTB USD",
+    "currency": "USD",
+    "icon": "currency_dollar",
+    "color": "#F97316"
+  },
+  {
     "name": "Скарбничка EUR",
     "currency": "EUR",
     "icon": "pig_money",
@@ -37,12 +43,6 @@
   },
   {
     "name": "Bar USD",
-    "currency": "USD",
-    "icon": "currency_dollar",
-    "color": "#F97316"
-  },
-  {
-    "name": "BTB USD",
     "currency": "USD",
     "icon": "currency_dollar",
     "color": "#F97316"

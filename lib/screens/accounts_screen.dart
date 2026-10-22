@@ -663,16 +663,6 @@ class _AccountsScreenState extends State<AccountsScreen> {
     await widget.repository.saveAccounts(_accounts);
   }
 
-  Future<void> _moveAccount(int index, int delta) async {
-    final target = index + delta;
-    if (target < 0 || target >= _accounts.length) return;
-    setState(() {
-      final item = _accounts.removeAt(index);
-      _accounts.insert(target, item);
-    });
-    await widget.repository.saveAccounts(_accounts);
-  }
-
   Widget _buildAccountCard(AccountModel account, int index, {required bool isReorderable}) {
     final accColor = _getAccountColor(account);
     final accIconId = _getAccountIconId(account);
@@ -763,26 +753,14 @@ class _AccountsScreenState extends State<AccountsScreen> {
             ),
             if (isReorderable) ...[
               const SizedBox(width: 4),
-              IconButton(
-                icon: const Icon(Icons.keyboard_arrow_up, size: 20, color: Colors.white70),
-                tooltip: 'Підняти вище',
-                padding: const EdgeInsets.all(4),
-                constraints: const BoxConstraints(),
-                onPressed: index > 0 ? () => _moveAccount(index, -1) : null,
-              ),
-              IconButton(
-                icon: const Icon(Icons.keyboard_arrow_down, size: 20, color: Colors.white70),
-                tooltip: 'Опустити нижче',
-                padding: const EdgeInsets.all(4),
-                constraints: const BoxConstraints(),
-                onPressed: index < _accounts.length - 1 ? () => _moveAccount(index, 1) : null,
-              ),
-              const SizedBox(width: 4),
               ReorderableDragStartListener(
                 index: index,
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 4.0),
-                  child: Icon(Icons.drag_indicator, color: Colors.white38),
+                child: const MouseRegion(
+                  cursor: SystemMouseCursors.grab,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 6.0, vertical: 4.0),
+                    child: Icon(Icons.drag_indicator, color: Colors.white38, size: 22),
+                  ),
                 ),
               ),
             ],
@@ -834,7 +812,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                   Icon(Icons.info_outline, size: 14, color: Colors.white54),
                   SizedBox(width: 6),
                   Text(
-                    'Тягніть за ручку ⋮⋮ або стрілки для зміни порядку рахунків',
+                    'Тягніть за ручку ⋮⋮ для зміни порядку рахунків',
                     style: TextStyle(fontSize: 12, color: Colors.white54),
                   ),
                 ],
@@ -865,6 +843,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                             itemCount: _accounts.length,
                             onReorder: _onReorder,
+                            buildDefaultDragHandles: false,
                             itemBuilder: (context, index) {
                               final acc = _accounts[index];
                               return _buildAccountCard(acc, index, isReorderable: true);
@@ -872,6 +851,48 @@ class _AccountsScreenState extends State<AccountsScreen> {
                           ),
           ),
         ],
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Container(
+          height: 76,
+          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
+          decoration: const BoxDecoration(
+            color: Color(0xFF0F172A),
+          ),
+          child: SizedBox(
+            width: double.infinity,
+            height: 56,
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFF97316),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+                elevation: 3,
+              ),
+              onPressed: _showAddAccountDialog,
+              child: const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.add_circle_outline,
+                    size: 22,
+                    color: Colors.white,
+                  ),
+                  SizedBox(width: 8),
+                  Text(
+                    'Додати рахунок',
+                    style: TextStyle(
+                      fontSize: 17.5,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 0.3,
+                      color: Colors.white,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

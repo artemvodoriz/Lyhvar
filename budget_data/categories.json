@@ -108,15 +108,47 @@
     "subcategories": []
   },
   {
-    "name": "Jobcenter",
-    "icon": "briefcase",
-    "color": "#EF4444",
-    "subcategories": []
-  },
-  {
     "name": "Квартплата",
     "icon": "home",
     "color": "#8B5CF6",
+    "subcategories": []
+  },
+  {
+    "name": "Авто",
+    "icon": "car",
+    "color": "#06B6D4",
+    "subcategories": [
+      {
+        "name": "Страхування",
+        "icon": "shield",
+        "color": "#15D7F8"
+      },
+      {
+        "name": "Паркування",
+        "icon": "parking",
+        "color": "#06B6D4"
+      },
+      {
+        "name": "Ремонт",
+        "icon": "tool",
+        "color": "#06B6D4"
+      },
+      {
+        "name": "Обслуговування",
+        "icon": "tool",
+        "color": "#07EDC9"
+      },
+      {
+        "name": "Пальне",
+        "icon": "gas_station",
+        "color": "#91ECFC"
+      }
+    ]
+  },
+  {
+    "name": "Jobcenter",
+    "icon": "briefcase",
+    "color": "#EF4444",
     "subcategories": []
   },
   {

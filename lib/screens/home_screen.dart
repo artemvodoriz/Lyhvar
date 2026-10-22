@@ -7,7 +7,6 @@ import '../models/monthly_budget.dart';
 import '../models/transaction_item.dart';
 import '../models/transfer_item.dart';
 import '../services/budget_repository_interface.dart';
-import '../services/color_catalog.dart';
 import '../services/icon_catalog.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/transaction_input_panel.dart';
@@ -2153,8 +2152,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             ? category.icon!
             : (isExpense ? 'arrow-down' : 'arrow-up'));
 
-    const accColor = Color(0xFFFB923C);
-
     final accIconId = account != null && account.icon != null && account.icon!.isNotEmpty
         ? account.icon!
         : IconCatalog.suggestIconForName(tx.account);
@@ -2220,18 +2217,18 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
               decoration: BoxDecoration(
-                color: accColor.withOpacity(0.15),
+                color: Colors.white.withOpacity(0.08),
                 borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: accColor.withOpacity(0.4)),
+                border: Border.all(color: Colors.white.withOpacity(0.18)),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  AppIcon(iconId: accIconId, size: 11, color: accColor),
+                  AppIcon(iconId: accIconId, size: 11, color: Colors.white70),
                   const SizedBox(width: 4),
                   Text(
                     tx.account,
-                    style: TextStyle(fontSize: 10.5, color: Colors.white.withOpacity(0.9), fontWeight: FontWeight.w500),
+                    style: const TextStyle(fontSize: 10.5, color: Colors.white70, fontWeight: FontWeight.w500),
                   ),
                 ],
               ),

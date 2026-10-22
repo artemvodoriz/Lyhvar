@@ -142,6 +142,15 @@ class _SettingsDialogState extends State<SettingsDialog> {
     }
   }
 
+  Future<void> _pickWithSystemDialog() async {
+    final picked = await MobileBudgetInit.pickDirectoryWithNativePicker();
+    if (picked != null && picked.isNotEmpty) {
+      setState(() {
+        _pathController.text = picked;
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
@@ -167,24 +176,48 @@ class _SettingsDialogState extends State<SettingsDialog> {
             : SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const Text(
                       'Вкажіть локальну папку, де зберігатимуться всі файли для роботи: помісячні звіти (.md), categories.json та accounts.json.',
                       style: TextStyle(fontSize: 13, color: Colors.white70, height: 1.4),
                     ),
                     const SizedBox(height: 16),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFF818CF8),
+                        side: const BorderSide(color: Color(0xFF6366F1), width: 1.5),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      ),
+                      onPressed: _isSaving ? null : _pickWithSystemDialog,
+                      icon: const Icon(Icons.folder_open, size: 20, color: Color(0xFF818CF8)),
+                      label: const Text(
+                        'Обрати через додаток Файли Android',
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
                     TextField(
                       controller: _pathController,
                       style: const TextStyle(fontSize: 13, color: Colors.white, fontFamily: 'monospace'),
                       decoration: InputDecoration(
-                        labelText: 'Шлях до робочої папки даних',
-                        hintText: '/Users/ім\'я/Syncthing/Lyhvar_Data',
+                        labelText: 'Шлях до робочої папки',
+                        hintText: '/storage/emulated/0/...',
                         border: const OutlineInputBorder(),
-                        suffixIcon: IconButton(
-                          icon: const Icon(Icons.clear, size: 18),
-                          tooltip: 'Очистити',
-                          onPressed: () => _pathController.clear(),
+                        suffixIcon: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              icon: const Icon(Icons.folder_open, color: Color(0xFF6366F1)),
+                              tooltip: 'Обрати папку в системі',
+                              onPressed: _isSaving ? null : _pickWithSystemDialog,
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.clear, size: 18),
+                              tooltip: 'Очистити',
+                              onPressed: () => _pathController.clear(),
+                            ),
+                          ],
                         ),
                       ),
                     ),

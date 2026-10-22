@@ -18,7 +18,7 @@ void main() async {
   } else {
     // When running natively (e.g. Android or macOS desktop), resolve directory
     final budgetDir = await MobileBudgetInit.resolveDirectory();
-    repository = BudgetRepository(budgetDir: budgetDir);
+    repository = BudgetRepository(budgetDir: budgetDir ?? Directory(''));
   }
 
   runApp(LyhvarApp(repository: repository));

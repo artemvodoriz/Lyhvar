@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Directory;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/account_model.dart';
@@ -280,8 +281,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final isError = _initErrorMessage != null;
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
         child: Container(
+          constraints: const BoxConstraints(maxWidth: 480),
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
             color: const Color(0xFF1E293B),
@@ -293,15 +295,18 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Icon(
-                isError ? Icons.warning_amber_rounded : Icons.folder_open_outlined,
-                color: isError ? Colors.orangeAccent : const Color(0xFF6366F1),
-                size: 56,
+              Center(
+                child: Icon(
+                  isError ? Icons.warning_amber_rounded : Icons.folder_open_outlined,
+                  color: isError ? Colors.orangeAccent : const Color(0xFF6366F1),
+                  size: 56,
+                ),
               ),
               const SizedBox(height: 16),
               Text(
-                isError ? 'Помилка доступу до записів' : 'Дані бюджету відсутні',
+                isError ? 'Помилка доступу до записів' : 'Оберіть або створіть папку для даних',
                 style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
@@ -313,55 +318,120 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               Text(
                 isError
                     ? (_initErrorMessage!.contains('Permission') || _initErrorMessage!.contains('errno = 13')
-                        ? 'Android заблокував доступ до обраної папки. Необхідно надати дозвіл на керування всіма файлами для додатку Лихвар.'
+                        ? 'Android заблокував доступ до обраної папки. Потрібно надати дозвіл на керування всіма файлами для додатку Лихвар.'
                         : _initErrorMessage!)
-                    : 'В обраній папці не знайдено помісячних звітів (.md файлів). Ви можете змінити папку або скинути до стандартної.',
+                    : 'Додаток чистий і не містить ваших особистих даних. Оберіть наявну папку з вашими .md файлами або створіть нову порожню базу:',
                 style: const TextStyle(fontSize: 13, color: Colors.white70, height: 1.4),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 24),
               if (isError && (_initErrorMessage!.contains('Permission') || _initErrorMessage!.contains('errno = 13'))) ...[
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF10B981),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                   ),
                   icon: const Icon(Icons.security, color: Colors.white),
-                  label: const Text('Надати дозвіл на файли (Settings)', style: TextStyle(color: Colors.white)),
+                  label: const Text('Надати дозвіл на файли (Settings)', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                   onPressed: () async {
                     await openAppSettings();
                   },
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
               ],
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF6366F1),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                ),
+                icon: const Icon(Icons.folder_open, color: Colors.white),
+                label: const Text('Обрати наявну папку через Android Files', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                onPressed: () async {
+                  final picked = await MobileBudgetInit.pickDirectoryWithNativePicker();
+                  if (picked != null && picked.isNotEmpty) {
+                    setState(() => _isLoading = true);
+                    final hasPerm = await MobileBudgetInit.ensureStoragePermission(picked);
+                    if (!hasPerm) {
+                      setState(() {
+                        _initErrorMessage = 'Потрібен дозвіл на доступ до всіх файлів для цієї папки у налаштуваннях Android.';
+                        _isLoading = false;
+                      });
+                      return;
+                    }
+                    await widget.repository.setDataDirectory(picked);
+                    await MobileBudgetInit.persistCustomDirectory(picked);
+                    await _initData();
+                  }
+                },
+              ),
+              const SizedBox(height: 12),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF0F766E),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                ),
+                icon: const Icon(Icons.create_new_folder_outlined, color: Colors.white),
+                label: const Text('Створити нову чисту папку для даних', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                onPressed: () async {
+                  final choice = await showDialog<String>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      backgroundColor: const Color(0xFF1E293B),
+                      title: const Text('Нова база даних', style: TextStyle(color: Colors.white)),
+                      content: const Text(
+                        'Оберіть, де створити нову чисту папку з даними:',
+                        style: TextStyle(color: Colors.white70),
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx, 'default'),
+                          child: const Text('У внутрішній пам\'яті додатку', style: TextStyle(color: Color(0xFF6366F1))),
+                        ),
+                        ElevatedButton(
+                          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1)),
+                          onPressed: () => Navigator.pop(ctx, 'custom'),
+                          child: const Text('Обрати папку в системі', style: TextStyle(color: Colors.white)),
+                        ),
+                      ],
+                    ),
+                  );
+
+                  if (choice != null) {
+                    setState(() => _isLoading = true);
+                    Directory targetDir;
+                    if (choice == 'custom') {
+                      final picked = await MobileBudgetInit.pickDirectoryWithNativePicker();
+                      if (picked == null || picked.isEmpty) {
+                        setState(() => _isLoading = false);
+                        return;
+                      }
+                      await MobileBudgetInit.ensureStoragePermission(picked);
+                      targetDir = Directory(picked);
+                    } else {
+                      targetDir = await MobileBudgetInit.getDefaultDirectory();
+                    }
+
+                    await MobileBudgetInit.initializeCleanDirectory(targetDir);
+                    await widget.repository.setDataDirectory(targetDir.path);
+                    await MobileBudgetInit.persistCustomDirectory(targetDir.path);
+                    await _initData();
+                  }
+                },
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white70,
+                  side: const BorderSide(color: Color(0xFF475569)),
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 ),
-                icon: const Icon(Icons.folder_special_outlined, color: Colors.white),
-                label: const Text('Змінити папку даних', style: TextStyle(color: Colors.white)),
+                icon: const Icon(Icons.settings, size: 18),
+                label: const Text('Папка вручну та налаштування'),
                 onPressed: () async {
                   final changed = await SettingsDialog.show(context, repository: widget.repository);
                   if (changed == true) {
                     await _initData();
                   }
-                },
-              ),
-              const SizedBox(height: 10),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.amberAccent,
-                  side: const BorderSide(color: Colors.amberAccent),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                ),
-                icon: const Icon(Icons.restore, color: Colors.amberAccent),
-                label: const Text('Скинути до стандартної папки'),
-                onPressed: () async {
-                  await MobileBudgetInit.resetToDefaultDirectory();
-                  final defDir = await MobileBudgetInit.getDefaultDirectory();
-                  await widget.repository.setDataDirectory(defDir.path);
-                  await _initData();
                 },
               ),
             ],

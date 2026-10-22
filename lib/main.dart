@@ -5,6 +5,7 @@ import 'screens/home_screen.dart';
 import 'services/budget_repository.dart';
 import 'services/budget_repository_interface.dart';
 import 'services/http_budget_repository.dart';
+import 'services/mobile_budget_init.dart';
 import 'theme/app_theme.dart';
 
 void main() async {
@@ -15,8 +16,8 @@ void main() async {
     // When running in browser on Mac, talk to the local Lyhvar server
     repository = HttpBudgetRepository();
   } else {
-    // When running natively (e.g. Android or macOS desktop), access local files directly
-    final budgetDir = await BudgetRepository.resolveInitialBudgetDir();
+    // When running natively (e.g. Android or macOS desktop), resolve directory
+    final budgetDir = await MobileBudgetInit.resolveDirectory();
     repository = BudgetRepository(budgetDir: budgetDir);
   }
 

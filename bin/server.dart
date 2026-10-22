@@ -15,9 +15,10 @@ void main() async {
   }
 
   var repository = BudgetRepository(budgetDir: budgetDir);
-  final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 8080);
+  final server = await HttpServer.bind(InternetAddress.anyIPv4, 8080);
 
-  print('=== Лихвар Сервер запущено на http://localhost:8080 ===');
+  print('=== Лихвар Сервер запущено на http://0.0.0.0:8080 ===');
+  print('Доступно локально: http://localhost:8080');
   print('Робоча папка: ${budgetDir.absolute.path}');
 
   await for (final request in server) {

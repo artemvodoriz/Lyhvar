@@ -144,6 +144,25 @@ void main() {
       expect(cat.subcategoryItems.first.icon, isNull);
     });
 
+    test('CategoryModel deserializes and serializes isIncome classification', () {
+      final incomeJson = {
+        'name': 'Patreon',
+        'icon': 'heart',
+        'color': '#34D399',
+        'isIncome': true,
+      };
+      final incomeCat = CategoryModel.fromJson(incomeJson);
+      expect(incomeCat.isIncome, isTrue);
+      expect(incomeCat.toJson()['isIncome'], isTrue);
+
+      final legacyIncome = CategoryModel.fromJson({'name': 'Прибуток'});
+      expect(legacyIncome.isIncome, isTrue);
+
+      final expenseCat = CategoryModel.fromJson({'name': 'Покупки'});
+      expect(expenseCat.isIncome, isFalse);
+      expect(expenseCat.toJson()['isIncome'], isFalse);
+    });
+
     test('AccountModel deserializes and serializes icon and color', () {
       final account = AccountModel(
         name: 'Monobank',

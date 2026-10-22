@@ -176,6 +176,7 @@ void main() async {
           color: data['color'] as String?,
           subcategoryIcon: data['subcategoryIcon'] as String?,
           subcategoryColor: data['subcategoryColor'] as String?,
+          isIncome: data['isIncome'] as bool? ?? false,
         );
         request.response.headers.contentType = ContentType.json;
         request.response.write(jsonEncode({'success': true}));

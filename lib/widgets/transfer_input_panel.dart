@@ -73,15 +73,7 @@ class TransferInputPanel extends StatelessWidget {
   }
 
   Color _getAccountColor(String name) {
-    if (name.isEmpty || name == '-') return const Color(0xFF60A5FA);
-    final acc = accounts.firstWhere(
-      (a) => a.name == name,
-      orElse: () => AccountModel(name: name, currency: 'EUR'),
-    );
-    if (acc.color != null && acc.color!.isNotEmpty) {
-      return ColorCatalog.fromHex(acc.color);
-    }
-    return const Color(0xFF60A5FA);
+    return const Color(0xFFFB923C);
   }
 
   String _getAccountIconId(String name) {
@@ -183,7 +175,7 @@ class TransferInputPanel extends StatelessWidget {
                       iconId: fromAccount.isNotEmpty ? _getAccountIconId(fromAccount) : null,
                       fallback: Icons.account_balance_wallet_outlined,
                       size: 24,
-                      color: fromAccount.isNotEmpty ? _getAccountColor(fromAccount) : const Color(0xFF60A5FA),
+                      color: fromAccount.isNotEmpty ? _getAccountColor(fromAccount) : const Color(0xFFFB923C),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -374,7 +366,7 @@ class TransferInputPanel extends StatelessWidget {
                             iconId: toAccount.isNotEmpty ? _getAccountIconId(toAccount) : null,
                             fallback: Icons.account_balance_wallet_outlined,
                             size: 24,
-                            color: toAccount.isNotEmpty ? _getAccountColor(toAccount) : const Color(0xFF60A5FA),
+                            color: toAccount.isNotEmpty ? _getAccountColor(toAccount) : const Color(0xFFFB923C),
                           ),
                         const SizedBox(width: 12),
                         Expanded(

@@ -7,6 +7,7 @@ import 'package:lyhvar/models/monthly_budget.dart';
 import 'package:lyhvar/models/transaction_item.dart';
 import 'package:lyhvar/models/transfer_item.dart';
 import 'package:lyhvar/services/budget_repository_interface.dart';
+import 'package:lyhvar/screens/categories_screen.dart';
 
 import 'package:lyhvar/models/custom_svg_icon.dart';
 import 'package:lyhvar/widgets/vfd_display.dart';
@@ -24,6 +25,7 @@ class MockBudgetRepository implements IBudgetRepository {
   @override
   Future<List<CategoryModel>> loadCategories() async => [
         CategoryModel(name: 'Харчові та побутові продукти'),
+        CategoryModel(name: 'ЗП', isIncome: true),
       ];
 
   @override
@@ -250,6 +252,78 @@ void main() {
     // Verify subtitle has date and note
     expect(find.text('2026-10-05'), findsOneWidget);
     expect(find.text('• Книжка'), findsOneWidget);
+  });
+
+  testWidgets('CategoriesScreen separates expense and income categories with top tabs', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = MockBudgetRepository();
+    await tester.pumpWidget(MaterialApp(home: CategoriesScreen(repository: repo)));
+    await tester.pumpAndSettle();
+
+    // Verify tabs
+    expect(find.textContaining('Витрати'), findsOneWidget);
+    expect(find.textContaining('Прибутки'), findsOneWidget);
+
+    // On Expense tab, expense category is visible, income category is not
+    expect(find.text('Харчові та побутові продукти'), findsOneWidget);
+    expect(find.text('ЗП'), findsNothing);
+
+    // Tap on Прибутки tab
+    await tester.tap(find.textContaining('Прибутки'));
+    await tester.pumpAndSettle();
+
+    // On Income tab, income category is visible, expense category is not
+    expect(find.text('ЗП'), findsOneWidget);
+    expect(find.text('Харчові та побутові продукти'), findsNothing);
+  });
+
+  testWidgets('Transaction entry isolates category picker to expense or income', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = MockBudgetRepository();
+    await tester.pumpWidget(LyhvarApp(repository: repo));
+    await tester.pumpAndSettle();
+
+    // Tap "+ Витрата"
+    await tester.tap(find.byTooltip('Додати витрату'));
+    await tester.pumpAndSettle();
+
+    // Tap to pick category
+    await tester.tap(find.text('Оберіть категорію'));
+    await tester.pumpAndSettle();
+
+    // Bottom sheet shows 'Оберіть категорію витрат'
+    expect(find.text('Оберіть категорію витрат'), findsOneWidget);
+    expect(find.text('Харчові та побутові продукти'), findsOneWidget);
+    expect(find.text('ЗП'), findsNothing);
+
+    // Close bottom sheet
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+
+    // Cancel back to feed
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+
+    // Tap "+ Дохід"
+    await tester.tap(find.byTooltip('Додати прибуток'));
+    await tester.pumpAndSettle();
+
+    // Tap to pick category
+    await tester.tap(find.text('Оберіть категорію'));
+    await tester.pumpAndSettle();
+
+    // Bottom sheet shows 'Оберіть категорію прибутку'
+    expect(find.text('Оберіть категорію прибутку'), findsOneWidget);
+    expect(find.text('ЗП'), findsOneWidget);
+    expect(find.text('Харчові та побутові продукти'), findsNothing);
   });
 }
 

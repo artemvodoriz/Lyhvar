@@ -44,6 +44,7 @@ abstract class IBudgetRepository {
     String? color,
     String? subcategoryIcon,
     String? subcategoryColor,
+    bool isIncome = false,
   });
   Future<void> deleteCategory({
     required String category,

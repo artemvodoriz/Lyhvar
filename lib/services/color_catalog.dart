@@ -1,7 +1,39 @@
 import 'package:flutter/material.dart';
+import 'app_colors.dart';
 
 /// Catalog of curated harmonious colors and utility methods for tint/shade generation.
 class ColorCatalog {
+  /// Standard 3 primary colors for the entire application:
+  /// Red for Expenses, Green for Income, Blue for Transfers and Accounts.
+  static const Color expenseColor = Color(0xFFEF4444);
+  static const Color incomeColor = Color(0xFF10B981);
+  static const Color transferColor = Color(0xFF3B82F6);
+  static const Color accountColor = Color(0xFFF97316);
+  static const Color accountAccentColor = Color(0xFFFB923C);
+
+  static const String expenseHex = AppColors.expenseHex;
+  static const String incomeHex = AppColors.incomeHex;
+  static const String transferHex = AppColors.transferHex;
+  static const String accountHex = AppColors.accountHex;
+
+  /// Returns the standardized color for a category based on whether it is income or expense.
+  static Color colorForCategory({required bool isIncome}) => isIncome ? incomeColor : expenseColor;
+
+  /// Returns the standardized hex string for a category based on whether it is income or expense.
+  static String hexForCategory({required bool isIncome}) => AppColors.hexForCategory(isIncome: isIncome);
+
+  /// Returns the standardized color for transfers.
+  static Color colorForTransfer() => transferColor;
+
+  /// Returns the standardized hex string for transfers.
+  static String hexForTransfer() => AppColors.hexForTransfer();
+
+  /// Returns the standardized color for accounts.
+  static Color colorForAccount() => accountColor;
+
+  /// Returns the standardized hex string for accounts.
+  static String hexForAccount() => AppColors.hexForAccount();
+
   /// Base curated color palette (hex strings) for accounts and main categories.
   static const List<String> baseColors = [
     '#6366F1', // Indigo

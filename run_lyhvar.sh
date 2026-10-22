@@ -4,14 +4,17 @@
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
-# Check if server is already running on port 8080
-if lsof -Pi :8080 -sTCP:LISTEN -t >/dev/null ; then
-    echo "Лихвар сервер вже запущено на порту 8080."
-else
-    echo "Запуск сервера Лихвар..."
-    nohup dart run bin/server.dart >/dev/null 2>&1 &
-    sleep 2
+# Restart server to ensure latest code and models are active
+EXISTING_PID=$(lsof -Pi :8080 -sTCP:LISTEN -t)
+if [ -n "$EXISTING_PID" ]; then
+    echo "Перезапуск сервера Лихвар (PID $EXISTING_PID)..."
+    kill -9 $EXISTING_PID 2>/dev/null
+    sleep 1
 fi
+
+echo "Запуск сервера Лихвар на http://localhost:8080..."
+nohup dart run bin/server.dart >/dev/null 2>&1 &
+sleep 2
 
 # Open in Google Chrome in standalone App mode if Chrome is installed
 if [ -d "/Applications/Google Chrome.app" ]; then

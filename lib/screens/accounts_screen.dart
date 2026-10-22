@@ -77,10 +77,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
   }
 
   Color _getAccountColor(AccountModel account) {
-    if (account.color != null && account.color!.isNotEmpty) {
-      return ColorCatalog.fromHex(account.color);
-    }
-    return const Color(0xFF6366F1);
+    return ColorCatalog.accountColor;
   }
 
   Future<void> _showAddAccountDialog() async {
@@ -88,7 +85,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
     final balanceController = TextEditingController();
     String selectedCurrency = 'EUR';
     String selectedIcon = 'wallet';
-    String selectedColor = '#6366F1';
+    const accountColor = ColorCatalog.accountColor;
 
     await showDialog(
       context: context,
@@ -121,7 +118,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                 ),
                 const SizedBox(height: 16),
                 const Text(
-                  'Іконка та колір рахунку:',
+                  'Іконка рахунку:',
                   style: TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 8),
@@ -132,7 +129,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                         final picked = await showIconPickerDialog(
                           context,
                           selectedIconName: selectedIcon,
-                          selectedColorHex: selectedColor,
+                          previewColor: accountColor,
                           repository: widget.repository,
                         );
                         if (picked != null) {
@@ -144,14 +141,14 @@ class _AccountsScreenState extends State<AccountsScreen> {
                         width: 48,
                         height: 48,
                         decoration: BoxDecoration(
-                          color: ColorCatalog.fromHex(selectedColor).withOpacity(0.18),
+                          color: accountColor.withOpacity(0.18),
                           shape: BoxShape.circle,
-                          border: Border.all(color: ColorCatalog.fromHex(selectedColor), width: 2),
+                          border: Border.all(color: accountColor, width: 2),
                         ),
                         child: Center(
                           child: AppIcon(
                             iconId: selectedIcon,
-                            color: ColorCatalog.fromHex(selectedColor),
+                            color: accountColor,
                             size: 26,
                           ),
                         ),
@@ -170,16 +167,16 @@ class _AccountsScreenState extends State<AccountsScreen> {
                           OutlinedButton.icon(
                             style: OutlinedButton.styleFrom(
                               visualDensity: VisualDensity.compact,
-                              side: const BorderSide(color: Color(0xFF6366F1), width: 0.8),
+                              side: BorderSide(color: accountColor.withOpacity(0.6), width: 0.8),
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                             ),
-                            icon: const Icon(Icons.palette_outlined, size: 14, color: Color(0xFF818CF8)),
-                            label: const Text('Обрати іншу іконку', style: TextStyle(fontSize: 12, color: Color(0xFF818CF8))),
+                            icon: const Icon(Icons.apps_outlined, size: 14, color: accountColor),
+                            label: const Text('Обрати іншу іконку', style: TextStyle(fontSize: 12, color: accountColor)),
                             onPressed: () async {
                               final picked = await showIconPickerDialog(
                                 context,
                                 selectedIconName: selectedIcon,
-                                selectedColorHex: selectedColor,
+                                previewColor: accountColor,
                                 repository: widget.repository,
                               );
                               if (picked != null) {
@@ -191,12 +188,6 @@ class _AccountsScreenState extends State<AccountsScreen> {
                       ),
                     ),
                   ],
-                ),
-                const SizedBox(height: 14),
-                ColorPickerWidget(
-                  label: 'Палітра кольору:',
-                  selectedHex: selectedColor,
-                  onColorSelected: (hex) => setDialogState(() => selectedColor = hex),
                 ),
                 const SizedBox(height: 16),
                 const Text(
@@ -265,7 +256,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                       name: name,
                       currency: selectedCurrency,
                       icon: selectedIcon,
-                      color: selectedColor,
+                      color: ColorCatalog.accountHex,
                     ),
                   );
                   final initialBal = double.tryParse(balanceController.text.trim().replaceAll(',', '.'));
@@ -314,7 +305,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
     final formKey = GlobalKey<FormState>();
     String selectedCurrency = account.currency;
     String selectedIcon = account.icon ?? IconCatalog.suggestIconForName(account.name);
-    String selectedColor = account.color ?? '#6366F1';
+    const accountColor = ColorCatalog.accountColor;
     bool updateHistory = true;
 
     final confirmed = await showDialog<bool>(
@@ -349,7 +340,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                   ),
                   const SizedBox(height: 16),
                   const Text(
-                    'Іконка та колір рахунку:',
+                    'Іконка рахунку:',
                     style: TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 8),
@@ -360,7 +351,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                           final picked = await showIconPickerDialog(
                             context,
                             selectedIconName: selectedIcon,
-                            selectedColorHex: selectedColor,
+                            previewColor: accountColor,
                             repository: widget.repository,
                           );
                           if (picked != null) {
@@ -372,14 +363,14 @@ class _AccountsScreenState extends State<AccountsScreen> {
                           width: 48,
                           height: 48,
                           decoration: BoxDecoration(
-                            color: ColorCatalog.fromHex(selectedColor).withOpacity(0.18),
+                            color: accountColor.withOpacity(0.18),
                             shape: BoxShape.circle,
-                            border: Border.all(color: ColorCatalog.fromHex(selectedColor), width: 2),
+                            border: Border.all(color: accountColor, width: 2),
                           ),
                           child: Center(
                             child: AppIcon(
                               iconId: selectedIcon,
-                              color: ColorCatalog.fromHex(selectedColor),
+                              color: accountColor,
                               size: 26,
                             ),
                           ),
@@ -398,16 +389,16 @@ class _AccountsScreenState extends State<AccountsScreen> {
                             OutlinedButton.icon(
                               style: OutlinedButton.styleFrom(
                                 visualDensity: VisualDensity.compact,
-                                side: const BorderSide(color: Color(0xFF6366F1), width: 0.8),
+                                side: BorderSide(color: accountColor.withOpacity(0.6), width: 0.8),
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                               ),
-                              icon: const Icon(Icons.palette_outlined, size: 14, color: Color(0xFF818CF8)),
-                              label: const Text('Обрати іншу іконку', style: TextStyle(fontSize: 12, color: Color(0xFF818CF8))),
+                              icon: const Icon(Icons.apps_outlined, size: 14, color: accountColor),
+                              label: const Text('Обрати іншу іконку', style: TextStyle(fontSize: 12, color: accountColor)),
                               onPressed: () async {
                                 final picked = await showIconPickerDialog(
                                   context,
                                   selectedIconName: selectedIcon,
-                                  selectedColorHex: selectedColor,
+                                  previewColor: accountColor,
                                   repository: widget.repository,
                                 );
                                 if (picked != null) {
@@ -419,12 +410,6 @@ class _AccountsScreenState extends State<AccountsScreen> {
                         ),
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 14),
-                  ColorPickerWidget(
-                    label: 'Палітра кольору:',
-                    selectedHex: selectedColor,
-                    onColorSelected: (hex) => setDialogState(() => selectedColor = hex),
                   ),
                   const SizedBox(height: 16),
                   const Text(
@@ -544,7 +529,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
         final nameChanged = newName != account.name;
         final currencyChanged = selectedCurrency != account.currency;
         final iconChanged = selectedIcon != account.icon;
-        final colorChanged = selectedColor != account.color;
+        final colorChanged = account.color != ColorCatalog.accountHex;
         final balanceChanged = parsedBalance != null &&
             parsedBalance != (_currentMonthBalances[account.name] ?? 0.0);
 
@@ -567,7 +552,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
           currentAccounts[idx] = currentAccounts[idx].copyWith(
             currency: selectedCurrency,
             icon: selectedIcon,
-            color: selectedColor,
+            color: ColorCatalog.accountHex,
           );
           await widget.repository.saveAccounts(currentAccounts);
         }

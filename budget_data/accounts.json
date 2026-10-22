@@ -3,48 +3,48 @@
     "name": "DB Euro",
     "currency": "EUR",
     "icon": "svg_deutschebank_2535",
-    "color": "#3B82F6"
+    "color": "#F97316"
   },
   {
     "name": "DB Business",
     "currency": "EUR",
     "icon": "svg_deutschebank_2535",
-    "color": "#6366F1"
+    "color": "#F97316"
   },
   {
     "name": "Гаманець",
     "currency": "EUR",
     "icon": "wallet",
-    "color": "#10B981"
+    "color": "#F97316"
   },
   {
     "name": "Vanda DB",
     "currency": "EUR",
     "icon": "building_bank",
-    "color": "#8B5CF6"
+    "color": "#F97316"
   },
   {
     "name": "PayPal",
     "currency": "EUR",
     "icon": "svg_paypal_2022",
-    "color": "#0EA5E9"
+    "color": "#F97316"
   },
   {
     "name": "Скарбничка EUR",
     "currency": "EUR",
     "icon": "pig_money",
-    "color": "#F59E0B"
+    "color": "#F97316"
   },
   {
     "name": "Bar USD",
     "currency": "USD",
     "icon": "currency_dollar",
-    "color": "#14B8A6"
+    "color": "#F97316"
   },
   {
     "name": "BTB USD",
     "currency": "USD",
     "icon": "currency_dollar",
-    "color": "#06B6D4"
+    "color": "#F97316"
   }
 ]

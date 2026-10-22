@@ -768,9 +768,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     itemBuilder: (context, index) {
                       final acc = _userAccounts[index];
                       final isSelected = _txAccount == acc.name;
-                      final accColor = acc.color != null && acc.color!.isNotEmpty
-                          ? ColorCatalog.fromHex(acc.color)
-                          : const Color(0xFF60A5FA);
+                      const accColor = Color(0xFFFB923C);
                       final accIconId = acc.icon != null && acc.icon!.isNotEmpty
                           ? acc.icon!
                           : IconCatalog.suggestIconForName(acc.name);
@@ -826,6 +824,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   void _showTxCategoryPicker() {
+    final availableCategories = _userCategories.where((c) => c.isIncome == !_txIsExpense).toList();
+
     showModalBottomSheet(
       context: context,
       backgroundColor: const Color(0xFF1E293B),
@@ -854,27 +854,39 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Оберіть категорію', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white)),
+                    Text(
+                      _txIsExpense ? 'Оберіть категорію витрат' : 'Оберіть категорію прибутку',
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white),
+                    ),
                     IconButton(icon: const Icon(Icons.close, color: Colors.white70), onPressed: () => Navigator.pop(ctx)),
                   ],
                 ),
                 const SizedBox(height: 12),
-                Flexible(
-                  child: GridView.builder(
-                    shrinkWrap: true,
-                    itemCount: _userCategories.length,
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 4,
-                      crossAxisSpacing: 8,
-                      mainAxisSpacing: 8,
-                      childAspectRatio: 1.0,
+                if (availableCategories.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 24.0),
+                    child: Center(
+                      child: Text(
+                        _txIsExpense ? 'Немає категорій витрат' : 'Немає категорій прибутків',
+                        style: const TextStyle(color: Colors.white54, fontSize: 14),
+                      ),
                     ),
-                    itemBuilder: (context, index) {
-                      final cat = _userCategories[index];
-                      final isSelected = _txCategory == cat.name;
-                      final catColor = cat.color != null && cat.color!.isNotEmpty
-                          ? ColorCatalog.fromHex(cat.color)
-                          : (_txIsExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981));
+                  )
+                else
+                  Flexible(
+                    child: GridView.builder(
+                      shrinkWrap: true,
+                      itemCount: availableCategories.length,
+                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 4,
+                        crossAxisSpacing: 8,
+                        mainAxisSpacing: 8,
+                        childAspectRatio: 1.0,
+                      ),
+                      itemBuilder: (context, index) {
+                        final cat = availableCategories[index];
+                        final isSelected = _txCategory == cat.name;
+                      final catColor = _txIsExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981);
                       final catIconId = cat.icon != null && cat.icon!.isNotEmpty
                           ? cat.icon!
                           : (_txIsExpense ? 'arrow-down' : 'arrow-up');
@@ -981,9 +993,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     itemBuilder: (context, index) {
                       final sub = cat.subcategoryItems[index];
                       final isSelected = _txSubcategory == sub.name;
-                      final subColor = sub.color != null && sub.color!.isNotEmpty
-                          ? ColorCatalog.fromHex(sub.color)
-                          : const Color(0xFF60A5FA);
+                      final subColor = _txIsExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981);
 
                       return ListTile(
                         leading: sub.icon != null && sub.icon!.isNotEmpty
@@ -1115,9 +1125,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     itemBuilder: (context, index) {
                       final acc = availableAccounts[index];
                       final isSelected = isFrom ? (_fromAccount == acc.name) : (_toAccount == acc.name);
-                      final accColor = acc.color != null && acc.color!.isNotEmpty
-                          ? ColorCatalog.fromHex(acc.color)
-                          : const Color(0xFF60A5FA);
+                      const accColor = Color(0xFFFB923C);
                       final accIconId = acc.icon != null && acc.icon!.isNotEmpty
                           ? acc.icon!
                           : IconCatalog.suggestIconForName(acc.name);
@@ -1754,51 +1762,87 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       crossAxisCount: 4,
                       crossAxisSpacing: 8,
                       mainAxisSpacing: 8,
-                      childAspectRatio: 2.1,
+                      childAspectRatio: 1.75,
                     ),
                     itemBuilder: (context, index) {
                       final acc = accountBalances[index];
-                      final accColor = acc.color != null && acc.color!.isNotEmpty
-                          ? ColorCatalog.fromHex(acc.color)
-                          : const Color(0xFF60A5FA);
+                      const accColor = Color(0xFFFB923C);
                       final accIconId = acc.icon != null && acc.icon!.isNotEmpty
                           ? acc.icon!
                           : IconCatalog.suggestIconForName(acc.name);
                       final curr = acc.currency == 'USD' ? '\$' : '€';
 
-                      return Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF1E293B),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: accColor.withOpacity(0.35)),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            AppIcon(iconId: accIconId, size: 14, color: accColor),
-                            const SizedBox(width: 5),
-                            Flexible(
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    acc.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.white70),
-                                  ),
-                                  Text(
-                                    '${acc.balance.toStringAsFixed(2)} $curr',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: accColor),
-                                  ),
-                                ],
+                      return Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (ctx) => AccountsScreen(
+                                  repository: widget.repository,
+                                  currentMonthId: _selectedMonthId,
+                                ),
                               ),
+                            );
+                            _loadMonthData(_selectedMonthId);
+                          },
+                          borderRadius: BorderRadius.circular(10),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF1E293B),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: accColor.withOpacity(0.35)),
                             ),
-                          ],
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Opacity(
+                                  opacity: 0.50,
+                                  child: AppIcon(
+                                    iconId: accIconId,
+                                    size: 24,
+                                    color: accColor,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        acc.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w600,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 1),
+                                      FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        alignment: Alignment.centerLeft,
+                                        child: Text(
+                                          '${acc.balance.toStringAsFixed(2)} $curr',
+                                          maxLines: 1,
+                                          style: const TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.bold,
+                                            color: accColor,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       );
                     },
@@ -1827,7 +1871,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF60A5FA),
+                        color: Color(0xFFFB923C),
                         letterSpacing: 0.3,
                       ),
                     ),
@@ -2043,6 +2087,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         subcategory = category.subcategoryItems.firstWhere((s) => s.name == tx.subcategory);
       } catch (_) {}
     }
+    if (subcategory == null && tx.subcategory.isNotEmpty) {
+      try {
+        final matchCat = _userCategories.firstWhere((c) => c.name == tx.subcategory);
+        subcategory = SubcategoryModel(
+          name: matchCat.name,
+          icon: matchCat.icon,
+          color: matchCat.color,
+        );
+      } catch (_) {}
+    }
 
     AccountModel? account;
     try {
@@ -2051,13 +2105,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
     final hasSubcategory = tx.subcategory.isNotEmpty;
     final subIcon = subcategory?.icon;
-    final subColor = subcategory?.color;
-
-    final iconColor = (hasSubcategory && subColor != null && subColor.isNotEmpty)
-        ? ColorCatalog.fromHex(subColor)
-        : (category != null && category.color != null && category.color!.isNotEmpty
-            ? ColorCatalog.fromHex(category.color)
-            : (isExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981)));
+    final iconColor = isExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981);
 
     final txIconId = (hasSubcategory && subIcon != null && subIcon.isNotEmpty)
         ? subIcon
@@ -2065,9 +2113,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             ? category.icon!
             : (isExpense ? 'arrow-down' : 'arrow-up'));
 
-    final accColor = account != null && account.color != null && account.color!.isNotEmpty
-        ? ColorCatalog.fromHex(account.color)
-        : const Color(0xFF60A5FA);
+    const accColor = Color(0xFFFB923C);
 
     final accIconId = account != null && account.icon != null && account.icon!.isNotEmpty
         ? account.icon!
@@ -2168,16 +2214,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       orElse: () => AccountModel(name: tr.toAccount, currency: tr.currency),
     );
 
-    final fromColor = fromAcc.color != null && fromAcc.color!.isNotEmpty
-        ? ColorCatalog.fromHex(fromAcc.color)
-        : const Color(0xFF60A5FA);
+    const fromColor = Color(0xFFFB923C);
     final fromIconId = fromAcc.icon != null && fromAcc.icon!.isNotEmpty
         ? fromAcc.icon!
         : IconCatalog.suggestIconForName(fromAcc.name);
 
-    final toColor = toAcc.color != null && toAcc.color!.isNotEmpty
-        ? ColorCatalog.fromHex(toAcc.color)
-        : const Color(0xFF60A5FA);
+    const toColor = Color(0xFFFB923C);
     final toIconId = toAcc.icon != null && toAcc.icon!.isNotEmpty
         ? toAcc.icon!
         : IconCatalog.suggestIconForName(toAcc.name);

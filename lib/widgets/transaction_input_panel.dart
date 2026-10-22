@@ -62,14 +62,7 @@ class TransactionInputPanel extends StatelessWidget {
   }
 
   Color _getAccountColor(String name) {
-    final acc = accounts.firstWhere(
-      (a) => a.name == name,
-      orElse: () => AccountModel(name: name, currency: 'EUR'),
-    );
-    if (acc.color != null && acc.color!.isNotEmpty) {
-      return ColorCatalog.fromHex(acc.color);
-    }
-    return const Color(0xFF60A5FA);
+    return const Color(0xFFFB923C);
   }
 
   String _getAccountIconId(String name) {
@@ -113,16 +106,12 @@ class TransactionInputPanel extends StatelessWidget {
     final catModel = _findCategory(selectedCategory);
     final subModel = _findSubcategory(catModel, selectedSubcategory);
 
-    final catColor = catModel != null && catModel.color != null && catModel.color!.isNotEmpty
-        ? ColorCatalog.fromHex(catModel.color)
-        : (isExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981));
+    final catColor = isExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981);
     final catIconId = catModel != null && catModel.icon != null && catModel.icon!.isNotEmpty
         ? catModel.icon!
         : (isExpense ? 'arrow-down' : 'arrow-up');
 
-    final subColor = subModel != null && subModel.color != null && subModel.color!.isNotEmpty
-        ? ColorCatalog.fromHex(subModel.color)
-        : catColor.withOpacity(0.85);
+    final subColor = catColor;
 
     return LayoutBuilder(
       builder: (context, constraints) {

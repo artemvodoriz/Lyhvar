@@ -195,14 +195,7 @@ class _AddTransferScreenState extends State<AddTransferScreen>
   }
 
   Color _getAccountColor(String accountName) {
-    final acc = _accounts.firstWhere(
-      (a) => a.name == accountName,
-      orElse: () => AccountModel(name: accountName, currency: 'EUR'),
-    );
-    if (acc.color != null && acc.color!.isNotEmpty) {
-      return ColorCatalog.fromHex(acc.color);
-    }
-    return const Color(0xFF3B82F6);
+    return const Color(0xFFFB923C);
   }
 
   void _onNumpadPress(String key) {
@@ -1008,7 +1001,7 @@ class _AddTransferScreenState extends State<AddTransferScreen>
                                           iconId: _fromAccount.isNotEmpty ? _getAccountIconId(_fromAccount) : null,
                                           fallback: Icons.account_balance_wallet_outlined,
                                           size: 24,
-                                          color: _fromAccount.isNotEmpty ? _getAccountColor(_fromAccount) : const Color(0xFF60A5FA),
+                                          color: _fromAccount.isNotEmpty ? _getAccountColor(_fromAccount) : const Color(0xFFFB923C),
                                         ),
                                         const SizedBox(width: 12),
                                         Expanded(
@@ -1279,7 +1272,7 @@ class _AddTransferScreenState extends State<AddTransferScreen>
                                                 iconId: _toAccount.isNotEmpty ? _getAccountIconId(_toAccount) : null,
                                                 fallback: Icons.account_balance_wallet_outlined,
                                                 size: 24,
-                                                color: _toAccount.isNotEmpty ? _getAccountColor(_toAccount) : const Color(0xFF60A5FA),
+                                                color: _toAccount.isNotEmpty ? _getAccountColor(_toAccount) : const Color(0xFFFB923C),
                                               ),
                                             const SizedBox(width: 12),
                                             Expanded(

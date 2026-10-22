@@ -190,6 +190,7 @@ class HttpBudgetRepository implements IBudgetRepository {
     String? color,
     String? subcategoryIcon,
     String? subcategoryColor,
+    bool isIncome = false,
   }) async {
     await http.post(
       Uri.parse(_url('/api/category')),
@@ -201,6 +202,7 @@ class HttpBudgetRepository implements IBudgetRepository {
         'color': color,
         'subcategoryIcon': subcategoryIcon,
         'subcategoryColor': subcategoryColor,
+        'isIncome': isIncome,
       }),
     );
   }

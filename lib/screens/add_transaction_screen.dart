@@ -236,15 +236,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
   }
 
   Color _getAccountColor(String accountName) {
-    if (accountName.isEmpty) return const Color(0xFF818CF8);
-    final acc = _accounts.firstWhere(
-      (a) => a.name == accountName,
-      orElse: () => AccountModel(name: accountName, currency: 'EUR'),
-    );
-    if (acc.color != null && acc.color!.isNotEmpty) {
-      return ColorCatalog.fromHex(acc.color);
-    }
-    return ColorCatalog.suggestColorForAccount(accountName);
+    return const Color(0xFFFB923C);
   }
 
   String _getCategoryIconId(String categoryName) {
@@ -269,24 +261,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
   }
 
   Color _getCategoryColor(String categoryName) {
-    if (categoryName.isEmpty) return const Color(0xFF6366F1);
-    final cat = _categories.firstWhere(
-      (c) => c.name == categoryName,
-      orElse: () => CategoryModel(name: categoryName),
-    );
-    if (_selectedSubcategory.isNotEmpty) {
-      final sub = cat.subcategoryItems.firstWhere(
-        (s) => s.name == _selectedSubcategory,
-        orElse: () => SubcategoryModel(name: _selectedSubcategory),
-      );
-      if (sub.color != null && sub.color!.isNotEmpty) {
-        return ColorCatalog.fromHex(sub.color);
-      }
-    }
-    if (cat.color != null && cat.color!.isNotEmpty) {
-      return ColorCatalog.fromHex(cat.color);
-    }
-    return ColorCatalog.suggestColorForName(categoryName);
+    return _isExpense ? ColorCatalog.expenseColor : ColorCatalog.incomeColor;
   }
 
   Future<void> _pickDate() async {
@@ -465,15 +440,18 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
       builder: (ctx) {
         return StatefulBuilder(
           builder: (context, setSheetState) {
-            final displayedCategories = List<CategoryModel>.from(_categories);
+            final displayedCategories = List<CategoryModel>.from(
+              _categories.where((c) => c.isIncome == !_isExpense),
+            );
             final bool isCustomCategory = _selectedCategory.isNotEmpty &&
-                !_categories.any((c) => c.name == _selectedCategory);
+                !displayedCategories.any((c) => c.name == _selectedCategory);
 
             if (isCustomCategory) {
               displayedCategories.insert(
                 0,
                 CategoryModel(
                   name: _selectedCategory,
+                  isIncome: !_isExpense,
                   subcategories: _selectedSubcategory.isNotEmpty ? [_selectedSubcategory] : [],
                 ),
               );
@@ -625,9 +603,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
                                                     runSpacing: 6,
                                                     children: cat.subcategoryItems.map((subItem) {
                                                       final isSubSelected = isCatSelected && subItem.name == _selectedSubcategory;
-                                                      final subColor = subItem.color != null && subItem.color!.isNotEmpty
-                                                          ? ColorCatalog.fromHex(subItem.color)
-                                                          : catColor.withOpacity(0.85);
+                                                      final subColor = catColor;
                                                       final subIconId = subItem.icon;
 
                                                       return ChoiceChip(
@@ -749,16 +725,15 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
               final cat = catController.text.trim();
               final sub = subcatController.text.trim();
               if (cat.isNotEmpty) {
-                final assignedColor = ColorCatalog.baseColors[_categories.length % ColorCatalog.baseColors.length];
+                final standardHex = ColorCatalog.hexForCategory(isIncome: !_isExpense);
                 await widget.repository.registerCategory(
                   category: cat,
                   subcategory: sub.isNotEmpty ? sub : null,
                   icon: IconCatalog.suggestIconForName(cat),
-                  color: assignedColor,
+                  color: standardHex,
                   subcategoryIcon: sub.isNotEmpty ? IconCatalog.suggestIconForName(sub) : null,
-                  subcategoryColor: sub.isNotEmpty
-                      ? ColorCatalog.toHex(ColorCatalog.generateSubcategoryShades(ColorCatalog.fromHex(assignedColor))[2])
-                      : null,
+                  subcategoryColor: sub.isNotEmpty ? standardHex : null,
+                  isIncome: !_isExpense,
                 );
                 await _loadData();
                 setState(() {

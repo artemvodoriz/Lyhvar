@@ -17,7 +17,8 @@ class CategoriesScreen extends StatefulWidget {
   State<CategoriesScreen> createState() => _CategoriesScreenState();
 }
 
-class _CategoriesScreenState extends State<CategoriesScreen> {
+class _CategoriesScreenState extends State<CategoriesScreen> with SingleTickerProviderStateMixin {
+  late final TabController _tabController;
   List<CategoryModel> _categories = [];
   String _searchQuery = '';
   bool _isLoading = true;
@@ -25,7 +26,17 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   @override
   void initState() {
     super.initState();
+    _tabController = TabController(length: 2, vsync: this);
+    _tabController.addListener(() {
+      if (mounted) setState(() {});
+    });
     _loadCategories();
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadCategories() async {
@@ -37,10 +48,16 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     });
   }
 
+  bool get _isIncomeTab => _tabController.index == 1;
+
+  List<CategoryModel> get _currentTabCategories =>
+      _categories.where((c) => c.isIncome == _isIncomeTab).toList();
+
   List<CategoryModel> get _filteredCategories {
-    if (_searchQuery.trim().isEmpty) return _categories;
+    final list = _currentTabCategories;
+    if (_searchQuery.trim().isEmpty) return list;
     final q = _searchQuery.toLowerCase();
-    return _categories.where((c) {
+    return list.where((c) {
       final nameMatches = c.name.toLowerCase().contains(q);
       final subMatches = c.subcategories.any((s) => s.toLowerCase().contains(q));
       return nameMatches || subMatches;
@@ -55,129 +72,152 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   }
 
   Color _getCategoryColor(CategoryModel category) {
-    if (category.color != null && category.color!.isNotEmpty) {
-      return ColorCatalog.fromHex(category.color);
-    }
-    return const Color(0xFF6366F1);
+    return ColorCatalog.colorForCategory(isIncome: category.isIncome);
   }
 
-  /// Opens the editor for an existing category (name, icon, base color).
+  /// Opens the editor for an existing category (name and icon).
   Future<void> _showEditCategoryDialog(CategoryModel category) async {
     final nameController = TextEditingController(text: category.name);
     final formKey = GlobalKey<FormState>();
     bool clearSubcategories = false;
+    bool editIsIncome = category.isIncome;
     String selectedIcon = category.icon ?? IconCatalog.suggestIconForName(category.name);
-    String selectedColor = category.color ?? '#6366F1';
 
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          backgroundColor: const Color(0xFF1E293B),
-          title: const Text('Редагувати категорію'),
-          content: SingleChildScrollView(
-            child: Form(
-              key: formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Поточна категорія: ${category.name}',
-                    style: const TextStyle(color: Colors.white70, fontSize: 13),
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: nameController,
-                    autofocus: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Назва категорії',
-                      border: OutlineInputBorder(),
+        builder: (ctx, setDialogState) {
+          final typeColor = ColorCatalog.colorForCategory(isIncome: editIsIncome);
+
+          return AlertDialog(
+            backgroundColor: const Color(0xFF1E293B),
+            title: const Text('Редагувати категорію'),
+            content: SingleChildScrollView(
+              child: Form(
+                key: formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Поточна категорія: ${category.name}',
+                      style: const TextStyle(color: Colors.white70, fontSize: 13),
                     ),
-                    validator: (val) {
-                      if (val == null || val.trim().isEmpty) return 'Введіть назву';
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Іконка та колір категорії:',
-                    style: TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      InkWell(
-                        onTap: () async {
-                          final picked = await showIconPickerDialog(
-                            context,
-                            selectedIconName: selectedIcon,
-                            selectedColorHex: selectedColor,
-                            repository: widget.repository,
-                          );
-                          if (picked != null) {
-                            setDialogState(() => selectedIcon = picked);
-                          }
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Тип категорії:',
+                      style: TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 6),
+                    SizedBox(
+                      width: double.infinity,
+                      child: SegmentedButton<bool>(
+                        segments: const [
+                          ButtonSegment<bool>(
+                            value: false,
+                            label: Text('Витрата'),
+                            icon: Icon(Icons.arrow_downward, color: Color(0xFFEF4444), size: 16),
+                          ),
+                          ButtonSegment<bool>(
+                            value: true,
+                            label: Text('Прибуток'),
+                            icon: Icon(Icons.arrow_upward, color: Color(0xFF10B981), size: 16),
+                          ),
+                        ],
+                        selected: {editIsIncome},
+                        onSelectionChanged: (newSelection) {
+                          setDialogState(() {
+                            editIsIncome = newSelection.first;
+                          });
                         },
-                        borderRadius: BorderRadius.circular(24),
-                        child: Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: ColorCatalog.fromHex(selectedColor).withOpacity(0.18),
-                            shape: BoxShape.circle,
-                            border: Border.all(color: ColorCatalog.fromHex(selectedColor), width: 2),
-                          ),
-                          child: Center(
-                            child: AppIcon(
-                              iconId: selectedIcon,
-                              color: ColorCatalog.fromHex(selectedColor),
-                              size: 26,
-                            ),
-                          ),
-                        ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              IconCatalog.find(selectedIcon)?.name ?? selectedIcon,
-                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: nameController,
+                      autofocus: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Назва категорії',
+                        border: OutlineInputBorder(),
+                      ),
+                      validator: (val) {
+                        if (val == null || val.trim().isEmpty) return 'Введіть назву';
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Іконка категорії:',
+                      style: TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        InkWell(
+                          onTap: () async {
+                            final picked = await showIconPickerDialog(
+                              context,
+                              selectedIconName: selectedIcon,
+                              previewColor: typeColor,
+                              repository: widget.repository,
+                            );
+                            if (picked != null) {
+                              setDialogState(() => selectedIcon = picked);
+                            }
+                          },
+                          borderRadius: BorderRadius.circular(24),
+                          child: Container(
+                            width: 48,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              color: typeColor.withOpacity(0.18),
+                              shape: BoxShape.circle,
+                              border: Border.all(color: typeColor, width: 2),
                             ),
-                            const SizedBox(height: 2),
-                            OutlinedButton.icon(
-                              style: OutlinedButton.styleFrom(
-                                visualDensity: VisualDensity.compact,
-                                side: const BorderSide(color: Color(0xFF6366F1), width: 0.8),
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            child: Center(
+                              child: AppIcon(
+                                iconId: selectedIcon,
+                                color: typeColor,
+                                size: 26,
                               ),
-                              icon: const Icon(Icons.palette_outlined, size: 14, color: Color(0xFF818CF8)),
-                              label: const Text('Обрати іншу іконку', style: TextStyle(fontSize: 12, color: Color(0xFF818CF8))),
-                              onPressed: () async {
-                                final picked = await showIconPickerDialog(
-                                  context,
-                                  selectedIconName: selectedIcon,
-                                  selectedColorHex: selectedColor,
-                                  repository: widget.repository,
-                                );
-                                if (picked != null) {
-                                  setDialogState(() => selectedIcon = picked);
-                                }
-                              },
                             ),
-                          ],
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  ColorPickerWidget(
-                    label: 'Основний колір категорії:',
-                    selectedHex: selectedColor,
-                    onColorSelected: (hex) => setDialogState(() => selectedColor = hex),
-                  ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                IconCatalog.find(selectedIcon)?.name ?? selectedIcon,
+                                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
+                              ),
+                              const SizedBox(height: 2),
+                              OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  side: BorderSide(color: typeColor.withOpacity(0.6), width: 0.8),
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                ),
+                                icon: Icon(Icons.apps_outlined, size: 14, color: typeColor),
+                                label: Text('Обрати іншу іконку', style: TextStyle(fontSize: 12, color: typeColor)),
+                                onPressed: () async {
+                                  final picked = await showIconPickerDialog(
+                                    context,
+                                    selectedIconName: selectedIcon,
+                                    previewColor: typeColor,
+                                    repository: widget.repository,
+                                  );
+                                  if (picked != null) {
+                                    setDialogState(() => selectedIcon = picked);
+                                  }
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   if (category.subcategories.isNotEmpty) ...[
                     const SizedBox(height: 16),
                     CheckboxListTile(
@@ -236,7 +276,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
               child: const Text('Зберегти зміни', style: TextStyle(color: Colors.white)),
             ),
           ],
-        ),
+          );
+        },
       ),
     );
 
@@ -261,17 +302,29 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         // Update icon & color in categories.json
         final cats = await widget.repository.loadCategories();
         final targetName = nameChanged ? newName : category.name;
-        final idx = cats.indexWhere((c) => c.name == targetName);
+        final idx = cats.indexWhere((c) => c.name == targetName || c.name == category.name);
         if (idx != -1) {
+          final standardHex = ColorCatalog.hexForCategory(isIncome: editIsIncome);
           cats[idx] = cats[idx].copyWith(
+            name: targetName,
             icon: selectedIcon,
-            color: selectedColor,
-            subcategories: clearSubcategories ? [] : cats[idx].subcategoryItems,
+            color: standardHex,
+            isIncome: editIsIncome,
+            subcategories: clearSubcategories
+                ? []
+                : cats[idx]
+                    .subcategoryItems
+                    .map((s) => s.copyWith(color: standardHex))
+                    .toList(),
           );
           await widget.repository.saveCategories(cats);
         }
 
         await _loadCategories();
+
+        if (editIsIncome != _isIncomeTab && mounted) {
+          _tabController.animateTo(editIsIncome ? 1 : 0);
+        }
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -292,16 +345,13 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     }
   }
 
-  /// Opens the editor for an existing subcategory (name, icon, parent-derived shade).
+  /// Opens the editor for an existing subcategory (name and icon).
   Future<void> _showEditSubcategoryDialog(CategoryModel category, SubcategoryModel oldSub) async {
     final controller = TextEditingController(text: oldSub.name);
     final formKey = GlobalKey<FormState>();
     final parentColor = _getCategoryColor(category);
 
     String? selectedSubIcon = oldSub.icon;
-    // Default subcategory shade is either saved color or 2nd light shade of parent
-    String selectedSubColor = oldSub.color ??
-        ColorCatalog.toHex(ColorCatalog.generateSubcategoryShades(parentColor)[2]);
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -346,7 +396,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                           final picked = await showIconPickerDialog(
                             context,
                             selectedIconName: selectedSubIcon,
-                            selectedColorHex: selectedSubColor,
+                            previewColor: parentColor,
                             repository: widget.repository,
                           );
                           if (picked != null) {
@@ -358,14 +408,14 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                           width: 44,
                           height: 44,
                           decoration: BoxDecoration(
-                            color: ColorCatalog.fromHex(selectedSubColor).withOpacity(0.2),
+                            color: parentColor.withOpacity(0.2),
                             shape: BoxShape.circle,
-                            border: Border.all(color: ColorCatalog.fromHex(selectedSubColor), width: 2),
+                            border: Border.all(color: parentColor, width: 2),
                           ),
                           child: Center(
                             child: AppIcon(
                               iconId: selectedSubIcon,
-                              color: ColorCatalog.fromHex(selectedSubColor),
+                              color: parentColor,
                               size: 22,
                               fallback: Icons.subdirectory_arrow_right,
                             ),
@@ -389,21 +439,21 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                                 OutlinedButton(
                                   style: OutlinedButton.styleFrom(
                                     visualDensity: VisualDensity.compact,
-                                    side: const BorderSide(color: Color(0xFF6366F1), width: 0.8),
+                                    side: BorderSide(color: parentColor.withOpacity(0.6), width: 0.8),
                                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                                   ),
                                   onPressed: () async {
                                     final picked = await showIconPickerDialog(
                                       context,
                                       selectedIconName: selectedSubIcon,
-                                      selectedColorHex: selectedSubColor,
+                                      previewColor: parentColor,
                                       repository: widget.repository,
                                     );
                                     if (picked != null) {
                                       setDialogState(() => selectedSubIcon = picked);
                                     }
                                   },
-                                  child: const Text('Обрати іконку', style: TextStyle(fontSize: 11, color: Color(0xFF818CF8))),
+                                  child: Text('Обрати іконку', style: TextStyle(fontSize: 11, color: parentColor)),
                                 ),
                                 if (selectedSubIcon != null) ...[
                                   const SizedBox(width: 6),
@@ -419,13 +469,6 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                         ),
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 16),
-                  ColorPickerWidget(
-                    label: 'Відтінок кольору категорії (${category.name}):',
-                    parentColor: parentColor,
-                    selectedHex: selectedSubColor,
-                    onColorSelected: (hex) => setDialogState(() => selectedSubColor = hex),
                   ),
                   const SizedBox(height: 16),
                   const Text(
@@ -484,7 +527,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
               return s.copyWith(
                 name: targetSubName,
                 icon: selectedSubIcon,
-                color: selectedSubColor,
+                color: ColorCatalog.hexForCategory(isIncome: category.isIncome),
               );
             }
             return s;
@@ -522,8 +565,6 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     final parentColor = _getCategoryColor(category);
 
     String? selectedSubIcon;
-    String selectedSubColor =
-        ColorCatalog.toHex(ColorCatalog.generateSubcategoryShades(parentColor)[2]);
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -576,7 +617,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                           final picked = await showIconPickerDialog(
                             context,
                             selectedIconName: selectedSubIcon,
-                            selectedColorHex: selectedSubColor,
+                            previewColor: parentColor,
                             repository: widget.repository,
                           );
                           if (picked != null) {
@@ -588,14 +629,14 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                           width: 44,
                           height: 44,
                           decoration: BoxDecoration(
-                            color: ColorCatalog.fromHex(selectedSubColor).withOpacity(0.2),
+                            color: parentColor.withOpacity(0.2),
                             shape: BoxShape.circle,
-                            border: Border.all(color: ColorCatalog.fromHex(selectedSubColor), width: 2),
+                            border: Border.all(color: parentColor, width: 2),
                           ),
                           child: Center(
                             child: AppIcon(
                               iconId: selectedSubIcon,
-                              color: ColorCatalog.fromHex(selectedSubColor),
+                              color: parentColor,
                               size: 22,
                               fallback: Icons.subdirectory_arrow_right,
                             ),
@@ -619,21 +660,21 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                                 OutlinedButton(
                                   style: OutlinedButton.styleFrom(
                                     visualDensity: VisualDensity.compact,
-                                    side: const BorderSide(color: Color(0xFF6366F1), width: 0.8),
+                                    side: BorderSide(color: parentColor.withOpacity(0.6), width: 0.8),
                                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                                   ),
                                   onPressed: () async {
                                     final picked = await showIconPickerDialog(
                                       context,
                                       selectedIconName: selectedSubIcon,
-                                      selectedColorHex: selectedSubColor,
+                                      previewColor: parentColor,
                                       repository: widget.repository,
                                     );
                                     if (picked != null) {
                                       setDialogState(() => selectedSubIcon = picked);
                                     }
                                   },
-                                  child: const Text('Обрати іконку', style: TextStyle(fontSize: 11, color: Color(0xFF818CF8))),
+                                  child: Text('Обрати іконку', style: TextStyle(fontSize: 11, color: parentColor)),
                                 ),
                                 if (selectedSubIcon != null) ...[
                                   const SizedBox(width: 6),
@@ -649,13 +690,6 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                         ),
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 16),
-                  ColorPickerWidget(
-                    label: 'Відтінок кольору категорії (${category.name}):',
-                    parentColor: parentColor,
-                    selectedHex: selectedSubColor,
-                    onColorSelected: (hex) => setDialogState(() => selectedSubColor = hex),
                   ),
                 ],
               ),
@@ -686,7 +720,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         category: category.name,
         subcategory: newSub,
         subcategoryIcon: selectedSubIcon,
-        subcategoryColor: selectedSubColor,
+        subcategoryColor: ColorCatalog.hexForCategory(isIncome: category.isIncome),
+        isIncome: category.isIncome,
       );
       await _loadCategories();
       if (mounted) {
@@ -810,31 +845,62 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     }
   }
 
-  /// Creates a new main category with optional icon, base color, and initial subcategory.
-  Future<void> _showAddCategoryDialog() async {
+  /// Creates a new main category with optional icon, type, and initial subcategory.
+  Future<void> _showAddCategoryDialog({bool? isIncomeDefault}) async {
     final catController = TextEditingController();
     final subcatController = TextEditingController();
-    String selectedIcon = 'tag';
-    String selectedColor = '#6366F1';
-
+    bool selectedIsIncome = isIncomeDefault ?? _isIncomeTab;
+    String selectedIcon = selectedIsIncome ? 'cash' : 'tag';
     String? selectedSubIcon;
-    String selectedSubColor =
-        ColorCatalog.toHex(ColorCatalog.generateSubcategoryShades(const Color(0xFF6366F1))[2]);
 
     await showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
-          final currentColor = ColorCatalog.fromHex(selectedColor);
+          final currentColor = ColorCatalog.colorForCategory(isIncome: selectedIsIncome);
 
           return AlertDialog(
             backgroundColor: const Color(0xFF1E293B),
-            title: const Text('Нова категорія'),
+            title: Text(selectedIsIncome ? 'Нова категорія прибутку' : 'Нова категорія витрат'),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  const Text(
+                    'Тип категорії:',
+                    style: TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 6),
+                  SizedBox(
+                    width: double.infinity,
+                    child: SegmentedButton<bool>(
+                      segments: const [
+                        ButtonSegment<bool>(
+                          value: false,
+                          label: Text('Витрата'),
+                          icon: Icon(Icons.arrow_downward, color: Color(0xFFEF4444), size: 16),
+                        ),
+                        ButtonSegment<bool>(
+                          value: true,
+                          label: Text('Прибуток'),
+                          icon: Icon(Icons.arrow_upward, color: Color(0xFF10B981), size: 16),
+                        ),
+                      ],
+                      selected: {selectedIsIncome},
+                      onSelectionChanged: (newSelection) {
+                        setDialogState(() {
+                          selectedIsIncome = newSelection.first;
+                          if (selectedIsIncome && selectedIcon == 'tag') {
+                            selectedIcon = 'cash';
+                          } else if (!selectedIsIncome && selectedIcon == 'cash') {
+                            selectedIcon = 'tag';
+                          }
+                        });
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   TextField(
                     controller: catController,
                     autofocus: true,
@@ -846,15 +912,15 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                         }
                       }
                     },
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Назва категорії',
-                      hintText: 'наприклад: Продукти, Комуналка...',
-                      border: OutlineInputBorder(),
+                      hintText: selectedIsIncome ? 'наприклад: ЗП, Інвестиції...' : 'наприклад: Продукти, Комуналка...',
+                      border: const OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 16),
                   const Text(
-                    'Іконка та колір категорії:',
+                    'Іконка категорії:',
                     style: TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 8),
@@ -865,7 +931,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                           final picked = await showIconPickerDialog(
                             context,
                             selectedIconName: selectedIcon,
-                            selectedColorHex: selectedColor,
+                            previewColor: currentColor,
                             repository: widget.repository,
                           );
                           if (picked != null) {
@@ -903,16 +969,16 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                             OutlinedButton.icon(
                               style: OutlinedButton.styleFrom(
                                 visualDensity: VisualDensity.compact,
-                                side: const BorderSide(color: Color(0xFF6366F1), width: 0.8),
+                                side: BorderSide(color: currentColor.withOpacity(0.6), width: 0.8),
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                               ),
-                              icon: const Icon(Icons.palette_outlined, size: 14, color: Color(0xFF818CF8)),
-                              label: const Text('Обрати іншу іконку', style: TextStyle(fontSize: 12, color: Color(0xFF818CF8))),
+                              icon: Icon(Icons.apps_outlined, size: 14, color: currentColor),
+                              label: Text('Обрати іншу іконку', style: TextStyle(fontSize: 12, color: currentColor)),
                               onPressed: () async {
                                 final picked = await showIconPickerDialog(
                                   context,
                                   selectedIconName: selectedIcon,
-                                  selectedColorHex: selectedColor,
+                                  previewColor: currentColor,
                                   repository: widget.repository,
                                 );
                                 if (picked != null) {
@@ -924,19 +990,6 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                         ),
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 14),
-                  ColorPickerWidget(
-                    label: 'Основний колір категорії:',
-                    selectedHex: selectedColor,
-                    onColorSelected: (hex) {
-                      setDialogState(() {
-                        selectedColor = hex;
-                        selectedSubColor = ColorCatalog.toHex(
-                          ColorCatalog.generateSubcategoryShades(ColorCatalog.fromHex(hex))[2],
-                        );
-                      });
-                    },
                   ),
                   const SizedBox(height: 16),
                   const Divider(color: Colors.white24),
@@ -958,22 +1011,29 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                 child: const Text('Скасувати'),
               ),
               ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: currentColor,
+                ),
                 onPressed: () async {
                   final cat = catController.text.trim();
                   final sub = subcatController.text.trim();
                   if (cat.isNotEmpty) {
+                    final standardHex = ColorCatalog.hexForCategory(isIncome: selectedIsIncome);
                     await widget.repository.registerCategory(
                       category: cat,
                       subcategory: sub.isNotEmpty ? sub : null,
                       icon: selectedIcon,
-                      color: selectedColor,
+                      color: standardHex,
+                      isIncome: selectedIsIncome,
                       subcategoryIcon: sub.isNotEmpty ? selectedSubIcon : null,
-                      subcategoryColor: sub.isNotEmpty ? selectedSubColor : null,
+                      subcategoryColor: sub.isNotEmpty ? standardHex : null,
                     );
                     if (mounted) {
                       Navigator.pop(ctx);
-                      _loadCategories();
+                      await _loadCategories();
+                      if (_isIncomeTab != selectedIsIncome && mounted) {
+                        _tabController.animateTo(selectedIsIncome ? 1 : 0);
+                      }
                     }
                   }
                 },
@@ -988,29 +1048,38 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
 
   Future<void> _moveUp(int index) async {
     if (index <= 0) return;
-    setState(() {
-      final item = _categories.removeAt(index);
-      _categories.insert(index - 1, item);
-    });
-    await widget.repository.reorderCategories(_categories);
+    final currentTabList = _currentTabCategories;
+    final item = currentTabList.removeAt(index);
+    currentTabList.insert(index - 1, item);
+    await _syncReorderedCategories(currentTabList);
   }
 
   Future<void> _moveDown(int index) async {
-    if (index >= _categories.length - 1) return;
-    setState(() {
-      final item = _categories.removeAt(index);
-      _categories.insert(index + 1, item);
-    });
-    await widget.repository.reorderCategories(_categories);
+    final currentTabList = _currentTabCategories;
+    if (index >= currentTabList.length - 1) return;
+    final item = currentTabList.removeAt(index);
+    currentTabList.insert(index + 1, item);
+    await _syncReorderedCategories(currentTabList);
   }
 
   Future<void> _onReorder(int oldIndex, int newIndex) async {
+    final currentTabList = _currentTabCategories;
+    if (oldIndex < newIndex) {
+      newIndex -= 1;
+    }
+    final item = currentTabList.removeAt(oldIndex);
+    currentTabList.insert(newIndex, item);
+    await _syncReorderedCategories(currentTabList);
+  }
+
+  Future<void> _syncReorderedCategories(List<CategoryModel> reorderedCurrentTab) async {
     setState(() {
-      if (oldIndex < newIndex) {
-        newIndex -= 1;
+      final otherTabCategories = _categories.where((c) => c.isIncome != _isIncomeTab).toList();
+      if (_isIncomeTab) {
+        _categories = [...otherTabCategories, ...reorderedCurrentTab];
+      } else {
+        _categories = [...reorderedCurrentTab, ...otherTabCategories];
       }
-      final item = _categories.removeAt(oldIndex);
-      _categories.insert(newIndex, item);
     });
     await widget.repository.reorderCategories(_categories);
   }
@@ -1018,15 +1087,72 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   @override
   Widget build(BuildContext context) {
     final isSearching = _searchQuery.trim().isNotEmpty;
+    final expenseCount = _categories.where((c) => !c.isIncome).length;
+    final incomeCount = _categories.where((c) => c.isIncome).length;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Категорії витрат та доходів'),
+        title: const Text('Категорії'),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(50),
+          child: Container(
+            margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFF0F172A),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.white12),
+            ),
+            child: TabBar(
+              controller: _tabController,
+              indicatorSize: TabBarIndicatorSize.tab,
+              dividerColor: Colors.transparent,
+              indicator: BoxDecoration(
+                color: _tabController.index == 0
+                    ? const Color(0xFFEF4444).withOpacity(0.18)
+                    : const Color(0xFF10B981).withOpacity(0.18),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: _tabController.index == 0
+                      ? const Color(0xFFEF4444)
+                      : const Color(0xFF10B981),
+                  width: 1.5,
+                ),
+              ),
+              labelColor: Colors.white,
+              unselectedLabelColor: Colors.white60,
+              labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+              tabs: [
+                Tab(
+                  height: 38,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.arrow_downward, size: 15, color: Color(0xFFEF4444)),
+                      const SizedBox(width: 8),
+                      Text('Витрати ($expenseCount)'),
+                    ],
+                  ),
+                ),
+                Tab(
+                  height: 38,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.arrow_upward, size: 15, color: Color(0xFF10B981)),
+                      const SizedBox(width: 8),
+                      Text('Прибутки ($incomeCount)'),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.add_circle_outline),
-            tooltip: 'Додати категорію',
-            onPressed: _showAddCategoryDialog,
+            tooltip: _isIncomeTab ? 'Додати категорію прибутку' : 'Додати категорію витрат',
+            onPressed: () => _showAddCategoryDialog(isIncomeDefault: _isIncomeTab),
           ),
         ],
       ),
@@ -1037,7 +1163,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
             child: TextField(
               onChanged: (val) => setState(() => _searchQuery = val),
               decoration: InputDecoration(
-                hintText: 'Пошук категорії чи підкатегорії...',
+                hintText: _isIncomeTab ? 'Пошук категорій прибутку...' : 'Пошук категорій витрат...',
                 prefixIcon: const Icon(Icons.search),
                 filled: true,
                 fillColor: const Color(0xFF1E293B),
@@ -1049,7 +1175,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
               ),
             ),
           ),
-          if (!isSearching && _categories.isNotEmpty)
+          if (!isSearching && _currentTabCategories.isNotEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 2.0),
               child: Row(
@@ -1068,10 +1194,10 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : _filteredCategories.isEmpty
-                    ? const Center(
+                    ? Center(
                         child: Text(
-                          'Категорій не знайдено',
-                          style: TextStyle(color: Colors.white54),
+                          _isIncomeTab ? 'Категорій прибутків не знайдено' : 'Категорій витрат не знайдено',
+                          style: const TextStyle(color: Colors.white54),
                         ),
                       )
                     : isSearching
@@ -1086,11 +1212,11 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                           )
                         : ReorderableListView.builder(
                             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                            itemCount: _categories.length,
+                            itemCount: _currentTabCategories.length,
                             onReorder: _onReorder,
                             buildDefaultDragHandles: false,
                             itemBuilder: (context, index) {
-                              final cat = _categories[index];
+                              final cat = _currentTabCategories[index];
                               return _buildCategoryCard(cat, index, isReorderable: true);
                             },
                           ),
@@ -1098,10 +1224,13 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: const Color(0xFF6366F1),
-        onPressed: _showAddCategoryDialog,
+        backgroundColor: _isIncomeTab ? const Color(0xFF10B981) : const Color(0xFF6366F1),
+        onPressed: () => _showAddCategoryDialog(isIncomeDefault: _isIncomeTab),
         icon: const Icon(Icons.add, color: Colors.white),
-        label: const Text('Створити категорію', style: TextStyle(color: Colors.white)),
+        label: Text(
+          _isIncomeTab ? 'Створити прибуток' : 'Створити витрату',
+          style: const TextStyle(color: Colors.white),
+        ),
       ),
     );
   }
@@ -1148,11 +1277,11 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                         ),
                       ),
                       InkWell(
-                        onTap: index < _categories.length - 1 ? () => _moveDown(index) : null,
+                        onTap: index < _currentTabCategories.length - 1 ? () => _moveDown(index) : null,
                         child: Icon(
                           Icons.keyboard_arrow_down,
                           size: 18,
-                          color: index < _categories.length - 1 ? Colors.white70 : Colors.white24,
+                          color: index < _currentTabCategories.length - 1 ? Colors.white70 : Colors.white24,
                         ),
                       ),
                     ],
@@ -1199,9 +1328,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 ...cat.subcategoryItems.map((subItem) {
-                  final subColor = subItem.color != null && subItem.color!.isNotEmpty
-                      ? ColorCatalog.fromHex(subItem.color)
-                      : ColorCatalog.generateSubcategoryShades(catColor)[2];
+                  final subColor = catColor;
                   final subIconId = subItem.icon;
 
                   return InputChip(
@@ -1219,7 +1346,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                     backgroundColor: subColor.withOpacity(0.2),
                     side: BorderSide(color: subColor.withOpacity(0.6), width: 1),
                     deleteIcon: const Icon(Icons.close, size: 14, color: Colors.white54),
-                    tooltip: 'Натисніть, щоб змінити назву, іконку чи відтінок',
+                    tooltip: 'Натисніть, щоб змінити назву чи іконку',
                     onPressed: () => _showEditSubcategoryDialog(cat, subItem),
                     onDeleted: () => _confirmDeleteSubcategory(cat, subItem.name),
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,

@@ -53,17 +53,19 @@ class SubcategoryModel {
   int get hashCode => name.hashCode;
 }
 
-/// Represents a budget category with optional subcategories, icon, and color.
+/// Represents a budget category with optional subcategories, icon, color, and income/expense classification.
 class CategoryModel {
   final String name;
   final String? icon;
   final String? color;
+  final bool isIncome;
   final List<SubcategoryModel> subcategoryItems;
 
   CategoryModel({
     required this.name,
     this.icon,
     this.color,
+    this.isIncome = false,
     List<dynamic>? subcategories,
   }) : subcategoryItems = _parseSubcategories(subcategories);
 
@@ -83,15 +85,24 @@ class CategoryModel {
       'name': name,
       if (icon != null && icon!.isNotEmpty) 'icon': icon,
       if (color != null && color!.isNotEmpty) 'color': color,
+      'isIncome': isIncome,
       'subcategories': subcategoryItems.map((s) => s.toJson()).toList(),
     };
   }
 
   factory CategoryModel.fromJson(Map<String, dynamic> json) {
+    final rawIncome = json['isIncome'];
+    final bool parsedIncome = rawIncome is bool
+        ? rawIncome
+        : (rawIncome == 'true' || rawIncome == 1);
+
     return CategoryModel(
       name: json['name'] as String,
       icon: json['icon']?.toString(),
       color: json['color']?.toString(),
+      isIncome: rawIncome != null
+          ? parsedIncome
+          : (json['type'] == 'income' || json['name'] == 'Прибуток' || json['name'] == 'Заробітна плата'),
       subcategories: json['subcategories'] as List<dynamic>?,
     );
   }
@@ -100,12 +111,14 @@ class CategoryModel {
     String? name,
     String? icon,
     String? color,
+    bool? isIncome,
     List<dynamic>? subcategories,
   }) {
     return CategoryModel(
       name: name ?? this.name,
       icon: icon ?? this.icon,
       color: color ?? this.color,
+      isIncome: isIncome ?? this.isIncome,
       subcategories: subcategories ?? subcategoryItems,
     );
   }

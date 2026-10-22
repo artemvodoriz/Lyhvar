@@ -8,6 +8,7 @@ import '../models/transaction_item.dart';
 import '../models/transfer_item.dart';
 import 'budget_repository_interface.dart';
 import 'category_refactor_engine.dart';
+import 'app_colors.dart';
 import 'markdown_parser.dart';
 
 /// Repository for managing Markdown budget files and categories locally via dart:io.
@@ -387,6 +388,7 @@ class BudgetRepository implements IBudgetRepository {
     String? color,
     String? subcategoryIcon,
     String? subcategoryColor,
+    bool isIncome = false,
   }) async {
     final cats = await loadCategories();
     final idx = cats.indexWhere((c) => c.name == category);
@@ -411,9 +413,11 @@ class BudgetRepository implements IBudgetRepository {
         }
       }
 
+      final effectiveIncome = isIncome ? true : existingCat.isIncome;
       cats[idx] = existingCat.copyWith(
         icon: icon ?? existingCat.icon,
-        color: color ?? existingCat.color,
+        color: color ?? AppColors.hexForCategory(isIncome: effectiveIncome),
+        isIncome: effectiveIncome,
         subcategories: currentItems,
       );
     } else {
@@ -422,13 +426,14 @@ class BudgetRepository implements IBudgetRepository {
         subItems.add(SubcategoryModel(
           name: subcategory,
           icon: subcategoryIcon,
-          color: subcategoryColor,
+          color: subcategoryColor ?? AppColors.hexForCategory(isIncome: isIncome),
         ));
       }
       cats.add(CategoryModel(
         name: category,
         icon: icon,
-        color: color,
+        color: color ?? AppColors.hexForCategory(isIncome: isIncome),
+        isIncome: isIncome,
         subcategories: subItems,
       ));
     }

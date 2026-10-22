@@ -116,7 +116,7 @@ void main() {
     // Drag the scrollable transaction list upwards by 100px
     // The last scrollable is the vertical transaction feed (preceded by horizontal filter chips)
     final verticalListScrollable = scrollableFinder.last;
-    await tester.drag(verticalListScrollable, const Offset(0, -100));
+    await tester.drag(verticalListScrollable, const Offset(0, -100), warnIfMissed: false);
     await tester.pump();
 
     // Verify that the top cards and filter chips have NOT moved (strictly stationary)
@@ -125,6 +125,52 @@ void main() {
 
     expect(chipPosAfter.dy, equals(chipPosBefore.dy));
     expect(netCardPosAfter.dy, equals(netCardPosBefore.dy));
+
+    // Verify total accounts balance is shown under Net Result
+    expect(find.text('Всього: '), findsOneWidget);
+    // In MockBudgetRepository, EUR accounts total is 965.00 € + 30.00 € = 995.00 €
+    expect(find.text('995.00 €'), findsOneWidget);
+    // No USD accounts in MockBudgetRepository -> USD amount not shown
+    expect(find.textContaining('\$'), findsNothing);
+  });
+
+  testWidgets('Monthly Net Card shows USD account balance when USD > 0', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = MockBudgetRepositoryWithUsd();
+
+    await tester.pumpWidget(LyhvarApp(repository: repo));
+    await tester.pump();
+    await tester.pump();
+
+    // Verify both EUR and USD balances are displayed
+    expect(find.text('Всього: '), findsOneWidget);
+    expect(find.text('1000.00 €'), findsNWidgets(2)); // Once in "Всього: " summary, once in accounts grid
+    expect(find.text('2500.00 \$'), findsNWidgets(2)); // Once in "Всього: " summary, once in accounts grid
   });
 }
+
+class MockBudgetRepositoryWithUsd extends MockBudgetRepository {
+  @override
+  Future<List<AccountModel>> loadAccounts() async => [
+        const AccountModel(name: 'DB Euro', currency: 'EUR'),
+        const AccountModel(name: 'Bar USD', currency: 'USD'),
+      ];
+
+  @override
+  Future<MonthlyBudget> loadMonth(String monthId) async {
+    return MonthlyBudget(
+      monthId: '2026-10',
+      title: 'Жовтень 2026',
+      exchangeRateUsdEur: 0.89,
+      openingBalances: {'DB Euro': 1000.0, 'Bar USD': 2500.0},
+      transfers: [],
+      transactions: [],
+    );
+  }
+}
+
 

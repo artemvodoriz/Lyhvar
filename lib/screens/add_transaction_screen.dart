@@ -1285,24 +1285,36 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                 // Submit Button (Larger height matching numpad buttons)
                                 SizedBox(
                                   width: double.infinity,
-                                  height: 54,
+                                  height: 56,
                                   child: ElevatedButton(
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: _isExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981),
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                                      foregroundColor: Colors.white,
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
                                       elevation: 3,
                                     ),
                                     onPressed: _saveTransaction,
-                                    child: Text(
-                                      _isEditing
-                                          ? 'Зберегти зміни'
-                                          : (_isExpense ? 'Записати витрату' : 'Записати прибуток'),
-                                      style: const TextStyle(
-                                        fontSize: 17.5,
-                                        fontWeight: FontWeight.bold,
-                                        letterSpacing: 0.3,
-                                        color: Colors.white,
-                                      ),
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(
+                                          _isExpense ? Icons.remove_circle_outline : Icons.add_circle_outline,
+                                          size: 22,
+                                          color: Colors.white,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          _isEditing
+                                              ? 'Зберегти зміни'
+                                              : (_isExpense ? 'Записати витрату' : 'Записати прибуток'),
+                                          style: const TextStyle(
+                                            fontSize: 17.5,
+                                            fontWeight: FontWeight.bold,
+                                            letterSpacing: 0.3,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ),

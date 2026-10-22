@@ -384,49 +384,104 @@ class _HomeScreenState extends State<HomeScreen> {
                           const SizedBox(height: 6),
 
                           // Monthly Net & In/Out Card
-                          Card(
-                            elevation: 2,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 14.0),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: [
-                                  // Left: Larger Net Total (no date duplication)
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        const Text(
-                                          'Чистий підсумок',
-                                          style: TextStyle(
-                                            fontSize: 13,
-                                            color: Colors.white60,
-                                            fontWeight: FontWeight.w500,
-                                            letterSpacing: 0.3,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        FittedBox(
-                                          fit: BoxFit.scaleDown,
-                                          alignment: Alignment.centerLeft,
-                                          child: Text(
-                                            '${budget.netResultEur >= 0 ? '+' : ''}${budget.netResultEur.toStringAsFixed(2)} €',
-                                            style: TextStyle(
-                                              fontSize: 32,
-                                              fontWeight: FontWeight.w800,
-                                              letterSpacing: -0.5,
-                                              color: budget.netResultEur >= 0
-                                                  ? const Color(0xFF10B981)
-                                                  : const Color(0xFFEF4444),
+                          Builder(
+                            builder: (context) {
+                              final accountItems = _getOrderedAccountBalances(budget);
+                              final totalEurAccounts = accountItems
+                                  .where((a) => a.currency == 'EUR')
+                                  .fold(0.0, (sum, a) => sum + a.balance);
+                              final totalUsdAccounts = accountItems
+                                  .where((a) => a.currency == 'USD')
+                                  .fold(0.0, (sum, a) => sum + a.balance);
+                              final hasUsd = accountItems.any((a) => a.currency == 'USD') && totalUsdAccounts.abs() > 0.001;
+
+                              return Card(
+                                elevation: 2,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 14.0),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    crossAxisAlignment: CrossAxisAlignment.center,
+                                    children: [
+                                      // Left: Larger Net Total (no date duplication) + Total accounts balances
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Text(
+                                              'Чистий підсумок',
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                color: Colors.white60,
+                                                fontWeight: FontWeight.w500,
+                                                letterSpacing: 0.3,
+                                              ),
                                             ),
-                                          ),
+                                            const SizedBox(height: 4),
+                                            FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              alignment: Alignment.centerLeft,
+                                              child: Text(
+                                                '${budget.netResultEur >= 0 ? '+' : ''}${budget.netResultEur.toStringAsFixed(2)} €',
+                                                style: TextStyle(
+                                                  fontSize: 48,
+                                                  fontWeight: FontWeight.w800,
+                                                  letterSpacing: -1.0,
+                                                  color: budget.netResultEur >= 0
+                                                      ? const Color(0xFF10B981)
+                                                      : const Color(0xFFEF4444),
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(height: 5),
+                                            FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              alignment: Alignment.centerLeft,
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  const Text(
+                                                    'Всього: ',
+                                                    style: TextStyle(
+                                                      fontSize: 12,
+                                                      color: Colors.white54,
+                                                      fontWeight: FontWeight.w500,
+                                                    ),
+                                                  ),
+                                                  Text(
+                                                    '${totalEurAccounts.toStringAsFixed(2)} €',
+                                                    style: const TextStyle(
+                                                      fontSize: 13,
+                                                      fontWeight: FontWeight.w700,
+                                                      color: Colors.white,
+                                                    ),
+                                                  ),
+                                                  if (hasUsd) ...[
+                                                    const Text(
+                                                      '  •  ',
+                                                      style: TextStyle(
+                                                        fontSize: 12,
+                                                        color: Colors.white38,
+                                                        fontWeight: FontWeight.w600,
+                                                      ),
+                                                    ),
+                                                    Text(
+                                                      '${totalUsdAccounts.toStringAsFixed(2)} \$',
+                                                      style: const TextStyle(
+                                                        fontSize: 13,
+                                                        fontWeight: FontWeight.w700,
+                                                        color: Color(0xFF60A5FA),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ],
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                      ],
-                                    ),
-                                  ),
+                                      ),
                                   const SizedBox(width: 16),
                                   // Right: Income and Expense stacked vertically
                                   Column(
@@ -475,7 +530,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ],
                               ),
                             ),
-                          ),
+                          );
+                        },
+                      ),
 
                           const SizedBox(height: 12),
 
@@ -663,6 +720,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
       bottomNavigationBar: SafeArea(
         child: Container(
+          height: 76,
           padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 10.0),
           decoration: const BoxDecoration(
             color: Color(0xFF0F172A),
@@ -671,115 +729,81 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Add Expense button (Left, Red)
+              // Add Expense button (Left, Red - 50% width, rounded left)
               Expanded(
-                flex: 4,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFEF4444),
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size(0, 56),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    elevation: 3,
-                  ),
-                  onPressed: () => _openAddTransaction(isExpense: true),
-                  child: const FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.remove_circle_outline, size: 20, color: Colors.white),
-                        SizedBox(width: 6),
-                        Text(
-                          'Витрата',
-                          style: TextStyle(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.3,
-                          ),
+                flex: 2,
+                child: Tooltip(
+                  message: 'Додати витрату',
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFEF4444),
+                      foregroundColor: Colors.white,
+                      padding: EdgeInsets.zero,
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: BorderRadius.only(
+                          topLeft: Radius.circular(28),
+                          bottomLeft: Radius.circular(28),
+                          topRight: Radius.circular(8),
+                          bottomRight: Radius.circular(8),
                         ),
-                      ],
+                      ),
+                      elevation: 3,
                     ),
+                    onPressed: () => _openAddTransaction(isExpense: true),
+                    child: const Icon(Icons.remove_circle_outline, size: 28, color: Colors.white),
                   ),
                 ),
               ),
 
               const SizedBox(width: 8),
 
-              // Add Income button (Middle, Green)
+              // Add Income button (Middle, Green - 25% width)
               Expanded(
-                flex: 3,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF10B981),
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size(0, 56),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+                flex: 1,
+                child: Tooltip(
+                  message: 'Додати прибуток',
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF10B981),
+                      foregroundColor: Colors.white,
+                      padding: EdgeInsets.zero,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      elevation: 3,
                     ),
-                    elevation: 3,
-                  ),
-                  onPressed: () => _openAddTransaction(isExpense: false),
-                  child: const FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.add_circle_outline, size: 20, color: Colors.white),
-                        SizedBox(width: 5),
-                        Text(
-                          'Прибуток',
-                          style: TextStyle(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.3,
-                          ),
-                        ),
-                      ],
-                    ),
+                    onPressed: () => _openAddTransaction(isExpense: false),
+                    child: const Icon(Icons.add_circle_outline, size: 28, color: Colors.white),
                   ),
                 ),
               ),
 
               const SizedBox(width: 8),
 
-              // Add Transfer button (Right, Blue)
+              // Add Transfer button (Right, Blue - 25% width, rounded right)
               Expanded(
-                flex: 3,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size(0, 56),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    elevation: 3,
-                  ),
-                  onPressed: _openAddTransfer,
-                  child: const FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.sync_alt, size: 20, color: Colors.white),
-                        SizedBox(width: 5),
-                        Text(
-                          'Трансфер',
-                          style: TextStyle(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.3,
-                          ),
+                flex: 1,
+                child: Tooltip(
+                  message: 'Додати трансфер',
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF2563EB),
+                      foregroundColor: Colors.white,
+                      padding: EdgeInsets.zero,
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: BorderRadius.only(
+                          topLeft: Radius.circular(8),
+                          bottomLeft: Radius.circular(8),
+                          topRight: Radius.circular(28),
+                          bottomRight: Radius.circular(28),
                         ),
-                      ],
+                      ),
+                      elevation: 3,
                     ),
+                    onPressed: _openAddTransfer,
+                    child: const Icon(Icons.sync_alt, size: 28, color: Colors.white),
                   ),
                 ),
               ),
@@ -843,12 +867,16 @@ class _HomeScreenState extends State<HomeScreen> {
             _initData();
           }
         },
-        leading: CircleAvatar(
-          backgroundColor: const Color(0xFF3B82F6).withOpacity(0.18),
-          child: const Icon(
-            Icons.sync_alt,
-            color: Color(0xFF60A5FA),
-            size: 18,
+        minLeadingWidth: 36,
+        leading: const SizedBox(
+          width: 36,
+          height: 36,
+          child: Center(
+            child: Icon(
+              Icons.sync_alt,
+              color: Color(0xFF60A5FA),
+              size: 28,
+            ),
           ),
         ),
         title: Row(
@@ -993,13 +1021,17 @@ class _HomeScreenState extends State<HomeScreen> {
             _initData();
           }
         },
-        leading: CircleAvatar(
-          backgroundColor: iconColor.withOpacity(0.18),
-          child: AppIcon(
-            iconId: txIconId,
-            color: iconColor,
-            size: 20,
-            fallback: (isExpense ? Icons.arrow_downward : Icons.arrow_upward),
+        minLeadingWidth: 36,
+        leading: SizedBox(
+          width: 36,
+          height: 36,
+          child: Center(
+            child: AppIcon(
+              iconId: txIconId,
+              color: iconColor,
+              size: 30,
+              fallback: (isExpense ? Icons.arrow_downward : Icons.arrow_upward),
+            ),
           ),
         ),
         title: Row(

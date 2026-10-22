@@ -743,18 +743,25 @@ class _AddTransferScreenState extends State<AddTransferScreen> {
                   const SizedBox(height: 8),
                   SizedBox(
                     width: double.infinity,
-                    height: 52,
+                    height: 56,
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF2563EB),
                         foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
                         elevation: 3,
                       ),
                       onPressed: _saveTransfer,
-                      child: Text(
-                        _isEditing ? 'Оновити трансфер' : '✓ Зберегти трансфер',
-                        style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.sync_alt, size: 22, color: Colors.white),
+                          const SizedBox(width: 8),
+                          Text(
+                            _isEditing ? 'Оновити трансфер' : 'Зберегти трансфер',
+                            style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold, color: Colors.white),
+                          ),
+                        ],
                       ),
                     ),
                   ),

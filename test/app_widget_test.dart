@@ -9,6 +9,7 @@ import 'package:lyhvar/models/transfer_item.dart';
 import 'package:lyhvar/services/budget_repository_interface.dart';
 
 import 'package:lyhvar/models/custom_svg_icon.dart';
+import 'package:lyhvar/widgets/vfd_display.dart';
 
 class MockBudgetRepository implements IBudgetRepository {
   @override
@@ -96,7 +97,7 @@ void main() {
     await tester.pump();
 
     // Verify fixed top widgets exist
-    expect(find.text('Чистий підсумок'), findsOneWidget);
+    expect(find.byType(VfdDisplay), findsOneWidget);
     expect(find.text('Залишки на рахунках:'), findsOneWidget);
 
     // Verify filter chips exist
@@ -107,7 +108,7 @@ void main() {
 
     // Get position of the filter chip before scroll
     final chipPosBefore = tester.getTopLeft(find.textContaining('Всі ('));
-    final netCardPosBefore = tester.getTopLeft(find.text('Чистий підсумок'));
+    final netCardPosBefore = tester.getTopLeft(find.byType(VfdDisplay));
 
     // Find the scrollable transaction list
     final scrollableFinder = find.byType(Scrollable);
@@ -121,20 +122,23 @@ void main() {
 
     // Verify that the top cards and filter chips have NOT moved (strictly stationary)
     final chipPosAfter = tester.getTopLeft(find.textContaining('Всі ('));
-    final netCardPosAfter = tester.getTopLeft(find.text('Чистий підсумок'));
+    final netCardPosAfter = tester.getTopLeft(find.byType(VfdDisplay));
 
     expect(chipPosAfter.dy, equals(chipPosBefore.dy));
     expect(netCardPosAfter.dy, equals(netCardPosBefore.dy));
 
-    // Verify total accounts balance is shown under Net Result
-    expect(find.text('Всього: '), findsOneWidget);
-    // In MockBudgetRepository, EUR accounts total is 965.00 € + 30.00 € = 995.00 €
-    expect(find.text('995.00 €'), findsOneWidget);
+    // Verify diagonal income/expense icons exist
+    expect(find.byIcon(Icons.north_east), findsOneWidget);
+    expect(find.byIcon(Icons.south_east), findsOneWidget);
+
+    // Verify account balances in accounts grid
+    expect(find.text('965.00 €'), findsOneWidget);
+    expect(find.text('30.00 €'), findsOneWidget);
     // No USD accounts in MockBudgetRepository -> USD amount not shown
     expect(find.textContaining('\$'), findsNothing);
   });
 
-  testWidgets('Monthly Net Card shows USD account balance when USD > 0', (WidgetTester tester) async {
+  testWidgets('Accounts grid shows both EUR and USD account balances when USD > 0', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(800, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -146,10 +150,9 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    // Verify both EUR and USD balances are displayed
-    expect(find.text('Всього: '), findsOneWidget);
-    expect(find.text('1000.00 €'), findsNWidgets(2)); // Once in "Всього: " summary, once in accounts grid
-    expect(find.text('2500.00 \$'), findsNWidgets(2)); // Once in "Всього: " summary, once in accounts grid
+    // Verify both EUR and USD balances are displayed in accounts grid
+    expect(find.text('1000.00 €'), findsOneWidget);
+    expect(find.text('2500.00 \$'), findsOneWidget);
   });
 }
 

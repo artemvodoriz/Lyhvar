@@ -68,9 +68,18 @@ void main() {
     await tester.tap(find.text('0'));
     await tester.pump();
 
-    // Now press submit again: should block because account and category are missing
+    // Now press submit again: should block because account and category are missing,
+    // with no bottom snackbar text (gentle blink animation instead)
     await tester.tap(submitButton);
     await tester.pump();
-    expect(find.text('Додайте рахунок та категорію'), findsOneWidget);
+    expect(find.text('Додайте рахунок та категорію'), findsNothing);
+    expect(find.text('Записати витрату'), findsOneWidget);
+
+    // Verify back arrow exits immediately without any confirmation question
+    final backArrow = find.byIcon(Icons.arrow_back);
+    expect(backArrow, findsOneWidget);
+    await tester.tap(backArrow);
+    await tester.pumpAndSettle();
+    expect(find.byType(AddTransactionScreen), findsNothing);
   });
 }

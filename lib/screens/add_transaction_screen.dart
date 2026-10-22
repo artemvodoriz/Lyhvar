@@ -8,6 +8,7 @@ import '../services/color_catalog.dart';
 import '../services/icon_catalog.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/numpad_widget.dart';
+import '../widgets/vfd_display.dart';
 
 /// Ergonomic transaction entry and editing screen with customizable Numpad,
 /// dedicated quick-selector sheets for Account, Category, and Note, and large amount display.
@@ -31,7 +32,7 @@ class AddTransactionScreen extends StatefulWidget {
   State<AddTransactionScreen> createState() => _AddTransactionScreenState();
 }
 
-class _AddTransactionScreenState extends State<AddTransactionScreen> {
+class _AddTransactionScreenState extends State<AddTransactionScreen> with SingleTickerProviderStateMixin {
   bool get _isEditing => widget.initialTransaction != null;
 
   bool _isExpense = true;
@@ -45,6 +46,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   List<CategoryModel> _categories = [];
   List<AccountModel> _accounts = [];
   bool _isLoading = true;
+
+  late final AnimationController _blinkController;
+  late final Animation<double> _blinkAnimation;
+  bool _highlightAccount = false;
+  bool _highlightCategory = false;
 
   @override
   void initState() {
@@ -67,7 +73,42 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     } else {
       _isExpense = widget.initialIsExpense;
     }
+    _blinkController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 700),
+    );
+    _blinkAnimation = TweenSequence<double>([
+      TweenSequenceItem(tween: Tween<double>(begin: 0.0, end: 1.0).chain(CurveTween(curve: Curves.easeOut)), weight: 25),
+      TweenSequenceItem(tween: Tween<double>(begin: 1.0, end: 0.2).chain(CurveTween(curve: Curves.easeInOut)), weight: 25),
+      TweenSequenceItem(tween: Tween<double>(begin: 0.2, end: 1.0).chain(CurveTween(curve: Curves.easeInOut)), weight: 25),
+      TweenSequenceItem(tween: Tween<double>(begin: 1.0, end: 0.0).chain(CurveTween(curve: Curves.easeIn)), weight: 25),
+    ]).animate(_blinkController);
+    _blinkController.addStatusListener((status) {
+      if (status == AnimationStatus.completed) {
+        if (mounted) {
+          setState(() {
+            _highlightAccount = false;
+            _highlightCategory = false;
+          });
+        }
+      }
+    });
     _loadData();
+  }
+
+  @override
+  void dispose() {
+    _blinkController.dispose();
+    _noteController.dispose();
+    super.dispose();
+  }
+
+  void _triggerMissingHighlight({required bool account, required bool category}) {
+    setState(() {
+      _highlightAccount = account;
+      _highlightCategory = category;
+    });
+    _blinkController.forward(from: 0.0);
   }
 
   Future<void> _loadData() async {
@@ -297,7 +338,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       child: InkWell(
                         borderRadius: BorderRadius.circular(14),
                         onTap: () {
-                          setState(() => _selectedAccount = acc.name);
+                          setState(() {
+                            _selectedAccount = acc.name;
+                            _highlightAccount = false;
+                          });
                           Navigator.pop(ctx);
                         },
                         child: Container(
@@ -502,6 +546,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                                 setState(() {
                                                   _selectedCategory = cat.name;
                                                   _selectedSubcategory = '';
+                                                  _highlightCategory = false;
                                                 });
                                                 Navigator.pop(ctx);
                                               },
@@ -554,6 +599,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                                           setState(() {
                                                             _selectedCategory = cat.name;
                                                             _selectedSubcategory = subItem.name;
+                                                            _highlightCategory = false;
                                                           });
                                                           Navigator.pop(ctx);
                                                         },
@@ -735,32 +781,6 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   }
 
   void _handleBack() {
-    final amountVal = double.tryParse(_amountString);
-    final hasAccount = _selectedAccount.trim().isNotEmpty;
-    final hasCategory = _selectedCategory.trim().isNotEmpty;
-
-    // Block exit if amount is entered but account or category is missing
-    if (amountVal != null && amountVal > 0 && (!hasAccount || !hasCategory)) {
-      String missing = '';
-      if (!hasAccount && !hasCategory) {
-        missing = 'рахунок та категорію';
-      } else if (!hasAccount) {
-        missing = 'рахунок';
-      } else {
-        missing = 'категорію';
-      }
-
-      _showError(
-        'Додайте $missing!',
-        action: SnackBarAction(
-          label: 'Скасувати запис',
-          textColor: Colors.white,
-          onPressed: () => Navigator.pop(context, false),
-        ),
-      );
-      return;
-    }
-
     Navigator.pop(context, false);
   }
 
@@ -774,18 +794,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     final hasAccount = _selectedAccount.trim().isNotEmpty;
     final hasCategory = _selectedCategory.trim().isNotEmpty;
 
-    if (!hasAccount && !hasCategory) {
-      _showError('Додайте рахунок та категорію');
-      return;
-    }
-
-    if (!hasAccount) {
-      _showError('Додайте рахунок');
-      return;
-    }
-
-    if (!hasCategory) {
-      _showError('Додайте категорію');
+    if (!hasAccount || !hasCategory) {
+      _triggerMissingHighlight(account: !hasAccount, category: !hasCategory);
       return;
     }
 
@@ -830,16 +840,16 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: false,
+      canPop: true,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
-        _handleBack();
+        Navigator.pop(context, false);
       },
       child: Scaffold(
         appBar: AppBar(
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
-            onPressed: _handleBack,
+            onPressed: () => Navigator.pop(context, false),
           ),
           title: Text(_isEditing
               ? 'Редагувати запис'
@@ -884,32 +894,13 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                   child: Center(
                                     child: FittedBox(
                                       fit: BoxFit.scaleDown,
-                                      child: Row(
-                                        mainAxisAlignment: MainAxisAlignment.center,
-                                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                                        textBaseline: TextBaseline.alphabetic,
-                                        children: [
-                                          Text(
-                                            _amountString.isEmpty ? '0' : _amountString,
-                                            style: TextStyle(
-                                              fontSize: 78,
-                                              fontWeight: FontWeight.bold,
-                                              letterSpacing: -1,
-                                              color: _isExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Text(
-                                            _currency == 'EUR' ? '€' : '\$',
-                                            style: TextStyle(
-                                              fontSize: 38,
-                                              fontWeight: FontWeight.bold,
-                                              color: _isExpense
-                                                  ? const Color(0xFFEF4444).withOpacity(0.8)
-                                                  : const Color(0xFF10B981).withOpacity(0.8),
-                                            ),
-                                          ),
-                                        ],
+                                      child: VfdDisplay(
+                                        text: '${_amountString.isEmpty ? '0' : _amountString} ${_currency == 'EUR' ? '€' : '\$'}',
+                                        fontSize: 72,
+                                        fontWeight: FontWeight.normal,
+                                        letterSpacing: 2.0,
+                                        alignment: Alignment.center,
+                                        color: _isExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981),
                                       ),
                                     ),
                                   ),
@@ -926,132 +917,214 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                   ),
                                   child: Column(
                                     children: [
-                                      // Row 1: Selected Account
-                                      InkWell(
-                                        onTap: _showAccountPicker,
-                                        borderRadius: BorderRadius.circular(8),
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(vertical: 6),
-                                          child: Row(
-                                            children: [
-                                              AppIcon(
-                                                iconId: _selectedAccount.isNotEmpty
-                                                    ? _getAccountIconId(_selectedAccount)
-                                                    : null,
-                                                fallback: Icons.account_balance_wallet_outlined,
-                                                size: 24,
-                                                color: _selectedAccount.isNotEmpty
-                                                    ? _getAccountColor(_selectedAccount)
-                                                    : const Color(0xFFFBBF24),
+                                      // Row 1: Selected Account (gentle red blink when missing)
+                                      AnimatedBuilder(
+                                        animation: _blinkAnimation,
+                                        builder: (context, child) {
+                                          final t = _highlightAccount ? _blinkAnimation.value : 0.0;
+                                          final rowBg = t > 0
+                                              ? Color.lerp(Colors.transparent, const Color(0xFFEF4444).withOpacity(0.18), t)
+                                              : Colors.transparent;
+                                          final borderColor = t > 0
+                                              ? Color.lerp(Colors.transparent, const Color(0xFFEF4444).withOpacity(0.75), t)!
+                                              : Colors.transparent;
+                                          return Container(
+                                            decoration: BoxDecoration(
+                                              color: rowBg,
+                                              borderRadius: BorderRadius.circular(8),
+                                              border: Border.all(
+                                                color: borderColor,
+                                                width: 1.5,
                                               ),
-                                              const SizedBox(width: 12),
-                                              Expanded(
-                                                child: Text(
-                                                  _selectedAccount.isNotEmpty
-                                                      ? _selectedAccount
-                                                      : 'Оберіть рахунок',
-                                                  style: TextStyle(
-                                                    fontSize: 16.5,
-                                                    fontWeight: _selectedAccount.isNotEmpty
-                                                        ? FontWeight.w600
-                                                        : FontWeight.bold,
-                                                    color: _selectedAccount.isNotEmpty
-                                                        ? Colors.white
-                                                        : const Color(0xFFFBBF24),
+                                            ),
+                                            child: child,
+                                          );
+                                        },
+                                        child: InkWell(
+                                          onTap: _showAccountPicker,
+                                          borderRadius: BorderRadius.circular(8),
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(vertical: 4.5, horizontal: 8),
+                                            child: Row(
+                                              children: [
+                                                AnimatedBuilder(
+                                                  animation: _blinkAnimation,
+                                                  builder: (context, _) {
+                                                    final t = _highlightAccount ? _blinkAnimation.value : 0.0;
+                                                    final fallbackColor = t > 0
+                                                        ? Color.lerp(const Color(0xFFFBBF24), const Color(0xFFF87171), t)!
+                                                        : const Color(0xFFFBBF24);
+                                                    return AppIcon(
+                                                      iconId: _selectedAccount.isNotEmpty
+                                                          ? _getAccountIconId(_selectedAccount)
+                                                          : null,
+                                                      fallback: Icons.account_balance_wallet_outlined,
+                                                      size: 24,
+                                                      color: _selectedAccount.isNotEmpty
+                                                          ? _getAccountColor(_selectedAccount)
+                                                          : fallbackColor,
+                                                    );
+                                                  },
+                                                ),
+                                                const SizedBox(width: 12),
+                                                Expanded(
+                                                  child: AnimatedBuilder(
+                                                    animation: _blinkAnimation,
+                                                    builder: (context, _) {
+                                                      final t = _highlightAccount ? _blinkAnimation.value : 0.0;
+                                                      final textColor = _selectedAccount.isNotEmpty
+                                                          ? Colors.white
+                                                          : (t > 0
+                                                              ? Color.lerp(const Color(0xFFFBBF24), const Color(0xFFF87171), t)!
+                                                              : const Color(0xFFFBBF24));
+                                                      return Text(
+                                                        _selectedAccount.isNotEmpty
+                                                            ? _selectedAccount
+                                                            : 'Оберіть рахунок',
+                                                        style: TextStyle(
+                                                          fontSize: 16.5,
+                                                          fontWeight: _selectedAccount.isNotEmpty
+                                                              ? FontWeight.w600
+                                                              : FontWeight.bold,
+                                                          color: textColor,
+                                                        ),
+                                                      );
+                                                    },
                                                   ),
                                                 ),
-                                              ),
-                                              if (_selectedAccount.isNotEmpty)
-                                                Container(
-                                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                                  decoration: BoxDecoration(
-                                                    color: _getAccountColor(_selectedAccount).withOpacity(0.18),
-                                                    borderRadius: BorderRadius.circular(6),
-                                                  ),
-                                                  child: Text(
-                                                    _currency,
-                                                    style: TextStyle(
-                                                      fontSize: 12,
-                                                      fontWeight: FontWeight.bold,
-                                                      color: _getAccountColor(_selectedAccount),
+                                                if (_selectedAccount.isNotEmpty)
+                                                  Container(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                                    decoration: BoxDecoration(
+                                                      color: _getAccountColor(_selectedAccount).withOpacity(0.18),
+                                                      borderRadius: BorderRadius.circular(6),
                                                     ),
-                                                  ),
-                                                )
-                                              else
-                                                const Icon(Icons.chevron_right, size: 20, color: Colors.white38),
-                                            ],
+                                                    child: Text(
+                                                      _currency,
+                                                      style: TextStyle(
+                                                        fontSize: 12,
+                                                        fontWeight: FontWeight.bold,
+                                                        color: _getAccountColor(_selectedAccount),
+                                                      ),
+                                                    ),
+                                                  )
+                                                else
+                                                  const Icon(Icons.chevron_right, size: 20, color: Colors.white38),
+                                              ],
+                                            ),
                                           ),
                                         ),
                                       ),
 
                                       const Divider(color: Color(0xFF334155), height: 12),
 
-                                      // Row 2: Selected Category
-                                      InkWell(
-                                        onTap: _showCategoryPicker,
-                                        borderRadius: BorderRadius.circular(8),
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(vertical: 6),
-                                          child: Row(
-                                            children: [
-                                              AppIcon(
-                                                iconId: _selectedCategory.isNotEmpty
-                                                    ? _getCategoryIconId(_selectedCategory)
-                                                    : null,
-                                                fallback: Icons.category_outlined,
-                                                size: 24,
-                                                color: _selectedCategory.isNotEmpty
-                                                    ? _getCategoryColor(_selectedCategory)
-                                                    : const Color(0xFFFBBF24),
+                                      // Row 2: Selected Category (gentle red blink when missing)
+                                      AnimatedBuilder(
+                                        animation: _blinkAnimation,
+                                        builder: (context, child) {
+                                          final t = _highlightCategory ? _blinkAnimation.value : 0.0;
+                                          final rowBg = t > 0
+                                              ? Color.lerp(Colors.transparent, const Color(0xFFEF4444).withOpacity(0.18), t)
+                                              : Colors.transparent;
+                                          final borderColor = t > 0
+                                              ? Color.lerp(Colors.transparent, const Color(0xFFEF4444).withOpacity(0.75), t)!
+                                              : Colors.transparent;
+                                          return Container(
+                                            decoration: BoxDecoration(
+                                              color: rowBg,
+                                              borderRadius: BorderRadius.circular(8),
+                                              border: Border.all(
+                                                color: borderColor,
+                                                width: 1.5,
                                               ),
-                                              const SizedBox(width: 12),
-                                              Expanded(
-                                                child: Row(
-                                                  children: [
-                                                    Flexible(
-                                                      child: Text(
-                                                        _selectedCategory.isNotEmpty
-                                                            ? _selectedCategory
-                                                            : 'Оберіть категорію',
-                                                        maxLines: 1,
-                                                        overflow: TextOverflow.ellipsis,
-                                                        style: TextStyle(
-                                                          fontSize: 16.5,
-                                                          fontWeight: _selectedCategory.isNotEmpty
-                                                              ? FontWeight.w600
-                                                              : FontWeight.bold,
-                                                          color: _selectedCategory.isNotEmpty
-                                                              ? Colors.white
-                                                              : const Color(0xFFFBBF24),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                    if (_selectedSubcategory.isNotEmpty) ...[
-                                                      const SizedBox(width: 8),
-                                                      Container(
-                                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                                        decoration: BoxDecoration(
-                                                          color: _getCategoryColor(_selectedCategory).withOpacity(0.2),
-                                                          borderRadius: BorderRadius.circular(6),
-                                                          border: Border.all(
-                                                            color: _getCategoryColor(_selectedCategory).withOpacity(0.4),
-                                                          ),
-                                                        ),
-                                                        child: Text(
-                                                          _selectedSubcategory,
-                                                          style: TextStyle(
-                                                            fontSize: 12.5,
-                                                            color: _getCategoryColor(_selectedCategory),
-                                                            fontWeight: FontWeight.w600,
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ],
+                                            ),
+                                            child: child,
+                                          );
+                                        },
+                                        child: InkWell(
+                                          onTap: _showCategoryPicker,
+                                          borderRadius: BorderRadius.circular(8),
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(vertical: 4.5, horizontal: 8),
+                                            child: Row(
+                                              children: [
+                                                AnimatedBuilder(
+                                                  animation: _blinkAnimation,
+                                                  builder: (context, _) {
+                                                    final t = _highlightCategory ? _blinkAnimation.value : 0.0;
+                                                    final fallbackColor = t > 0
+                                                        ? Color.lerp(const Color(0xFFFBBF24), const Color(0xFFF87171), t)!
+                                                        : const Color(0xFFFBBF24);
+                                                    return AppIcon(
+                                                      iconId: _selectedCategory.isNotEmpty
+                                                          ? _getCategoryIconId(_selectedCategory)
+                                                          : null,
+                                                      fallback: Icons.category_outlined,
+                                                      size: 24,
+                                                      color: _selectedCategory.isNotEmpty
+                                                          ? _getCategoryColor(_selectedCategory)
+                                                          : fallbackColor,
+                                                    );
+                                                  },
                                                 ),
-                                              ),
-                                              const Icon(Icons.chevron_right, size: 20, color: Colors.white38),
-                                            ],
+                                                const SizedBox(width: 12),
+                                                Expanded(
+                                                  child: Row(
+                                                    children: [
+                                                      Flexible(
+                                                        child: AnimatedBuilder(
+                                                          animation: _blinkAnimation,
+                                                          builder: (context, _) {
+                                                            final t = _highlightCategory ? _blinkAnimation.value : 0.0;
+                                                            final textColor = _selectedCategory.isNotEmpty
+                                                                ? Colors.white
+                                                                : (t > 0
+                                                                    ? Color.lerp(const Color(0xFFFBBF24), const Color(0xFFF87171), t)!
+                                                                    : const Color(0xFFFBBF24));
+                                                            return Text(
+                                                              _selectedCategory.isNotEmpty
+                                                                  ? _selectedCategory
+                                                                  : 'Оберіть категорію',
+                                                              maxLines: 1,
+                                                              overflow: TextOverflow.ellipsis,
+                                                              style: TextStyle(
+                                                                fontSize: 16.5,
+                                                                fontWeight: _selectedCategory.isNotEmpty
+                                                                    ? FontWeight.w600
+                                                                    : FontWeight.bold,
+                                                                color: textColor,
+                                                              ),
+                                                            );
+                                                          },
+                                                        ),
+                                                      ),
+                                                      if (_selectedSubcategory.isNotEmpty) ...[
+                                                        const SizedBox(width: 8),
+                                                        Container(
+                                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                                          decoration: BoxDecoration(
+                                                            color: _getCategoryColor(_selectedCategory).withOpacity(0.2),
+                                                            borderRadius: BorderRadius.circular(6),
+                                                            border: Border.all(
+                                                              color: _getCategoryColor(_selectedCategory).withOpacity(0.4),
+                                                            ),
+                                                          ),
+                                                          child: Text(
+                                                            _selectedSubcategory,
+                                                            style: TextStyle(
+                                                              fontSize: 12.5,
+                                                              color: _getCategoryColor(_selectedCategory),
+                                                              fontWeight: FontWeight.w600,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ],
+                                                  ),
+                                                ),
+                                                const Icon(Icons.chevron_right, size: 20, color: Colors.white38),
+                                              ],
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -1170,29 +1243,45 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                         child: InkWell(
                                           borderRadius: BorderRadius.circular(12),
                                           onTap: _showAccountPicker,
-                                          child: Container(
-                                            height: 52,
-                                            decoration: BoxDecoration(
-                                              borderRadius: BorderRadius.circular(12),
-                                              border: Border.all(
-                                                color: _selectedAccount.isNotEmpty
-                                                    ? _getAccountColor(_selectedAccount).withOpacity(0.5)
-                                                    : const Color(0xFF334155),
-                                                width: _selectedAccount.isNotEmpty ? 1.5 : 1,
-                                              ),
-                                            ),
-                                            child: Center(
-                                              child: AppIcon(
-                                                iconId: _selectedAccount.isNotEmpty
-                                                    ? _getAccountIconId(_selectedAccount)
-                                                    : null,
-                                                fallback: Icons.account_balance_wallet_outlined,
-                                                size: 24,
-                                                color: _selectedAccount.isNotEmpty
-                                                    ? _getAccountColor(_selectedAccount)
-                                                    : Colors.white54,
-                                              ),
-                                            ),
+                                          child: AnimatedBuilder(
+                                            animation: _blinkAnimation,
+                                            builder: (context, _) {
+                                              final t = _highlightAccount ? _blinkAnimation.value : 0.0;
+                                              final borderColor = _selectedAccount.isNotEmpty
+                                                  ? _getAccountColor(_selectedAccount).withOpacity(0.5)
+                                                  : (t > 0.05
+                                                      ? Color.lerp(const Color(0xFF334155), const Color(0xFFEF4444).withOpacity(0.85), t)!
+                                                      : const Color(0xFF334155));
+                                              final bgColor = t > 0
+                                                  ? Color.lerp(Colors.transparent, const Color(0xFFEF4444).withOpacity(0.18), t)!
+                                                  : Colors.transparent;
+
+                                              return Container(
+                                                height: 52,
+                                                decoration: BoxDecoration(
+                                                  color: bgColor,
+                                                  borderRadius: BorderRadius.circular(12),
+                                                  border: Border.all(
+                                                    color: borderColor,
+                                                    width: _selectedAccount.isNotEmpty || t > 0.05 ? 1.5 : 1,
+                                                  ),
+                                                ),
+                                                child: Center(
+                                                  child: AppIcon(
+                                                    iconId: _selectedAccount.isNotEmpty
+                                                        ? _getAccountIconId(_selectedAccount)
+                                                        : null,
+                                                    fallback: Icons.account_balance_wallet_outlined,
+                                                    size: 24,
+                                                    color: _selectedAccount.isNotEmpty
+                                                        ? _getAccountColor(_selectedAccount)
+                                                        : (t > 0
+                                                            ? Color.lerp(Colors.white54, const Color(0xFFF87171), t)!
+                                                            : Colors.white54),
+                                                  ),
+                                                ),
+                                              );
+                                            },
                                           ),
                                         ),
                                       ),
@@ -1206,29 +1295,45 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                         child: InkWell(
                                           borderRadius: BorderRadius.circular(12),
                                           onTap: _showCategoryPicker,
-                                          child: Container(
-                                            height: 52,
-                                            decoration: BoxDecoration(
-                                              borderRadius: BorderRadius.circular(12),
-                                              border: Border.all(
-                                                color: _selectedCategory.isNotEmpty
-                                                    ? _getCategoryColor(_selectedCategory).withOpacity(0.5)
-                                                    : const Color(0xFF334155),
-                                                width: _selectedCategory.isNotEmpty ? 1.5 : 1,
-                                              ),
-                                            ),
-                                            child: Center(
-                                              child: AppIcon(
-                                                iconId: _selectedCategory.isNotEmpty
-                                                    ? _getCategoryIconId(_selectedCategory)
-                                                    : null,
-                                                fallback: Icons.category_outlined,
-                                                size: 24,
-                                                color: _selectedCategory.isNotEmpty
-                                                    ? _getCategoryColor(_selectedCategory)
-                                                    : Colors.white54,
-                                              ),
-                                            ),
+                                          child: AnimatedBuilder(
+                                            animation: _blinkAnimation,
+                                            builder: (context, _) {
+                                              final t = _highlightCategory ? _blinkAnimation.value : 0.0;
+                                              final borderColor = _selectedCategory.isNotEmpty
+                                                  ? _getCategoryColor(_selectedCategory).withOpacity(0.5)
+                                                  : (t > 0.05
+                                                      ? Color.lerp(const Color(0xFF334155), const Color(0xFFEF4444).withOpacity(0.85), t)!
+                                                      : const Color(0xFF334155));
+                                              final bgColor = t > 0
+                                                  ? Color.lerp(Colors.transparent, const Color(0xFFEF4444).withOpacity(0.18), t)!
+                                                  : Colors.transparent;
+
+                                              return Container(
+                                                height: 52,
+                                                decoration: BoxDecoration(
+                                                  color: bgColor,
+                                                  borderRadius: BorderRadius.circular(12),
+                                                  border: Border.all(
+                                                    color: borderColor,
+                                                    width: _selectedCategory.isNotEmpty || t > 0.05 ? 1.5 : 1,
+                                                  ),
+                                                ),
+                                                child: Center(
+                                                  child: AppIcon(
+                                                    iconId: _selectedCategory.isNotEmpty
+                                                        ? _getCategoryIconId(_selectedCategory)
+                                                        : null,
+                                                    fallback: Icons.category_outlined,
+                                                    size: 24,
+                                                    color: _selectedCategory.isNotEmpty
+                                                        ? _getCategoryColor(_selectedCategory)
+                                                        : (t > 0
+                                                            ? Color.lerp(Colors.white54, const Color(0xFFF87171), t)!
+                                                            : Colors.white54),
+                                                  ),
+                                                ),
+                                              );
+                                            },
                                           ),
                                         ),
                                       ),

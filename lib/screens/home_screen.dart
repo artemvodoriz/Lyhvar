@@ -8,6 +8,7 @@ import '../services/budget_repository_interface.dart';
 import '../services/color_catalog.dart';
 import '../services/icon_catalog.dart';
 import '../widgets/app_icon.dart';
+import '../widgets/vfd_display.dart';
 import 'accounts_screen.dart';
 import 'add_transaction_screen.dart';
 import 'add_transfer_screen.dart';
@@ -384,143 +385,82 @@ class _HomeScreenState extends State<HomeScreen> {
                           const SizedBox(height: 6),
 
                           // Monthly Net & In/Out Card
-                          Builder(
-                            builder: (context) {
-                              final accountItems = _getOrderedAccountBalances(budget);
-                              final totalEurAccounts = accountItems
-                                  .where((a) => a.currency == 'EUR')
-                                  .fold(0.0, (sum, a) => sum + a.balance);
-                              final totalUsdAccounts = accountItems
-                                  .where((a) => a.currency == 'USD')
-                                  .fold(0.0, (sum, a) => sum + a.balance);
-                              final hasUsd = accountItems.any((a) => a.currency == 'USD') && totalUsdAccounts.abs() > 0.001;
-
-                              return Card(
-                                elevation: 2,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 14.0),
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          Card(
+                            elevation: 2,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              side: BorderSide(
+                                color: (budget.netResultEur >= 0
+                                        ? const Color(0xFF10B981)
+                                        : const Color(0xFFEF4444))
+                                    .withOpacity(0.28),
+                              ),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 18.0),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  // Centered larger Net Total (no leading '+')
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.center,
+                                    child: VfdDisplay(
+                                      text: '${budget.netResultEur.toStringAsFixed(2)} €',
+                                      fontSize: 56,
+                                      fontWeight: FontWeight.normal,
+                                      letterSpacing: 2.0,
+                                      color: budget.netResultEur >= 0
+                                          ? const Color(0xFF10B981)
+                                          : const Color(0xFFEF4444),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 20),
+                                  // Centered Income & Expense on a single line
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
                                     crossAxisAlignment: CrossAxisAlignment.center,
                                     children: [
-                                      // Left: Larger Net Total (no date duplication) + Total accounts balances
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            const Text(
-                                              'Чистий підсумок',
-                                              style: TextStyle(
-                                                fontSize: 13,
-                                                color: Colors.white60,
-                                                fontWeight: FontWeight.w500,
-                                                letterSpacing: 0.3,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 4),
-                                            FittedBox(
-                                              fit: BoxFit.scaleDown,
-                                              alignment: Alignment.centerLeft,
-                                              child: Text(
-                                                '${budget.netResultEur >= 0 ? '+' : ''}${budget.netResultEur.toStringAsFixed(2)} €',
-                                                style: TextStyle(
-                                                  fontSize: 48,
-                                                  fontWeight: FontWeight.w800,
-                                                  letterSpacing: -1.0,
-                                                  color: budget.netResultEur >= 0
-                                                      ? const Color(0xFF10B981)
-                                                      : const Color(0xFFEF4444),
-                                                ),
-                                              ),
-                                            ),
-                                            const SizedBox(height: 5),
-                                            FittedBox(
-                                              fit: BoxFit.scaleDown,
-                                              alignment: Alignment.centerLeft,
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  const Text(
-                                                    'Всього: ',
-                                                    style: TextStyle(
-                                                      fontSize: 12,
-                                                      color: Colors.white54,
-                                                      fontWeight: FontWeight.w500,
-                                                    ),
-                                                  ),
-                                                  Text(
-                                                    '${totalEurAccounts.toStringAsFixed(2)} €',
-                                                    style: const TextStyle(
-                                                      fontSize: 13,
-                                                      fontWeight: FontWeight.w700,
-                                                      color: Colors.white,
-                                                    ),
-                                                  ),
-                                                  if (hasUsd) ...[
-                                                    const Text(
-                                                      '  •  ',
-                                                      style: TextStyle(
-                                                        fontSize: 12,
-                                                        color: Colors.white38,
-                                                        fontWeight: FontWeight.w600,
-                                                      ),
-                                                    ),
-                                                    Text(
-                                                      '${totalUsdAccounts.toStringAsFixed(2)} \$',
-                                                      style: const TextStyle(
-                                                        fontSize: 13,
-                                                        fontWeight: FontWeight.w700,
-                                                        color: Color(0xFF60A5FA),
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ],
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                  const SizedBox(width: 16),
-                                  // Right: Income and Expense stacked vertically
-                                  Column(
-                                    crossAxisAlignment: CrossAxisAlignment.end,
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Column(
-                                        crossAxisAlignment: CrossAxisAlignment.end,
+                                      // Income
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment: CrossAxisAlignment.center,
                                         children: [
-                                          const Text(
-                                            'Доходи',
-                                            style: TextStyle(fontSize: 11, color: Colors.white54, fontWeight: FontWeight.w500),
+                                          const Icon(
+                                            Icons.north_east,
+                                            size: 20,
+                                            color: Color(0xFF10B981),
                                           ),
-                                          const SizedBox(height: 2),
+                                          const SizedBox(width: 4),
                                           Text(
                                             '+${budget.totalIncomeEur.toStringAsFixed(2)} €',
                                             style: const TextStyle(
                                               color: Color(0xFF10B981),
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 15,
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 20,
                                             ),
                                           ),
                                         ],
                                       ),
-                                      const SizedBox(height: 8),
-                                      Column(
-                                        crossAxisAlignment: CrossAxisAlignment.end,
+                                      const SizedBox(width: 24),
+                                      // Expense
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment: CrossAxisAlignment.center,
                                         children: [
-                                          const Text(
-                                            'Витрати',
-                                            style: TextStyle(fontSize: 11, color: Colors.white54, fontWeight: FontWeight.w500),
+                                          const Icon(
+                                            Icons.south_east,
+                                            size: 20,
+                                            color: Color(0xFFEF4444),
                                           ),
-                                          const SizedBox(height: 2),
+                                          const SizedBox(width: 4),
                                           Text(
                                             '${budget.totalExpenseEur.toStringAsFixed(2)} €',
                                             style: const TextStyle(
                                               color: Color(0xFFEF4444),
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 15,
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 20,
                                             ),
                                           ),
                                         ],
@@ -530,9 +470,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ],
                               ),
                             ),
-                          );
-                        },
-                      ),
+                          ),
 
                           const SizedBox(height: 12),
 

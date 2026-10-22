@@ -7,6 +7,7 @@ import '../services/color_catalog.dart';
 import '../services/icon_catalog.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/numpad_widget.dart';
+import '../widgets/vfd_display.dart';
 
 /// Screen for adding and editing account-to-account fund transfers or debt settlements.
 class AddTransferScreen extends StatefulWidget {
@@ -564,30 +565,13 @@ class _AddTransferScreenState extends State<AddTransferScreen> {
                       alignment: Alignment.center,
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.baseline,
-                          textBaseline: TextBaseline.alphabetic,
-                          children: [
-                            Text(
-                              displayAmount,
-                              style: const TextStyle(
-                                fontSize: 48,
-                                fontWeight: FontWeight.w900,
-                                color: Color(0xFF60A5FA),
-                                letterSpacing: -1,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              currSymbol,
-                              style: const TextStyle(
-                                fontSize: 26,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF93C5FD),
-                              ),
-                            ),
-                          ],
+                        child: VfdDisplay(
+                          text: '$displayAmount $currSymbol',
+                          fontSize: 54,
+                          fontWeight: FontWeight.normal,
+                          letterSpacing: 2.0,
+                          alignment: Alignment.center,
+                          color: const Color(0xFF60A5FA),
                         ),
                       ),
                     ),

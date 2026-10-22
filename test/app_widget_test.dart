@@ -98,16 +98,16 @@ void main() {
 
     // Verify fixed top widgets exist
     expect(find.byType(VfdDisplay), findsOneWidget);
-    expect(find.text('Залишки на рахунках:'), findsOneWidget);
+    expect(find.byKey(const ValueKey('accounts_summary_section')), findsOneWidget);
 
-    // Verify filter chips exist
-    expect(find.textContaining('Всі ('), findsOneWidget);
-    expect(find.textContaining('Витрати ('), findsOneWidget);
-    expect(find.textContaining('Прибутки ('), findsOneWidget);
-    expect(find.textContaining('Трансфери ('), findsOneWidget);
+    // Verify filter tabs exist (All, Expense, Income, Transfer)
+    expect(find.byKey(const ValueKey('filter_all')), findsOneWidget);
+    expect(find.byKey(const ValueKey('filter_expense')), findsOneWidget);
+    expect(find.byKey(const ValueKey('filter_income')), findsOneWidget);
+    expect(find.byKey(const ValueKey('filter_transfer')), findsOneWidget);
 
-    // Get position of the filter chip before scroll
-    final chipPosBefore = tester.getTopLeft(find.textContaining('Всі ('));
+    // Get position of the filter tab before scroll
+    final chipPosBefore = tester.getTopLeft(find.byKey(const ValueKey('filter_all')));
     final netCardPosBefore = tester.getTopLeft(find.byType(VfdDisplay));
 
     // Find the scrollable transaction list
@@ -115,13 +115,12 @@ void main() {
     expect(scrollableFinder, findsWidgets);
 
     // Drag the scrollable transaction list upwards by 100px
-    // The last scrollable is the vertical transaction feed (preceded by horizontal filter chips)
     final verticalListScrollable = scrollableFinder.last;
     await tester.drag(verticalListScrollable, const Offset(0, -100), warnIfMissed: false);
     await tester.pump();
 
-    // Verify that the top cards and filter chips have NOT moved (strictly stationary)
-    final chipPosAfter = tester.getTopLeft(find.textContaining('Всі ('));
+    // Verify that the top cards and filter tabs have NOT moved (strictly stationary)
+    final chipPosAfter = tester.getTopLeft(find.byKey(const ValueKey('filter_all')));
     final netCardPosAfter = tester.getTopLeft(find.byType(VfdDisplay));
 
     expect(chipPosAfter.dy, equals(chipPosBefore.dy));
@@ -131,9 +130,10 @@ void main() {
     expect(find.byIcon(Icons.north_east), findsOneWidget);
     expect(find.byIcon(Icons.south_east), findsOneWidget);
 
-    // Verify account balances in accounts grid
+    // Verify account balances in accounts grid and total
     expect(find.text('965.00 €'), findsOneWidget);
     expect(find.text('30.00 €'), findsOneWidget);
+    expect(find.text('995.00 €'), findsOneWidget);
     // No USD accounts in MockBudgetRepository -> USD amount not shown
     expect(find.textContaining('\$'), findsNothing);
   });
@@ -150,9 +150,54 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    // Verify both EUR and USD balances are displayed in accounts grid
-    expect(find.text('1000.00 €'), findsOneWidget);
-    expect(find.text('2500.00 \$'), findsOneWidget);
+    // Verify both EUR and USD balances are displayed in accounts grid and totals
+    expect(find.text('1000.00 €'), findsNWidgets(2));
+    expect(find.text('2500.00 \$'), findsNWidgets(2));
+  });
+
+  testWidgets('Universal 4 filter icon tabs filter feed without text labels', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = MockBudgetRepository();
+    await tester.pumpWidget(LyhvarApp(repository: repo));
+    await tester.pump();
+    await tester.pump();
+
+    // Verify all 4 tabs exist by their keys
+    final allTab = find.byKey(const ValueKey('filter_all'));
+    final expTab = find.byKey(const ValueKey('filter_expense'));
+    final incTab = find.byKey(const ValueKey('filter_income'));
+    final trTab = find.byKey(const ValueKey('filter_transfer'));
+
+    expect(allTab, findsOneWidget);
+    expect(expTab, findsOneWidget);
+    expect(incTab, findsOneWidget);
+    expect(trTab, findsOneWidget);
+
+    // Verify correct icons inside tabs
+    expect(find.descendant(of: allTab, matching: find.byIcon(Icons.format_list_bulleted_rounded)), findsOneWidget);
+    expect(find.descendant(of: expTab, matching: find.byIcon(Icons.remove_circle_outline)), findsOneWidget);
+    expect(find.descendant(of: incTab, matching: find.byIcon(Icons.add_circle_outline)), findsOneWidget);
+    expect(find.descendant(of: trTab, matching: find.byIcon(Icons.sync_alt)), findsOneWidget);
+
+    // Tap Expense tab
+    await tester.tap(expTab);
+    await tester.pumpAndSettle();
+
+    // Tap Income tab
+    await tester.tap(incTab);
+    await tester.pumpAndSettle();
+
+    // Tap Transfer tab
+    await tester.tap(trTab);
+    await tester.pumpAndSettle();
+
+    // Tap All tab
+    await tester.tap(allTab);
+    await tester.pumpAndSettle();
   });
 }
 

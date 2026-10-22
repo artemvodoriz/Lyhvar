@@ -1712,23 +1712,35 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final accountBalances = _getOrderedAccountBalances(budget);
     final feedItems = _buildFeedItems(budget);
 
+    double totalEur = 0.0;
+    double totalUsd = 0.0;
+    bool hasUsd = false;
+
+    for (final acc in accountBalances) {
+      if (acc.currency == 'USD') {
+        totalUsd += acc.balance;
+        hasUsd = true;
+      } else {
+        totalEur += acc.balance;
+      }
+    }
+    final bool showUsd = hasUsd && totalUsd.abs() > 0.0001;
+
     return Column(
       key: const ValueKey('home_dashboard_view'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 8),
+        // 20px top spacing from persistent VFD display
+        const SizedBox(height: 20),
 
-        // Account Balances (4 Columns Grid, uniform compact size, in configured order)
+        // Account Balances Section (Grid of account buttons + centered totals below)
         Padding(
+          key: const ValueKey('accounts_summary_section'),
           padding: const EdgeInsets.symmetric(horizontal: 16.0),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              const Text(
-                'Залишки на рахунках:',
-                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Colors.white70),
-              ),
-              const SizedBox(height: 6),
               LayoutBuilder(
                 builder: (context, constraints) {
                   return GridView.builder(
@@ -1790,32 +1802,87 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   );
                 },
               ),
+              const SizedBox(height: 12),
+              // Centered total balances (EUR and optionally USD)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Text(
+                    '${totalEur.toStringAsFixed(2)} €',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                      letterSpacing: 0.3,
+                    ),
+                  ),
+                  if (showUsd) ...[
+                    const SizedBox(width: 24),
+                    Text(
+                      '${totalUsd.toStringAsFixed(2)} \$',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF60A5FA),
+                        letterSpacing: 0.3,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ],
           ),
         ),
 
-        const SizedBox(height: 8),
+        // 20px bottom spacing before filter tabs
+        const SizedBox(height: 20),
 
-        // Filter chips row
+        // Filter tabs row (All, Expense, Income, Transfer)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16.0),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _buildFilterChip('all', 'Всі (${feedItems.length})'),
-                const SizedBox(width: 6),
-                _buildFilterChip('expense', 'Витрати (${budget.transactions.where((t) => t.isExpense).length})', color: const Color(0xFFEF4444)),
-                const SizedBox(width: 6),
-                _buildFilterChip('income', 'Прибутки (${budget.transactions.where((t) => !t.isExpense).length})', color: const Color(0xFF10B981)),
-                const SizedBox(width: 6),
-                _buildFilterChip('transfer', 'Трансфери (${budget.transfers.length})', color: const Color(0xFF3B82F6)),
-              ],
-            ),
+          child: Row(
+            children: [
+              _buildFilterTab(
+                filterKey: 'all',
+                icon: Icons.format_list_bulleted_rounded,
+                unselectedBgColor: const Color(0xFF23143B),
+                selectedBgColor: const Color(0xFF5B21B6),
+                accentColor: const Color(0xFF8B5CF6),
+                tooltip: 'Всі',
+              ),
+              const SizedBox(width: 8),
+              _buildFilterTab(
+                filterKey: 'expense',
+                icon: Icons.remove_circle_outline,
+                unselectedBgColor: const Color(0xFF330E14),
+                selectedBgColor: const Color(0xFF991B1B),
+                accentColor: const Color(0xFFEF4444),
+                tooltip: 'Витрати',
+              ),
+              const SizedBox(width: 8),
+              _buildFilterTab(
+                filterKey: 'income',
+                icon: Icons.add_circle_outline,
+                unselectedBgColor: const Color(0xFF07261B),
+                selectedBgColor: const Color(0xFF065F46),
+                accentColor: const Color(0xFF10B981),
+                tooltip: 'Прибутки',
+              ),
+              const SizedBox(width: 8),
+              _buildFilterTab(
+                filterKey: 'transfer',
+                icon: Icons.sync_alt,
+                unselectedBgColor: const Color(0xFF0C1D3B),
+                selectedBgColor: const Color(0xFF1D4ED8),
+                accentColor: const Color(0xFF2563EB),
+                tooltip: 'Трансфери',
+              ),
+            ],
           ),
         ),
 
-        const SizedBox(height: 4),
+        const SizedBox(height: 6),
 
         // Transactions & transfers feed
         Expanded(
@@ -1839,26 +1906,64 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     );
   }
 
-  Widget _buildFilterChip(String filterKey, String label, {Color? color}) {
+  Widget _buildFilterTab({
+    required String filterKey,
+    required IconData icon,
+    required Color unselectedBgColor,
+    required Color selectedBgColor,
+    required Color accentColor,
+    required String tooltip,
+  }) {
     final isSelected = _selectedFilter == filterKey;
-    return ChoiceChip(
-      label: Text(label),
-      labelStyle: TextStyle(
-        fontSize: 12,
-        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-        color: isSelected ? Colors.white : Colors.white70,
+    return Expanded(
+      child: Tooltip(
+        message: tooltip,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            key: ValueKey('filter_$filterKey'),
+            borderRadius: BorderRadius.circular(10),
+            onTap: () {
+              if (_selectedFilter != filterKey) {
+                setState(() => _selectedFilter = filterKey);
+              }
+            },
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeInOut,
+              height: 40,
+              decoration: BoxDecoration(
+                color: isSelected ? selectedBgColor : unselectedBgColor,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: isSelected
+                      ? accentColor.withOpacity(0.85)
+                      : accentColor.withOpacity(0.25),
+                  width: isSelected ? 1.5 : 1.0,
+                ),
+                boxShadow: isSelected
+                    ? [
+                        BoxShadow(
+                          color: accentColor.withOpacity(0.22),
+                          blurRadius: 8,
+                          spreadRadius: 1,
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Center(
+                child: Icon(
+                  icon,
+                  size: 20,
+                  color: isSelected
+                      ? Colors.white
+                      : accentColor.withOpacity(0.65),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
-      selected: isSelected,
-      selectedColor: color ?? const Color(0xFF6366F1),
-      backgroundColor: const Color(0xFF1E293B),
-      side: BorderSide(
-        color: isSelected ? (color ?? const Color(0xFF6366F1)) : Colors.white12,
-      ),
-      onSelected: (val) {
-        if (val) {
-          setState(() => _selectedFilter = filterKey);
-        }
-      },
     );
   }
 

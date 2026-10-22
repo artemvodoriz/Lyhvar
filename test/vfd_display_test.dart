@@ -175,6 +175,33 @@ void main() {
       expect(find.text('6'), findsNothing);
       expect(find.text('7'), findsNothing);
       expect(find.text('8'), findsNothing);
+
+      // Now switch back to 556.38 (like returning from record to home screen)
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: RollingVfdDisplay(
+              value: 556.38,
+              fontSize: 72,
+              color: Colors.green,
+            ),
+          ),
+        ),
+      );
+
+      // On next tick (25ms), slots should have stepped up to 1 (0 -> 1)
+      await tester.pump(const Duration(milliseconds: 25));
+      expect(find.text('1'), findsWidgets);
+
+      // Halfway (80ms), digits are rolling towards target
+      await tester.pump(const Duration(milliseconds: 80));
+
+      // After 250ms, full roll-up completes to 556.38
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('5'), findsNWidgets(2));
+      expect(find.text('6'), findsOneWidget);
+      expect(find.text('3'), findsOneWidget);
+      expect(find.text('8'), findsOneWidget);
     });
   });
 }

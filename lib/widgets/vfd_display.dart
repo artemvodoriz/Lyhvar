@@ -502,18 +502,8 @@ class RollingVfdDisplayState extends State<RollingVfdDisplay> {
   void didUpdateWidget(covariant RollingVfdDisplay oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.value != widget.value) {
-      final wasNonEmpty = oldWidget.value != null &&
-          oldWidget.value.toString().trim().isNotEmpty &&
-          oldWidget.value.toString().trim() != '0' &&
-          oldWidget.value.toString().trim() != '0.00';
-      final isNowEmpty = widget.value == null ||
-          widget.value.toString().trim().isEmpty ||
-          widget.value.toString().trim() == '0' ||
-          widget.value.toString().trim() == '0.00';
-
-      if (widget.rollOnChange && wasNonEmpty && isNowEmpty) {
-        // Roll-down countdown animation: 5->4->3->2->1->0->blank!
-        _startRollDown();
+      if (widget.rollOnChange) {
+        _startRollTransition(widget.value);
       } else {
         _timer?.cancel();
         setState(() {
@@ -530,7 +520,200 @@ class RollingVfdDisplayState extends State<RollingVfdDisplay> {
 
   /// Manually triggers an analog roll-up to a target value.
   void rollUpToValue(dynamic targetValue) {
-    _startRollUp(targetValue);
+    _startRollTransition(targetValue);
+  }
+
+  void _startRollTransition(dynamic targetVal) {
+    _timer?.cancel();
+
+    final isTargetBlank = targetVal == null || targetVal.toString().trim().isEmpty;
+
+    if (isTargetBlank) {
+      // Roll-down countdown: 5->4->3->2->1->0->blank!
+      _startRollDown();
+      return;
+    }
+
+    final target = VfdDisplay.parseFixedSlots(targetVal);
+
+    // Check if current display is completely blank
+    bool currentlyAllBlank = true;
+    for (final s in _intSlots) {
+      if (s != null) {
+        currentlyAllBlank = false;
+        break;
+      }
+    }
+    if (_decSlot0 != null || _decSlot1 != null) currentlyAllBlank = false;
+
+    // If starting from blank, initialize slots to start rolling where target has a digit
+    if (currentlyAllBlank) {
+      setState(() {
+        _isDotActive = target.isDotActive;
+        for (int i = 0; i < 7; i++) {
+          final t = target.intSlots[i];
+          if (t != null) {
+            final tDigit = int.tryParse(t);
+            if (tDigit != null) {
+              _intSlots[i] = tDigit == 0 ? '4' : '0';
+            } else {
+              _intSlots[i] = t; // e.g. '-'
+            }
+          } else {
+            _intSlots[i] = null;
+          }
+        }
+        _overflow.clear();
+        _overflow.addAll(target.overflow);
+        _decSlot0 = target.decSlot0 != null ? (target.decSlot0 == '0' ? '4' : '0') : null;
+        _decSlot1 = target.decSlot1 != null ? (target.decSlot1 == '0' ? '4' : '0') : null;
+      });
+    }
+
+    _timer = Timer.periodic(const Duration(milliseconds: 22), (timer) {
+      bool anyChanged = false;
+
+      setState(() {
+        _isDotActive = target.isDotActive;
+        _overflow.clear();
+        _overflow.addAll(target.overflow);
+
+        // Transition integer slots
+        for (int i = 0; i < 7; i++) {
+          final tgt = target.intSlots[i];
+          final cur = _intSlots[i];
+
+          if (tgt == cur) continue;
+
+          if (tgt == null) {
+            if (cur != null) {
+              final c = int.tryParse(cur);
+              if (c != null && c > 0) {
+                _intSlots[i] = (c - 1).toString();
+                anyChanged = true;
+              } else {
+                _intSlots[i] = null;
+                anyChanged = true;
+              }
+            }
+          } else if (cur == null) {
+            final t = int.tryParse(tgt);
+            if (t != null) {
+              _intSlots[i] = t == 0 ? '4' : '0';
+              anyChanged = true;
+            } else {
+              _intSlots[i] = tgt;
+              anyChanged = true;
+            }
+          } else {
+            final t = int.tryParse(tgt);
+            final c = int.tryParse(cur);
+            if (t != null && c != null) {
+              if (c < t) {
+                _intSlots[i] = (c + 1).toString();
+                anyChanged = true;
+              } else if (c > t) {
+                _intSlots[i] = (c - 1).toString();
+                anyChanged = true;
+              }
+            } else {
+              _intSlots[i] = tgt;
+              anyChanged = true;
+            }
+          }
+        }
+
+        // Transition decSlot0
+        final tgt0 = target.decSlot0;
+        final cur0 = _decSlot0;
+        if (tgt0 != cur0) {
+          if (tgt0 == null) {
+            if (cur0 != null) {
+              final c = int.tryParse(cur0);
+              if (c != null && c > 0) {
+                _decSlot0 = (c - 1).toString();
+                anyChanged = true;
+              } else {
+                _decSlot0 = null;
+                anyChanged = true;
+              }
+            }
+          } else if (cur0 == null) {
+            final t = int.tryParse(tgt0);
+            if (t != null) {
+              _decSlot0 = t == 0 ? '4' : '0';
+              anyChanged = true;
+            } else {
+              _decSlot0 = tgt0;
+              anyChanged = true;
+            }
+          } else {
+            final t = int.tryParse(tgt0);
+            final c = int.tryParse(cur0);
+            if (t != null && c != null) {
+              if (c < t) {
+                _decSlot0 = (c + 1).toString();
+                anyChanged = true;
+              } else if (c > t) {
+                _decSlot0 = (c - 1).toString();
+                anyChanged = true;
+              }
+            } else {
+              _decSlot0 = tgt0;
+              anyChanged = true;
+            }
+          }
+        }
+
+        // Transition decSlot1
+        final tgt1 = target.decSlot1;
+        final cur1 = _decSlot1;
+        if (tgt1 != cur1) {
+          if (tgt1 == null) {
+            if (cur1 != null) {
+              final c = int.tryParse(cur1);
+              if (c != null && c > 0) {
+                _decSlot1 = (c - 1).toString();
+                anyChanged = true;
+              } else {
+                _decSlot1 = null;
+                anyChanged = true;
+              }
+            }
+          } else if (cur1 == null) {
+            final t = int.tryParse(tgt1);
+            if (t != null) {
+              _decSlot1 = t == 0 ? '4' : '0';
+              anyChanged = true;
+            } else {
+              _decSlot1 = tgt1;
+              anyChanged = true;
+            }
+          } else {
+            final t = int.tryParse(tgt1);
+            final c = int.tryParse(cur1);
+            if (t != null && c != null) {
+              if (c < t) {
+                _decSlot1 = (c + 1).toString();
+                anyChanged = true;
+              } else if (c > t) {
+                _decSlot1 = (c - 1).toString();
+                anyChanged = true;
+              }
+            } else {
+              _decSlot1 = tgt1;
+              anyChanged = true;
+            }
+          }
+        }
+      });
+
+      if (!anyChanged) {
+        timer.cancel();
+        _timer = null;
+        widget.onRollComplete?.call();
+      }
+    });
   }
 
   void _startRollDown() {

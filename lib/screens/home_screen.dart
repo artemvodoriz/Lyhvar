@@ -112,6 +112,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   bool _highlightAccount = false;
   bool _highlightCategory = false;
   bool _highlightType = false;
+  bool _animateVfdRoll = true;
 
   String _selectedFilter = 'all';
 
@@ -215,7 +216,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   Future<void> _loadMonthData(String monthId) async {
-    setState(() => _isLoading = true);
+    if (_currentBudget == null) {
+      setState(() => _isLoading = true);
+    }
     final budget = await widget.repository.loadMonth(monthId);
     final accounts = await widget.repository.loadAccounts();
     final categories = await widget.repository.loadCategories();
@@ -228,12 +231,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       _userAccounts = accounts;
       _userCategories = categories;
       _isLoading = false;
+      _animateVfdRoll = true;
     });
   }
 
   void _nextMonth() {
     final idx = _availableMonths.indexOf(_selectedMonthId);
     if (idx > 0) {
+      setState(() => _animateVfdRoll = true);
       _loadMonthData(_availableMonths[idx - 1]);
     }
   }
@@ -241,6 +246,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   void _prevMonth() {
     final idx = _availableMonths.indexOf(_selectedMonthId);
     if (idx != -1 && idx < _availableMonths.length - 1) {
+      setState(() => _animateVfdRoll = true);
       _loadMonthData(_availableMonths[idx + 1]);
     }
   }
@@ -294,6 +300,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         onTap: () {
                           Navigator.pop(ctx);
                           if (!isSelected) {
+                            setState(() => _animateVfdRoll = true);
                             _loadMonthData(m);
                           }
                         },
@@ -347,6 +354,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       _highlightAccount = false;
       _highlightCategory = false;
       _highlightType = false;
+      _animateVfdRoll = true;
       _selectedDate = DateTime.now();
     });
   }
@@ -368,6 +376,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       _highlightAccount = false;
       _highlightCategory = false;
       _highlightType = false;
+      _animateVfdRoll = true;
       final parsedDate = DateTime.tryParse(tx.date);
       if (parsedDate != null) {
         _selectedDate = parsedDate;
@@ -389,6 +398,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       _highlightAccount = false;
       _highlightCategory = false;
       _highlightType = false;
+      _animateVfdRoll = true;
       _selectedDate = DateTime.now();
     });
   }
@@ -419,6 +429,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       _highlightAccount = false;
       _highlightCategory = false;
       _highlightType = false;
+      _animateVfdRoll = true;
       final parsedDate = DateTime.tryParse(tr.date);
       if (parsedDate != null) {
         _selectedDate = parsedDate;
@@ -433,6 +444,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       _editingTxIndex = null;
       _editingTransfer = null;
       _editingTransferIndex = null;
+      _animateVfdRoll = true;
     });
   }
 
@@ -475,6 +487,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       _shellMode = AppShellMode.home;
       _editingTx = null;
       _editingTxIndex = null;
+      _animateVfdRoll = true;
     });
   }
 
@@ -508,6 +521,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         _shellMode = AppShellMode.home;
         _editingTx = null;
         _editingTxIndex = null;
+        _animateVfdRoll = true;
       });
     }
   }
@@ -585,6 +599,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       _shellMode = AppShellMode.home;
       _editingTransfer = null;
       _editingTransferIndex = null;
+      _animateVfdRoll = true;
     });
   }
 
@@ -618,6 +633,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         _shellMode = AppShellMode.home;
         _editingTransfer = null;
         _editingTransferIndex = null;
+        _animateVfdRoll = true;
       });
     }
   }
@@ -632,6 +648,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     if (_txAmountString.length >= 10) return;
 
     setState(() {
+      _animateVfdRoll = false;
       if (_txAmountString == '0' && key != '.') {
         _txAmountString = key;
       } else {
@@ -643,12 +660,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   void _onTxNumpadDelete() {
     if (_txAmountString.isEmpty) return;
     setState(() {
+      _animateVfdRoll = false;
       _txAmountString = _txAmountString.substring(0, _txAmountString.length - 1);
     });
   }
 
   void _onTxNumpadClear() {
     setState(() {
+      _animateVfdRoll = true;
       _txAmountString = '';
     });
   }
@@ -663,6 +682,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     if (currentStr.length >= 10) return;
 
     setState(() {
+      _animateVfdRoll = false;
       final newStr = (currentStr == '0' && key != '.') ? key : currentStr + key;
       if (_shellMode == AppShellMode.transferStep1) {
         _fromAmountString = newStr;
@@ -676,6 +696,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final currentStr = _shellMode == AppShellMode.transferStep1 ? _fromAmountString : _toAmountString;
     if (currentStr.isEmpty) return;
     setState(() {
+      _animateVfdRoll = false;
       final newStr = currentStr.substring(0, currentStr.length - 1);
       if (_shellMode == AppShellMode.transferStep1) {
         _fromAmountString = newStr;
@@ -687,6 +708,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   void _onTransferNumpadClear() {
     setState(() {
+      _animateVfdRoll = true;
       if (_shellMode == AppShellMode.transferStep1) {
         _fromAmountString = '';
       } else {
@@ -1566,7 +1588,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     fontSize: 72,
                     color: animatedColor ?? currentAccentColor,
                     letterSpacing: 2.0,
-                    rollOnChange: true,
+                    rollOnChange: _animateVfdRoll,
                   );
                 },
               ),

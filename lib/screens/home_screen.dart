@@ -3447,13 +3447,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             onPressed: _cancelToHome,
           ),
           title: const Text('Керування рахунками'),
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.add_circle_outline),
-              tooltip: 'Додати рахунок',
-              onPressed: () => _accountsScreenKey.currentState?.showAddAccountDialog(),
-            ),
-          ],
         );
 
       case AppShellMode.categories:
@@ -3464,15 +3457,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             onPressed: _cancelToHome,
           ),
           title: const Text('Категорії'),
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.add_circle_outline),
-              tooltip: _categoriesIsIncome ? 'Додати категорію прибутку' : 'Додати категорію витрат',
-              onPressed: () => _categoriesScreenKey.currentState?.showAddCategoryDialog(
-                isIncomeDefault: _categoriesIsIncome,
-              ),
-            ),
-          ],
         );
 
       case AppShellMode.fullTransactions:

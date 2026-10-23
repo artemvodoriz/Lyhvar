@@ -859,13 +859,6 @@ class AccountsScreenState extends State<AccountsScreen> {
       appBar: AppBar(
         title: const Text('Керування рахунками'),
         centerTitle: true,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.add_circle_outline),
-            tooltip: 'Додати рахунок',
-            onPressed: _showAddAccountDialog,
-          ),
-        ],
       ),
       body: _buildBody(isSearching),
       bottomNavigationBar: SafeArea(

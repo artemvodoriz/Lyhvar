@@ -1239,13 +1239,6 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
           preferredSize: const Size.fromHeight(50),
           child: _buildTabBarWidget(expenseCount, incomeCount),
         ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.add_circle_outline),
-            tooltip: _isIncomeTab ? 'Додати категорію прибутку' : 'Додати категорію витрат',
-            onPressed: () => _showAddCategoryDialog(isIncomeDefault: _isIncomeTab),
-          ),
-        ],
       ),
       body: _buildBody(isSearching),
       bottomNavigationBar: SafeArea(

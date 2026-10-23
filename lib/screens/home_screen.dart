@@ -31,6 +31,7 @@ enum AppShellMode {
   transferStep2,
   accounts,
   categories,
+  fullTransactions,
 }
 
 class _AccountDisplayItem {
@@ -82,6 +83,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin {
   AppShellMode _shellMode = AppShellMode.home;
+  AppShellMode _returnShellMode = AppShellMode.home;
   final GlobalKey<AccountsScreenState> _accountsScreenKey = GlobalKey<AccountsScreenState>();
   final GlobalKey<CategoriesScreenState> _categoriesScreenKey = GlobalKey<CategoriesScreenState>();
   bool _categoriesIsIncome = false;
@@ -127,11 +129,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   String _selectedFilter = 'all';
   bool _isAccountsExpanded = false;
   late final ScrollController _feedScrollController;
+  late final ScrollController _fullFeedScrollController;
 
   @override
   void initState() {
     super.initState();
     _feedScrollController = ScrollController();
+    _fullFeedScrollController = ScrollController();
     _blinkController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 700),
@@ -160,6 +164,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   @override
   void dispose() {
     _feedScrollController.dispose();
+    _fullFeedScrollController.dispose();
     _blinkController.dispose();
     _txNoteController.dispose();
     _transferNoteController.dispose();
@@ -554,6 +559,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   // Navigation handlers within persistent shell
   void _startAddTransaction({required bool isExpense}) {
     setState(() {
+      _returnShellMode = _shellMode;
       _shellMode = isExpense ? AppShellMode.addExpense : AppShellMode.addIncome;
       _txIsExpense = isExpense;
       _txAmountString = '';
@@ -573,6 +579,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   void _startEditTransaction(TransactionItem tx, int index) {
     setState(() {
+      _returnShellMode = _shellMode;
       _shellMode = AppShellMode.editTransaction;
       _txIsExpense = tx.isExpense;
       final absAmount = tx.amount.abs();
@@ -598,6 +605,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   void _startAddTransfer() {
     setState(() {
+      _returnShellMode = _shellMode;
       _shellMode = AppShellMode.transferStep1;
       _fromAccount = '';
       _toAccount = '';
@@ -617,6 +625,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   void _startEditTransfer(TransferItem tr, int index) {
     setState(() {
+      _returnShellMode = _shellMode;
       _shellMode = AppShellMode.transferStep1;
       final absAmount = tr.amount.abs();
       _fromAmountString = absAmount % 1 == 0
@@ -652,8 +661,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   void _cancelToHome() {
     final wasAccountsOrCategories =
         _shellMode == AppShellMode.accounts || _shellMode == AppShellMode.categories;
+    final targetMode = (_editingTx != null || _editingTransfer != null)
+        ? _returnShellMode
+        : AppShellMode.home;
     setState(() {
-      _shellMode = AppShellMode.home;
+      _shellMode = targetMode;
+      _returnShellMode = AppShellMode.home;
       _editingTx = null;
       _editingTxIndex = null;
       _editingTransfer = null;
@@ -699,9 +712,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       );
     }
 
+    final targetMode = _returnShellMode;
     await _loadMonthData(_selectedMonthId);
     setState(() {
-      _shellMode = AppShellMode.home;
+      _shellMode = targetMode;
+      _returnShellMode = AppShellMode.home;
       _editingTx = null;
       _editingTxIndex = null;
       _animateVfdRoll = true;
@@ -733,9 +748,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         transactionIndex: _editingTxIndex!,
         transaction: _editingTx!,
       );
+      final targetMode = _returnShellMode;
       await _loadMonthData(_selectedMonthId);
       setState(() {
-        _shellMode = AppShellMode.home;
+        _shellMode = targetMode;
+        _returnShellMode = AppShellMode.home;
         _editingTx = null;
         _editingTxIndex = null;
         _animateVfdRoll = true;
@@ -811,9 +828,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       );
     }
 
+    final targetMode = _returnShellMode;
     await _loadMonthData(_selectedMonthId);
     setState(() {
-      _shellMode = AppShellMode.home;
+      _shellMode = targetMode;
+      _returnShellMode = AppShellMode.home;
       _editingTransfer = null;
       _editingTransferIndex = null;
       _animateVfdRoll = true;
@@ -845,9 +864,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         transferIndex: _editingTransferIndex!,
         transfer: _editingTransfer!,
       );
+      final targetMode = _returnShellMode;
       await _loadMonthData(_selectedMonthId);
       setState(() {
-        _shellMode = AppShellMode.home;
+        _shellMode = targetMode;
+        _returnShellMode = AppShellMode.home;
         _editingTransfer = null;
         _editingTransferIndex = null;
         _animateVfdRoll = true;
@@ -1778,6 +1799,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
       case AppShellMode.accounts:
       case AppShellMode.categories:
+      case AppShellMode.fullTransactions:
         currentAccentColor = const Color(0xFF6366F1);
         currentVfdValue = 0.0;
         sublineWidget = const SizedBox.shrink();
@@ -1944,6 +1966,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
       case AppShellMode.accounts:
       case AppShellMode.categories:
+      case AppShellMode.fullTransactions:
         return const SizedBox.shrink();
     }
   }
@@ -2179,6 +2202,43 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     );
   }
 
+  /// Full screen transaction feed view displayed when tapping on the active filter tab.
+  Widget _buildFullTransactionsView(MonthlyBudget budget) {
+    final feedItems = _buildFeedItems(budget);
+
+    return Container(
+      key: const ValueKey('full_transactions_view'),
+      color: const Color(0xFF0F172A),
+      child: feedItems.isEmpty
+          ? const Center(
+              child: Text(
+                'Немає операцій за вибраним фільтром',
+                style: TextStyle(color: Colors.white54, fontSize: 15),
+              ),
+            )
+          : _FeedWithFadingEdges(
+              scrollController: _fullFeedScrollController,
+              minHeight: 20.0,
+              maxHeight: 64.0,
+              backgroundColor: const Color(0xFF0F172A),
+              child: ListView.builder(
+                controller: _fullFeedScrollController,
+                padding: const EdgeInsets.fromLTRB(16.0, 12.0, 16.0, 16.0),
+                itemCount: feedItems.length,
+                itemBuilder: (context, index) {
+                  final item = feedItems[index];
+                  if (item is _TransactionFeedItem) {
+                    return _buildTransactionCard(item.transaction, item.index);
+                  } else if (item is _TransferFeedItem) {
+                    return _buildTransferCard(item.transfer, item.index);
+                  }
+                  return const SizedBox.shrink();
+                },
+              ),
+            ),
+    );
+  }
+
   Widget _buildFilterTabBar() {
     const tabs = [
       _FilterTabItem(
@@ -2251,6 +2311,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                   setState(() => _selectedFilter = tabs[i].key);
                                   if (_feedScrollController.hasClients) {
                                     _feedScrollController.jumpTo(0.0);
+                                  }
+                                } else {
+                                  setState(() {
+                                    _shellMode = AppShellMode.fullTransactions;
+                                  });
+                                  if (_fullFeedScrollController.hasClients) {
+                                    _fullFeedScrollController.jumpTo(0.0);
                                   }
                                 }
                               },
@@ -2740,6 +2807,71 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             ),
           ],
         );
+
+      case AppShellMode.fullTransactions:
+        final feedItems = _currentBudget != null ? _buildFeedItems(_currentBudget!) : <_FeedItem>[];
+        final IconData tabIcon;
+        final Color tabColor;
+        final String tabTitle;
+
+        switch (_selectedFilter) {
+          case 'expense':
+            tabIcon = Icons.remove_circle_outline;
+            tabColor = const Color(0xFFEF4444);
+            tabTitle = 'Витрати';
+            break;
+          case 'income':
+            tabIcon = Icons.add_circle_outline;
+            tabColor = const Color(0xFF10B981);
+            tabTitle = 'Прибутки';
+            break;
+          case 'transfer':
+            tabIcon = Icons.sync_alt;
+            tabColor = const Color(0xFF3B82F6);
+            tabTitle = 'Трансфери';
+            break;
+          case 'all':
+          default:
+            tabIcon = Icons.format_list_bulleted_rounded;
+            tabColor = const Color(0xFFF97316);
+            tabTitle = 'Всі операції';
+            break;
+        }
+
+        return AppBar(
+          leading: IconButton(
+            key: const ValueKey('full_transactions_back_button'),
+            icon: const Icon(Icons.arrow_back),
+            tooltip: 'Назад',
+            onPressed: _cancelToHome,
+          ),
+          title: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(tabIcon, color: tabColor, size: 20),
+              const SizedBox(width: 8),
+              Text(tabTitle, style: const TextStyle(fontWeight: FontWeight.bold)),
+              if (_currentBudget != null) ...[
+                const SizedBox(width: 8),
+                Text(
+                  '• ${_currentBudget!.title}',
+                  style: const TextStyle(fontSize: 13, color: Colors.white54, fontWeight: FontWeight.normal),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 16.0),
+              child: Center(
+                child: Text(
+                  '${feedItems.length}',
+                  style: const TextStyle(fontSize: 14, color: Colors.white54, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+          ],
+        );
     }
   }
 
@@ -2766,6 +2898,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             }
           },
         );
+
+      case AppShellMode.fullTransactions:
+        return _buildFullTransactionsView(budget);
 
       case AppShellMode.home:
       case AppShellMode.addExpense:
@@ -2936,6 +3071,7 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
   static _BarTarget _resolveTarget(AppShellMode mode, bool txIsExpense) {
     switch (mode) {
       case AppShellMode.home:
+      case AppShellMode.fullTransactions:
         return _BarTarget.home;
       case AppShellMode.addExpense:
         return _BarTarget.expense;

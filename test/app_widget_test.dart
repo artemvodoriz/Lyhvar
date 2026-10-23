@@ -644,6 +644,66 @@ void main() {
     expect(find.text('Лихвар'), findsOneWidget);
     expect(find.text('Створити прибуток'), findsNothing);
   });
+
+  testWidgets('Tapping active filter tab opens full screen transaction list and closes via top arrow', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = MockBudgetRepository();
+    await tester.pumpWidget(LyhvarApp(repository: repo));
+    await tester.pumpAndSettle();
+
+    // 1. Initial Home state has fixed VFD card and accounts section
+    expect(find.byType(VfdDisplay), findsOneWidget);
+    expect(find.byKey(const ValueKey('accounts_summary_section')), findsOneWidget);
+    expect(find.byKey(const ValueKey('full_transactions_view')), findsNothing);
+
+    // Filter 'all' is active by default. Tap 'filter_all' while active
+    final allTab = find.byKey(const ValueKey('filter_all'));
+    await tester.tap(allTab);
+    await tester.pumpAndSettle();
+
+    // 2. Full screen transactions view is opened
+    expect(find.byKey(const ValueKey('full_transactions_view')), findsOneWidget);
+    expect(find.byKey(const ValueKey('full_transactions_back_button')), findsOneWidget);
+    expect(find.text('Всі операції'), findsOneWidget);
+
+    // VFD display and accounts summary are hidden in full screen mode
+    expect(find.byType(VfdDisplay), findsNothing);
+    expect(find.byKey(const ValueKey('accounts_summary_section')), findsNothing);
+
+    // 3. Tap top back arrow to return to Home
+    await tester.tap(find.byKey(const ValueKey('full_transactions_back_button')));
+    await tester.pumpAndSettle();
+
+    // Back to home
+    expect(find.byType(VfdDisplay), findsOneWidget);
+    expect(find.byKey(const ValueKey('accounts_summary_section')), findsOneWidget);
+    expect(find.byKey(const ValueKey('full_transactions_view')), findsNothing);
+
+    // 4. Switch to Expense tab
+    final expTab = find.byKey(const ValueKey('filter_expense'));
+    await tester.tap(expTab);
+    await tester.pumpAndSettle();
+
+    // Still in home, expense filter is active. Tap Expense tab again while active
+    await tester.tap(expTab);
+    await tester.pumpAndSettle();
+
+    // Full screen view opens for Expenses
+    expect(find.byKey(const ValueKey('full_transactions_view')), findsOneWidget);
+    expect(find.text('Витрати'), findsOneWidget);
+    expect(find.byType(VfdDisplay), findsNothing);
+
+    // Close via top arrow
+    await tester.tap(find.byKey(const ValueKey('full_transactions_back_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(VfdDisplay), findsOneWidget);
+    expect(find.byKey(const ValueKey('full_transactions_view')), findsNothing);
+  });
 }
 
 class MockBudgetRepositoryWithSubcategory extends MockBudgetRepository {

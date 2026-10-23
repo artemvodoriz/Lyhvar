@@ -1988,9 +1988,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 alignment: Alignment.topCenter,
                 child: LayoutBuilder(
                   builder: (context, constraints) {
-                    final hasMoreThanSix = accountBalances.length > 6;
-                    final displayedAccounts = (hasMoreThanSix && !_isAccountsExpanded)
-                        ? accountBalances.sublist(0, 6)
+                    final hasMoreThanThree = accountBalances.length > 3;
+                    final displayedAccounts = (hasMoreThanThree && !_isAccountsExpanded)
+                        ? accountBalances.sublist(0, 3)
                         : accountBalances;
 
                     final cardWidth = (constraints.maxWidth - 16) / 3;
@@ -2120,7 +2120,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       ],
                     ],
                   ),
-                  if (accountBalances.length > 6)
+                  if (accountBalances.length > 3)
                     InkWell(
                       key: const ValueKey('toggle_accounts_expansion_button'),
                       onTap: () {

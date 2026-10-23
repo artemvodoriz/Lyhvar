@@ -327,7 +327,7 @@ void main() {
     expect(find.text('Харчові та побутові продукти'), findsNothing);
   });
 
-  testWidgets('Accounts grid shows max 6 accounts initially and expands via flat arrow when > 6', (WidgetTester tester) async {
+  testWidgets('Accounts grid shows max 3 accounts initially and expands via flat arrow when > 3', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(800, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -339,9 +339,10 @@ void main() {
 
     expect(find.byKey(const ValueKey('accounts_summary_section')), findsOneWidget);
 
-    // Initial state: first 6 visible, 7th hidden
+    // Initial state: first 3 visible, 4th through 7th hidden
     expect(find.text('Рахунок 1'), findsOneWidget);
-    expect(find.text('Рахунок 6'), findsOneWidget);
+    expect(find.text('Рахунок 3'), findsOneWidget);
+    expect(find.text('Рахунок 4'), findsNothing);
     expect(find.text('Рахунок 7'), findsNothing);
     expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
 
@@ -349,7 +350,8 @@ void main() {
     await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
     await tester.pumpAndSettle();
 
-    // Expanded state: 7th visible, arrow points up
+    // Expanded state: 4th and 7th visible, arrow points up
+    expect(find.text('Рахунок 4'), findsOneWidget);
     expect(find.text('Рахунок 7'), findsOneWidget);
     expect(find.byIcon(Icons.keyboard_arrow_up), findsOneWidget);
 
@@ -357,6 +359,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
     await tester.pumpAndSettle();
 
+    expect(find.text('Рахунок 4'), findsNothing);
     expect(find.text('Рахунок 7'), findsNothing);
     expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
   });

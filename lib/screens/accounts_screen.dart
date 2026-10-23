@@ -12,18 +12,20 @@ import '../widgets/icon_picker_dialog.dart';
 class AccountsScreen extends StatefulWidget {
   final IBudgetRepository repository;
   final String? currentMonthId;
+  final bool isEmbedded;
 
   const AccountsScreen({
     super.key,
     required this.repository,
     this.currentMonthId,
+    this.isEmbedded = false,
   });
 
   @override
-  State<AccountsScreen> createState() => _AccountsScreenState();
+  State<AccountsScreen> createState() => AccountsScreenState();
 }
 
-class _AccountsScreenState extends State<AccountsScreen> {
+class AccountsScreenState extends State<AccountsScreen> {
   List<AccountModel> _accounts = [];
   Map<String, double> _currentMonthBalances = {};
   String? _effectiveMonthId;
@@ -770,9 +772,88 @@ class _AccountsScreenState extends State<AccountsScreen> {
     );
   }
 
+  void showAddAccountDialog() => _showAddAccountDialog();
+
+  Widget _buildBody(bool isSearching) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: TextField(
+            onChanged: (val) => setState(() => _searchQuery = val),
+            decoration: InputDecoration(
+              hintText: 'Пошук рахунку чи валюти...',
+              prefixIcon: const Icon(Icons.search),
+              filled: true,
+              fillColor: const Color(0xFF1E293B),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide.none,
+              ),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            ),
+          ),
+        ),
+        if (!isSearching && _accounts.isNotEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 2.0),
+            child: Row(
+              children: [
+                Icon(Icons.info_outline, size: 14, color: Colors.white54),
+                SizedBox(width: 6),
+                Text(
+                  'Тягніть за ручку ⋮⋮ для зміни порядку рахунків',
+                  style: TextStyle(fontSize: 12, color: Colors.white54),
+                ),
+              ],
+            ),
+          ),
+        const SizedBox(height: 6),
+        Expanded(
+          child: _isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : _filteredAccounts.isEmpty
+                  ? const Center(
+                      child: Text(
+                        'Рахунків не знайдено',
+                        style: TextStyle(color: Colors.white54),
+                      ),
+                    )
+                  : isSearching
+                      ? ListView.separated(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                          itemCount: _filteredAccounts.length,
+                          separatorBuilder: (_, __) => const SizedBox(height: 8),
+                          itemBuilder: (context, index) {
+                            final acc = _filteredAccounts[index];
+                            return _buildAccountCard(acc, index, isReorderable: false);
+                          },
+                        )
+                      : ReorderableListView.builder(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                          itemCount: _accounts.length,
+                          onReorder: _onReorder,
+                          buildDefaultDragHandles: false,
+                          itemBuilder: (context, index) {
+                            final acc = _accounts[index];
+                            return _buildAccountCard(acc, index, isReorderable: true);
+                          },
+                        ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isSearching = _searchQuery.trim().isNotEmpty;
+
+    if (widget.isEmbedded) {
+      return Material(
+        color: Colors.transparent,
+        child: _buildBody(isSearching),
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -785,73 +866,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: TextField(
-              onChanged: (val) => setState(() => _searchQuery = val),
-              decoration: InputDecoration(
-                hintText: 'Пошук рахунку чи валюти...',
-                prefixIcon: const Icon(Icons.search),
-                filled: true,
-                fillColor: const Color(0xFF1E293B),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              ),
-            ),
-          ),
-          if (!isSearching && _accounts.isNotEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 2.0),
-              child: Row(
-                children: [
-                  Icon(Icons.info_outline, size: 14, color: Colors.white54),
-                  SizedBox(width: 6),
-                  Text(
-                    'Тягніть за ручку ⋮⋮ для зміни порядку рахунків',
-                    style: TextStyle(fontSize: 12, color: Colors.white54),
-                  ),
-                ],
-              ),
-            ),
-          const SizedBox(height: 6),
-          Expanded(
-            child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : _filteredAccounts.isEmpty
-                    ? const Center(
-                        child: Text(
-                          'Рахунків не знайдено',
-                          style: TextStyle(color: Colors.white54),
-                        ),
-                      )
-                    : isSearching
-                        ? ListView.separated(
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                            itemCount: _filteredAccounts.length,
-                            separatorBuilder: (_, __) => const SizedBox(height: 8),
-                            itemBuilder: (context, index) {
-                              final acc = _filteredAccounts[index];
-                              return _buildAccountCard(acc, index, isReorderable: false);
-                            },
-                          )
-                        : ReorderableListView.builder(
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                            itemCount: _accounts.length,
-                            onReorder: _onReorder,
-                            buildDefaultDragHandles: false,
-                            itemBuilder: (context, index) {
-                              final acc = _accounts[index];
-                              return _buildAccountCard(acc, index, isReorderable: true);
-                            },
-                          ),
-          ),
-        ],
-      ),
+      body: _buildBody(isSearching),
       bottomNavigationBar: SafeArea(
         child: Container(
           height: 76,

@@ -29,6 +29,8 @@ enum AppShellMode {
   editTransaction,
   transferStep1,
   transferStep2,
+  accounts,
+  categories,
 }
 
 class _AccountDisplayItem {
@@ -80,6 +82,9 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin {
   AppShellMode _shellMode = AppShellMode.home;
+  final GlobalKey<AccountsScreenState> _accountsScreenKey = GlobalKey<AccountsScreenState>();
+  final GlobalKey<CategoriesScreenState> _categoriesScreenKey = GlobalKey<CategoriesScreenState>();
+  bool _categoriesIsIncome = false;
 
   List<String> _availableMonths = [];
   String _selectedMonthId = '2026-10';
@@ -645,6 +650,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   void _cancelToHome() {
+    final wasAccountsOrCategories =
+        _shellMode == AppShellMode.accounts || _shellMode == AppShellMode.categories;
     setState(() {
       _shellMode = AppShellMode.home;
       _editingTx = null;
@@ -653,6 +660,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       _editingTransferIndex = null;
       _animateVfdRoll = true;
     });
+    if (wasAccountsOrCategories) {
+      _loadMonthData(_selectedMonthId);
+    }
   }
 
   Future<void> _saveTransaction() async {
@@ -1765,6 +1775,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         currentVfdValue = _toAmountString;
         sublineWidget = _buildTransferStep2Subline();
         break;
+
+      case AppShellMode.accounts:
+      case AppShellMode.categories:
+        currentAccentColor = const Color(0xFF6366F1);
+        currentVfdValue = 0.0;
+        sublineWidget = const SizedBox.shrink();
+        break;
     }
 
     return Padding(
@@ -1924,6 +1941,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           onSubmit: _saveTransfer,
           showActionButton: false,
         );
+
+      case AppShellMode.accounts:
+      case AppShellMode.categories:
+        return const SizedBox.shrink();
     }
   }
 
@@ -1997,17 +2018,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         return Material(
                           color: Colors.transparent,
                           child: InkWell(
-                            onTap: () async {
-                              await Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (ctx) => AccountsScreen(
-                                    repository: widget.repository,
-                                    currentMonthId: _selectedMonthId,
-                                  ),
-                                ),
-                              );
-                              _loadMonthData(_selectedMonthId);
+                            onTap: () {
+                              setState(() {
+                                _shellMode = AppShellMode.accounts;
+                              });
                             },
                             borderRadius: BorderRadius.circular(10),
                             child: Container(
@@ -2576,30 +2590,19 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             IconButton(
               icon: const Icon(Icons.account_balance_outlined),
               tooltip: 'Керування рахунками',
-              onPressed: () async {
-                await Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (ctx) => AccountsScreen(
-                      repository: widget.repository,
-                      currentMonthId: _selectedMonthId,
-                    ),
-                  ),
-                );
-                _loadMonthData(_selectedMonthId);
+              onPressed: () {
+                setState(() {
+                  _shellMode = AppShellMode.accounts;
+                });
               },
             ),
             IconButton(
               icon: const Icon(Icons.category_outlined),
               tooltip: 'Керування категоріями та рефакторинг',
-              onPressed: () async {
-                await Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (ctx) => CategoriesScreen(repository: widget.repository),
-                  ),
-                );
-                _loadMonthData(_selectedMonthId);
+              onPressed: () {
+                setState(() {
+                  _shellMode = AppShellMode.categories;
+                });
               },
             ),
             IconButton(
@@ -2703,6 +2706,92 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               ),
           ],
         );
+
+      case AppShellMode.accounts:
+        return AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: _cancelToHome,
+          ),
+          title: const Text('Керування рахунками'),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.add_circle_outline),
+              tooltip: 'Додати рахунок',
+              onPressed: () => _accountsScreenKey.currentState?.showAddAccountDialog(),
+            ),
+          ],
+        );
+
+      case AppShellMode.categories:
+        return AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: _cancelToHome,
+          ),
+          title: const Text('Категорії'),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.add_circle_outline),
+              tooltip: _categoriesIsIncome ? 'Додати категорію прибутку' : 'Додати категорію витрат',
+              onPressed: () => _categoriesScreenKey.currentState?.showAddCategoryDialog(
+                isIncomeDefault: _categoriesIsIncome,
+              ),
+            ),
+          ],
+        );
+    }
+  }
+
+  Widget _buildMainBody(MonthlyBudget budget) {
+    switch (_shellMode) {
+      case AppShellMode.accounts:
+        return AccountsScreen(
+          key: _accountsScreenKey,
+          repository: widget.repository,
+          currentMonthId: _selectedMonthId,
+          isEmbedded: true,
+        );
+
+      case AppShellMode.categories:
+        return CategoriesScreen(
+          key: _categoriesScreenKey,
+          repository: widget.repository,
+          isEmbedded: true,
+          onTabChanged: (isIncome) {
+            if (_categoriesIsIncome != isIncome && mounted) {
+              setState(() {
+                _categoriesIsIncome = isIncome;
+              });
+            }
+          },
+        );
+
+      case AppShellMode.home:
+      case AppShellMode.addExpense:
+      case AppShellMode.addIncome:
+      case AppShellMode.editTransaction:
+      case AppShellMode.transferStep1:
+      case AppShellMode.transferStep2:
+        return Column(
+          key: const ValueKey('home_core_flow'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Fixed Top Section (Date Bar & Big VFD Card)
+            _buildPersistentDateBar(),
+            const SizedBox(height: 6),
+            _buildPersistentVfdCard(budget),
+            const SizedBox(height: 6),
+
+            // Swappable Bottom Section (Feed vs Input Panel)
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 250),
+                child: _buildCurrentBottomView(budget),
+              ),
+            ),
+          ],
+        );
     }
   }
 
@@ -2727,23 +2816,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             ? const Center(child: CircularProgressIndicator())
             : (_initErrorMessage != null || budget == null)
                 ? _buildEmptyOrErrorView()
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Fixed Top Section (Date Bar & Big VFD Card)
-                      _buildPersistentDateBar(),
-                      const SizedBox(height: 6),
-                      _buildPersistentVfdCard(budget),
-                      const SizedBox(height: 6),
-
-                      // Swappable Bottom Section (Feed vs Input Panel)
-                      Expanded(
-                        child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 250),
-                          child: _buildCurrentBottomView(budget),
-                        ),
-                      ),
-                    ],
+                : AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 250),
+                    child: _buildMainBody(budget),
                   ),
         bottomNavigationBar: (_isLoading || _initErrorMessage != null || budget == null)
             ? null
@@ -2789,6 +2864,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       canSaveTransfer: canSaveTransfer,
       isEditingTransfer: isEditingTransfer,
       onSaveTransfer: canSaveTransfer ? _saveTransfer : null,
+      onAddAccount: () => _accountsScreenKey.currentState?.showAddAccountDialog(),
+      onAddCategory: () => _categoriesScreenKey.currentState?.showAddCategoryDialog(
+        isIncomeDefault: _categoriesIsIncome,
+      ),
+      categoriesIsIncome: _categoriesIsIncome,
     );
   }
 }
@@ -2798,6 +2878,8 @@ enum _BarTarget {
   expense,
   income,
   transfer,
+  accounts,
+  categories,
 }
 
 class _PersistentAnimatedBottomBar extends StatefulWidget {
@@ -2815,6 +2897,9 @@ class _PersistentAnimatedBottomBar extends StatefulWidget {
   final bool canSaveTransfer;
   final bool isEditingTransfer;
   final VoidCallback? onSaveTransfer;
+  final VoidCallback? onAddAccount;
+  final VoidCallback? onAddCategory;
+  final bool categoriesIsIncome;
 
   const _PersistentAnimatedBottomBar({
     Key? key,
@@ -2832,6 +2917,9 @@ class _PersistentAnimatedBottomBar extends StatefulWidget {
     required this.canSaveTransfer,
     required this.isEditingTransfer,
     required this.onSaveTransfer,
+    this.onAddAccount,
+    this.onAddCategory,
+    this.categoriesIsIncome = false,
   }) : super(key: key);
 
   @override
@@ -2839,8 +2927,9 @@ class _PersistentAnimatedBottomBar extends StatefulWidget {
 }
 
 class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomBar>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final AnimationController _controller;
+  late final AnimationController _categoryTabController;
   _BarTarget _currentTarget = _BarTarget.home;
   _BarTarget _animatingTarget = _BarTarget.home;
 
@@ -2857,6 +2946,10 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
       case AppShellMode.transferStep1:
       case AppShellMode.transferStep2:
         return _BarTarget.transfer;
+      case AppShellMode.accounts:
+        return _BarTarget.accounts;
+      case AppShellMode.categories:
+        return _BarTarget.categories;
     }
   }
 
@@ -2873,6 +2966,15 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
       _controller.value = 1.0;
     }
     _controller.addListener(() {
+      setState(() {});
+    });
+
+    _categoryTabController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 250),
+      value: widget.categoriesIsIncome ? 1.0 : 0.0,
+    );
+    _categoryTabController.addListener(() {
       setState(() {});
     });
   }
@@ -2903,10 +3005,19 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
         setState(() {});
       }
     }
+
+    if (widget.categoriesIsIncome != oldWidget.categoriesIsIncome) {
+      if (widget.categoriesIsIncome) {
+        _categoryTabController.forward();
+      } else {
+        _categoryTabController.reverse();
+      }
+    }
   }
 
   @override
   void dispose() {
+    _categoryTabController.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -2920,6 +3031,7 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
     required Color textColor,
     IconData? trailingIcon,
     bool crossfadeStep1 = false,
+    bool animateContentChanges = false,
   }) {
     if (!isActive || textProgress <= 0.0) {
       return Icon(
@@ -2967,7 +3079,8 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
       );
     }
 
-    return Row(
+    final content = Row(
+      key: ValueKey('$icon-$label'),
       mainAxisAlignment: MainAxisAlignment.center,
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -3003,6 +3116,20 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
         ],
       ],
     );
+
+    if (animateContentChanges && textProgress >= 0.95) {
+      return AnimatedSwitcher(
+        duration: const Duration(milliseconds: 220),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (child, animation) {
+          return FadeTransition(opacity: animation, child: child);
+        },
+        child: content,
+      );
+    }
+
+    return content;
   }
 
   @override
@@ -3078,6 +3205,8 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
             gap2 = gapSize;
             break;
           case _BarTarget.expense:
+          case _BarTarget.accounts:
+          case _BarTarget.categories:
             expenseW = ui.lerpDouble(homeExpenseW, totalW, widthProgress)!;
             incomeW = ui.lerpDouble(homeIncomeW, 0.0, widthProgress)!;
             transferW = ui.lerpDouble(homeTransferW, 0.0, widthProgress)!;
@@ -3116,7 +3245,15 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
         );
         final fullPillRadius = BorderRadius.circular(28);
 
-        final expenseRadius = _animatingTarget == _BarTarget.expense
+        final isHome = _currentTarget == _BarTarget.home && _animatingTarget == _BarTarget.home;
+        final isExpenseActive = _animatingTarget == _BarTarget.expense;
+        final isIncomeActive = _animatingTarget == _BarTarget.income;
+        final isTransferActive = _animatingTarget == _BarTarget.transfer;
+        final isAccountsActive = _animatingTarget == _BarTarget.accounts;
+        final isCategoriesActive = _animatingTarget == _BarTarget.categories;
+        final isLeftActive = isExpenseActive || isAccountsActive || isCategoriesActive;
+
+        final expenseRadius = isLeftActive
             ? BorderRadius.lerp(expenseDockedRadius, fullPillRadius, radiusProgress)!
             : expenseDockedRadius;
 
@@ -3128,11 +3265,6 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
             ? BorderRadius.lerp(transferDockedRadius, fullPillRadius, radiusProgress)!
             : transferDockedRadius;
 
-        final isHome = _currentTarget == _BarTarget.home && _animatingTarget == _BarTarget.home;
-        final isExpenseActive = _animatingTarget == _BarTarget.expense;
-        final isIncomeActive = _animatingTarget == _BarTarget.income;
-        final isTransferActive = _animatingTarget == _BarTarget.transfer;
-
         const expenseBaseColor = Color(0xFFEF4444);
         const incomeBaseColor = Color(0xFF10B981);
         const transferBaseColor = Color(0xFF2563EB);
@@ -3141,17 +3273,39 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
         // Dynamic colors & elevation for each button:
         // Inactive buttons always retain their full base color.
         // Active button smoothly interpolates its color during expansion if disabled.
-        final expenseTargetBg = widget.canSubmitTx ? expenseBaseColor : disabledColor;
-        final expenseTargetFg = widget.canSubmitTx ? Colors.white : Colors.white38;
-        final expenseBgColor = isExpenseActive
+        final Color expenseTargetBg;
+        final Color expenseTargetFg;
+        final double expenseElevation;
+
+        if (isAccountsActive) {
+          expenseTargetBg = const Color(0xFFF97316);
+          expenseTargetFg = Colors.white;
+          expenseElevation = 3.0;
+        } else if (isCategoriesActive) {
+          final categoryTabProgress = Curves.easeInOutCubic.transform(_categoryTabController.value);
+          expenseTargetBg = Color.lerp(
+            const Color(0xFFEF4444),
+            const Color(0xFF10B981),
+            categoryTabProgress,
+          )!;
+          expenseTargetFg = Colors.white;
+          expenseElevation = 3.0;
+        } else if (isExpenseActive) {
+          expenseTargetBg = widget.canSubmitTx ? expenseBaseColor : disabledColor;
+          expenseTargetFg = widget.canSubmitTx ? Colors.white : Colors.white38;
+          expenseElevation = ui.lerpDouble(3.0, (widget.canSubmitTx ? 3.0 : 0.0), colorProgress)!;
+        } else {
+          expenseTargetBg = expenseBaseColor;
+          expenseTargetFg = Colors.white;
+          expenseElevation = 3.0;
+        }
+
+        final expenseBgColor = isLeftActive
             ? Color.lerp(expenseBaseColor, expenseTargetBg, colorProgress)!
             : expenseBaseColor;
-        final expenseFgColor = isExpenseActive
+        final expenseFgColor = isLeftActive
             ? Color.lerp(Colors.white, expenseTargetFg, colorProgress)!
             : Colors.white;
-        final expenseElevation = isExpenseActive
-            ? ui.lerpDouble(3.0, (widget.canSubmitTx ? 3.0 : 0.0), colorProgress)!
-            : 3.0;
 
         final incomeTargetBg = widget.canSubmitTx ? incomeBaseColor : disabledColor;
         final incomeTargetFg = widget.canSubmitTx ? Colors.white : Colors.white38;
@@ -3184,19 +3338,48 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
             ? ui.lerpDouble(3.0, (canProceedTransfer ? 3.0 : 0.0), colorProgress)!
             : 3.0;
 
+        final IconData leftIcon;
+        final String leftLabel;
+
+        if (isAccountsActive) {
+          leftIcon = Icons.add_circle_outline;
+          leftLabel = 'Додати рахунок';
+        } else if (isCategoriesActive) {
+          leftIcon = widget.categoriesIsIncome
+              ? Icons.add_circle_outline
+              : Icons.remove_circle_outline;
+          leftLabel = widget.categoriesIsIncome ? 'Створити прибуток' : 'Створити витрату';
+        } else {
+          leftIcon = Icons.remove_circle_outline;
+          leftLabel = widget.isEditingTx ? 'Зберегти зміни' : 'Записати витрату';
+        }
+
+        final VoidCallback? leftOnPressed;
+        if (isHome) {
+          leftOnPressed = widget.onAddExpense;
+        } else if (isAccountsActive) {
+          leftOnPressed = widget.onAddAccount;
+        } else if (isCategoriesActive) {
+          leftOnPressed = widget.onAddCategory;
+        } else if (isExpenseActive) {
+          leftOnPressed = widget.onSaveExpense;
+        } else {
+          leftOnPressed = null;
+        }
+
         return Row(
           key: const ValueKey('persistent_bottom_bar_row'),
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // 1. EXPENSE BUTTON
+            // 1. EXPENSE / LEFT BUTTON
             SizedBox(
               width: expenseW,
               child: expenseW < 1.0
                   ? const SizedBox.shrink()
                   : Opacity(
-                      opacity: isExpenseActive ? 1.0 : inactiveOpacity,
+                      opacity: isLeftActive ? 1.0 : inactiveOpacity,
                       child: IgnorePointer(
-                        ignoring: !isHome && !isExpenseActive,
+                        ignoring: !isHome && !isLeftActive,
                         child: Tooltip(
                           message: isHome ? 'Додати витрату' : '',
                           child: ElevatedButton(
@@ -3211,9 +3394,7 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
                               shape: RoundedRectangleBorder(borderRadius: expenseRadius),
                               elevation: expenseElevation,
                             ),
-                            onPressed: isHome
-                                ? widget.onAddExpense
-                                : (isExpenseActive ? widget.onSaveExpense : null),
+                            onPressed: leftOnPressed,
                             child: ClipRect(
                               child: OverflowBox(
                                 minWidth: 0,
@@ -3222,12 +3403,13 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
                                 maxHeight: 56,
                                 alignment: Alignment.center,
                                 child: _buildButtonContent(
-                                  isActive: isExpenseActive,
+                                  isActive: isLeftActive,
                                   textProgress: textProgress,
-                                  icon: Icons.remove_circle_outline,
-                                  label: widget.isEditingTx ? 'Зберегти зміни' : 'Записати витрату',
+                                  icon: leftIcon,
+                                  label: leftLabel,
                                   iconColor: expenseFgColor,
                                   textColor: expenseFgColor,
+                                  animateContentChanges: isCategoriesActive,
                                 ),
                               ),
                             ),

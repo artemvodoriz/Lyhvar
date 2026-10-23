@@ -556,6 +556,91 @@ void main() {
     expect(find.widgetWithIcon(ElevatedButton, Icons.add_circle_outline), findsOneWidget);
     expect(find.widgetWithIcon(ElevatedButton, Icons.sync_alt), findsOneWidget);
   });
+
+  testWidgets('Accounts and Categories transitions smoothly inside shell and morphs bottom button', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = MockBudgetRepository();
+    await tester.pumpWidget(LyhvarApp(repository: repo));
+    await tester.pump();
+    await tester.pump();
+
+    // 1. Enter Accounts mode via AppBar action
+    await tester.tap(find.byIcon(Icons.account_balance_outlined));
+    await tester.pumpAndSettle();
+
+    // Verify AccountsScreen is embedded (AppBar title 'Керування рахунками')
+    expect(find.text('Керування рахунками'), findsOneWidget);
+    expect(find.text('Додати рахунок'), findsOneWidget);
+
+    // Verify bottom button has morphed to Orange (0xFFF97316) and full width
+    final orangeBtnFinder = find.widgetWithText(ElevatedButton, 'Додати рахунок');
+    expect(orangeBtnFinder, findsOneWidget);
+    final orangeBtn = tester.widget<ElevatedButton>(orangeBtnFinder);
+    expect(orangeBtn.style?.backgroundColor?.resolve({}), const Color(0xFFF97316));
+
+    // Tap back to Home
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Лихвар'), findsOneWidget);
+    expect(find.text('Додати рахунок'), findsNothing);
+
+    // 2. Enter Categories mode via AppBar action
+    await tester.tap(find.byIcon(Icons.category_outlined));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Категорії'), findsOneWidget);
+    expect(find.text('Створити витрату'), findsOneWidget);
+
+    // Button is Red (0xFFEF4444) for expenses tab
+    final catBtnFinder = find.widgetWithText(ElevatedButton, 'Створити витрату');
+    expect(catBtnFinder, findsOneWidget);
+    final catBtn = tester.widget<ElevatedButton>(catBtnFinder);
+    expect(catBtn.style?.backgroundColor?.resolve({}), const Color(0xFFEF4444));
+
+    // Switch to Income tab in embedded CategoriesScreen
+    await tester.tap(find.textContaining('Прибутки'));
+    await tester.pump(); // Dispatches the tap gesture
+    await tester.pump(const Duration(milliseconds: 125)); // Advances animation halfway (125ms / 250ms)
+
+    // Halfway through: color is smoothly interpolated (between Red and Green)
+    final midBtn = tester.widget<ElevatedButton>(find.byType(ElevatedButton).first);
+    final midColor = midBtn.style?.backgroundColor?.resolve({}) as Color;
+    expect(midColor.red, lessThan(0xEF));
+    expect(midColor.green, greaterThan(0x44));
+
+    await tester.pumpAndSettle();
+
+    expect(find.text('Створити прибуток'), findsOneWidget);
+    final incomeCatBtn = tester.widget<ElevatedButton>(find.widgetWithText(ElevatedButton, 'Створити прибуток'));
+    expect(incomeCatBtn.style?.backgroundColor?.resolve({}), const Color(0xFF10B981));
+
+    // Switch back to Expense tab
+    await tester.tap(find.textContaining('Витрати'));
+    await tester.pump(); // Dispatches tap
+    await tester.pump(const Duration(milliseconds: 125)); // Advances reverse animation halfway
+
+    final backMidBtn = tester.widget<ElevatedButton>(find.byType(ElevatedButton).first);
+    final backMidColor = backMidBtn.style?.backgroundColor?.resolve({}) as Color;
+    expect(backMidColor.red, greaterThan(0x10));
+    expect(backMidColor.green, lessThan(0xB9));
+
+    await tester.pumpAndSettle();
+    expect(find.text('Створити витрату'), findsOneWidget);
+    final expenseCatBtn = tester.widget<ElevatedButton>(find.widgetWithText(ElevatedButton, 'Створити витрату'));
+    expect(expenseCatBtn.style?.backgroundColor?.resolve({}), const Color(0xFFEF4444));
+
+    // Tap back to Home
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Лихвар'), findsOneWidget);
+    expect(find.text('Створити прибуток'), findsNothing);
+  });
 }
 
 class MockBudgetRepositoryWithSubcategory extends MockBudgetRepository {

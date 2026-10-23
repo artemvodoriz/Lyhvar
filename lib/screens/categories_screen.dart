@@ -9,14 +9,21 @@ import '../widgets/icon_picker_dialog.dart';
 /// Screen for managing categories, subcategories, custom icons, color palettes, and refactoring history.
 class CategoriesScreen extends StatefulWidget {
   final IBudgetRepository repository;
+  final bool isEmbedded;
+  final ValueChanged<bool>? onTabChanged;
 
-  const CategoriesScreen({super.key, required this.repository});
+  const CategoriesScreen({
+    super.key,
+    required this.repository,
+    this.isEmbedded = false,
+    this.onTabChanged,
+  });
 
   @override
-  State<CategoriesScreen> createState() => _CategoriesScreenState();
+  State<CategoriesScreen> createState() => CategoriesScreenState();
 }
 
-class _CategoriesScreenState extends State<CategoriesScreen> with SingleTickerProviderStateMixin {
+class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerProviderStateMixin {
   late final TabController _tabController;
   List<CategoryModel> _categories = [];
   String _searchQuery = '';
@@ -27,7 +34,12 @@ class _CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPr
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
     _tabController.addListener(() {
-      if (mounted) setState(() {});
+      if (mounted) {
+        setState(() {});
+        if (!_tabController.indexIsChanging) {
+          widget.onTabChanged?.call(_tabController.index == 1);
+        }
+      }
     });
     _loadCategories();
   }
@@ -1069,69 +1081,162 @@ class _CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPr
     await widget.repository.reorderCategories(_categories);
   }
 
+  void showAddCategoryDialog({bool? isIncomeDefault}) {
+    _showAddCategoryDialog(isIncomeDefault: isIncomeDefault ?? _isIncomeTab);
+  }
+
+  Widget _buildTabBarWidget(int expenseCount, int incomeCount) {
+    return Container(
+      margin: EdgeInsets.fromLTRB(16, widget.isEmbedded ? 8 : 0, 16, 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0F172A),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white12),
+      ),
+      child: TabBar(
+        controller: _tabController,
+        onTap: (index) {
+          widget.onTabChanged?.call(index == 1);
+        },
+        indicatorSize: TabBarIndicatorSize.tab,
+        dividerColor: Colors.transparent,
+        indicator: BoxDecoration(
+          color: _tabController.index == 0
+              ? const Color(0xFFEF4444).withOpacity(0.18)
+              : const Color(0xFF10B981).withOpacity(0.18),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: _tabController.index == 0
+                ? const Color(0xFFEF4444)
+                : const Color(0xFF10B981),
+            width: 1.5,
+          ),
+        ),
+        labelColor: Colors.white,
+        unselectedLabelColor: Colors.white60,
+        labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+        tabs: [
+          Tab(
+            height: 38,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.arrow_downward, size: 15, color: Color(0xFFEF4444)),
+                const SizedBox(width: 8),
+                Text('Витрати ($expenseCount)'),
+              ],
+            ),
+          ),
+          Tab(
+            height: 38,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.arrow_upward, size: 15, color: Color(0xFF10B981)),
+                const SizedBox(width: 8),
+                Text('Прибутки ($incomeCount)'),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBody(bool isSearching) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: TextField(
+            onChanged: (val) => setState(() => _searchQuery = val),
+            decoration: InputDecoration(
+              hintText: _isIncomeTab ? 'Пошук категорій прибутку...' : 'Пошук категорій витрат...',
+              prefixIcon: const Icon(Icons.search),
+              filled: true,
+              fillColor: const Color(0xFF1E293B),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide.none,
+              ),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            ),
+          ),
+        ),
+        if (!isSearching && _currentTabCategories.isNotEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 2.0),
+            child: Row(
+              children: [
+                Icon(Icons.info_outline, size: 14, color: Colors.white54),
+                SizedBox(width: 6),
+                Text(
+                  'Тягніть за ручку ⋮⋮ для зміни порядку категорій',
+                  style: TextStyle(fontSize: 12, color: Colors.white54),
+                ),
+              ],
+            ),
+          ),
+        const SizedBox(height: 6),
+        Expanded(
+          child: _isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : _filteredCategories.isEmpty
+                  ? Center(
+                      child: Text(
+                        _isIncomeTab ? 'Категорій прибутків не знайдено' : 'Категорій витрат не знайдено',
+                        style: const TextStyle(color: Colors.white54),
+                      ),
+                    )
+                  : isSearching
+                      ? ListView.separated(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                          itemCount: _filteredCategories.length,
+                          separatorBuilder: (_, __) => const SizedBox(height: 8),
+                          itemBuilder: (context, index) {
+                            final cat = _filteredCategories[index];
+                            return _buildCategoryCard(cat, index, isReorderable: false);
+                          },
+                        )
+                      : ReorderableListView.builder(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                          itemCount: _currentTabCategories.length,
+                          onReorder: _onReorder,
+                          buildDefaultDragHandles: false,
+                          itemBuilder: (context, index) {
+                            final cat = _currentTabCategories[index];
+                            return _buildCategoryCard(cat, index, isReorderable: true);
+                          },
+                        ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isSearching = _searchQuery.trim().isNotEmpty;
     final expenseCount = _categories.where((c) => !c.isIncome).length;
     final incomeCount = _categories.where((c) => c.isIncome).length;
 
+    if (widget.isEmbedded) {
+      return Material(
+        color: Colors.transparent,
+        child: Column(
+          children: [
+            _buildTabBarWidget(expenseCount, incomeCount),
+            Expanded(child: _buildBody(isSearching)),
+          ],
+        ),
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Категорії'),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(50),
-          child: Container(
-            margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            decoration: BoxDecoration(
-              color: const Color(0xFF0F172A),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.white12),
-            ),
-            child: TabBar(
-              controller: _tabController,
-              indicatorSize: TabBarIndicatorSize.tab,
-              dividerColor: Colors.transparent,
-              indicator: BoxDecoration(
-                color: _tabController.index == 0
-                    ? const Color(0xFFEF4444).withOpacity(0.18)
-                    : const Color(0xFF10B981).withOpacity(0.18),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: _tabController.index == 0
-                      ? const Color(0xFFEF4444)
-                      : const Color(0xFF10B981),
-                  width: 1.5,
-                ),
-              ),
-              labelColor: Colors.white,
-              unselectedLabelColor: Colors.white60,
-              labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-              tabs: [
-                Tab(
-                  height: 38,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.arrow_downward, size: 15, color: Color(0xFFEF4444)),
-                      const SizedBox(width: 8),
-                      Text('Витрати ($expenseCount)'),
-                    ],
-                  ),
-                ),
-                Tab(
-                  height: 38,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.arrow_upward, size: 15, color: Color(0xFF10B981)),
-                      const SizedBox(width: 8),
-                      Text('Прибутки ($incomeCount)'),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
+          child: _buildTabBarWidget(expenseCount, incomeCount),
         ),
         actions: [
           IconButton(
@@ -1141,73 +1246,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPr
           ),
         ],
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: TextField(
-              onChanged: (val) => setState(() => _searchQuery = val),
-              decoration: InputDecoration(
-                hintText: _isIncomeTab ? 'Пошук категорій прибутку...' : 'Пошук категорій витрат...',
-                prefixIcon: const Icon(Icons.search),
-                filled: true,
-                fillColor: const Color(0xFF1E293B),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              ),
-            ),
-          ),
-          if (!isSearching && _currentTabCategories.isNotEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 2.0),
-              child: Row(
-                children: [
-                  Icon(Icons.info_outline, size: 14, color: Colors.white54),
-                  SizedBox(width: 6),
-                  Text(
-                    'Тягніть за ручку ⋮⋮ для зміни порядку категорій',
-                    style: TextStyle(fontSize: 12, color: Colors.white54),
-                  ),
-                ],
-              ),
-            ),
-          const SizedBox(height: 6),
-          Expanded(
-            child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : _filteredCategories.isEmpty
-                    ? Center(
-                        child: Text(
-                          _isIncomeTab ? 'Категорій прибутків не знайдено' : 'Категорій витрат не знайдено',
-                          style: const TextStyle(color: Colors.white54),
-                        ),
-                      )
-                    : isSearching
-                        ? ListView.separated(
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                            itemCount: _filteredCategories.length,
-                            separatorBuilder: (_, __) => const SizedBox(height: 8),
-                            itemBuilder: (context, index) {
-                              final cat = _filteredCategories[index];
-                              return _buildCategoryCard(cat, index, isReorderable: false);
-                            },
-                          )
-                        : ReorderableListView.builder(
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                            itemCount: _currentTabCategories.length,
-                            onReorder: _onReorder,
-                            buildDefaultDragHandles: false,
-                            itemBuilder: (context, index) {
-                              final cat = _currentTabCategories[index];
-                              return _buildCategoryCard(cat, index, isReorderable: true);
-                            },
-                          ),
-          ),
-        ],
-      ),
+      body: _buildBody(isSearching),
       bottomNavigationBar: SafeArea(
         child: Container(
           height: 76,
@@ -1218,33 +1257,53 @@ class _CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPr
           child: SizedBox(
             width: double.infinity,
             height: 56,
-            child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _isIncomeTab ? const Color(0xFF10B981) : const Color(0xFFEF4444),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-                elevation: 3,
-              ),
-              onPressed: () => _showAddCategoryDialog(isIncomeDefault: _isIncomeTab),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    _isIncomeTab ? Icons.add_circle_outline : Icons.remove_circle_outline,
-                    size: 22,
-                    color: Colors.white,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    _isIncomeTab ? 'Створити прибуток' : 'Створити витрату',
-                    style: const TextStyle(
-                      fontSize: 17.5,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.3,
-                      color: Colors.white,
-                    ),
-                  ),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              curve: Curves.easeInOutCubic,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(28),
+                color: _isIncomeTab ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                boxShadow: const [
+                  BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2)),
                 ],
+              ),
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.transparent,
+                  shadowColor: Colors.transparent,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+                  elevation: 0,
+                ),
+                onPressed: () => _showAddCategoryDialog(isIncomeDefault: _isIncomeTab),
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 220),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder: (child, animation) =>
+                      FadeTransition(opacity: animation, child: child),
+                  child: Row(
+                    key: ValueKey(_isIncomeTab),
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        _isIncomeTab ? Icons.add_circle_outline : Icons.remove_circle_outline,
+                        size: 22,
+                        color: Colors.white,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        _isIncomeTab ? 'Створити прибуток' : 'Створити витрату',
+                        style: const TextStyle(
+                          fontSize: 17.5,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 0.3,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),

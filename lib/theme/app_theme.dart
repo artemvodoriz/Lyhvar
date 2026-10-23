@@ -34,7 +34,7 @@ class AppTheme {
       appBarTheme: const AppBarTheme(
         backgroundColor: darkBackground,
         elevation: 0,
-        centerTitle: false,
+        centerTitle: true,
         titleTextStyle: TextStyle(
           color: Colors.white,
           fontSize: 20,

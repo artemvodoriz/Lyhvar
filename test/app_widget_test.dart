@@ -704,6 +704,156 @@ void main() {
     expect(find.byType(VfdDisplay), findsOneWidget);
     expect(find.byKey(const ValueKey('full_transactions_view')), findsNothing);
   });
+
+  testWidgets('Add screen VFD display transitions to 0.00 default starting value rather than going blank', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = MockBudgetRepository();
+    await tester.pumpWidget(LyhvarApp(repository: repo));
+    await tester.pumpAndSettle();
+
+    // 1. Initial Home state has net balance displayed
+    expect(find.byType(RollingVfdDisplay), findsOneWidget);
+
+    // 2. Tap Add Expense button
+    final addExpenseBtn = find.widgetWithIcon(ElevatedButton, Icons.remove_circle_outline);
+    await tester.tap(addExpenseBtn);
+    await tester.pump(); // Start transition
+
+    // Advance animation partially (100ms)
+    await tester.pump(const Duration(milliseconds: 100));
+
+    // Finish animation
+    await tester.pumpAndSettle();
+
+    // Verify VFD displays 0.00 (contains lit '0' digits and dot)
+    final rollingDisplay = tester.widget<RollingVfdDisplay>(find.byType(RollingVfdDisplay));
+    expect(rollingDisplay.value, equals('0.00'));
+
+    // Check that '0' is rendered and visible (not an empty blank display)
+    expect(find.text('0'), findsWidgets);
+
+    // 3. Type '5' on numpad
+    await tester.tap(find.widgetWithText(InkWell, '5'));
+    await tester.pumpAndSettle();
+
+    final rollingDisplayAfter5 = tester.widget<RollingVfdDisplay>(find.byType(RollingVfdDisplay));
+    expect(rollingDisplayAfter5.value, equals('5'));
+
+    // 4. Tap Delete on numpad -> returns back to '0.00'
+    await tester.tap(find.byIcon(Icons.backspace_outlined));
+    await tester.pumpAndSettle();
+
+    final rollingDisplayAfterDelete = tester.widget<RollingVfdDisplay>(find.byType(RollingVfdDisplay));
+    expect(rollingDisplayAfterDelete.value, equals('0.00'));
+  });
+
+  testWidgets('Home subline displays income and expense amounts without +/- signs', (tester) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = MockBudgetRepository();
+    await tester.pumpWidget(LyhvarApp(repository: repo));
+    await tester.pumpAndSettle();
+
+    // Verify subline amounts are formatted without '+' or '-' prefixes
+    expect(find.text('0.00 €'), findsOneWidget);
+    expect(find.text('55.00 €'), findsOneWidget);
+    expect(find.text('+0.00 €'), findsNothing);
+    expect(find.text('-55.00 €'), findsNothing);
+    expect(find.text('--55.00 €'), findsNothing);
+  });
+
+  testWidgets('Tapping VFD display toggles between net profit and total EUR balance with subline unchanged', (tester) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = MockBudgetRepository();
+    await tester.pumpWidget(LyhvarApp(repository: repo));
+    await tester.pumpAndSettle();
+
+    // 1. Initial state displays net profit (-55.0)
+    final initialVfd = tester.widget<RollingVfdDisplay>(find.byType(RollingVfdDisplay));
+    expect(initialVfd.value, equals(-55.0));
+
+    // Verify subline is present
+    expect(find.text('55.00 €'), findsOneWidget);
+
+    // 2. Tap the VFD display card
+    await tester.tap(find.byKey(const ValueKey('persistent_vfd_card_touch_area')));
+    await tester.pumpAndSettle();
+
+    // 3. Main big number toggled to total EUR money across accounts (1000 + 50 - 55 = 995.0)
+    final toggledVfd = tester.widget<RollingVfdDisplay>(find.byType(RollingVfdDisplay));
+    expect(toggledVfd.value, equals(995.0));
+
+    // Lower values (subline) must NOT change
+    expect(find.text('55.00 €'), findsOneWidget);
+    expect(find.text('0.00 €'), findsOneWidget);
+
+    // 4. Tap again -> toggles back to net profit (-55.0)
+    await tester.tap(find.byKey(const ValueKey('persistent_vfd_card_touch_area')));
+    await tester.pumpAndSettle();
+
+    final revertedVfd = tester.widget<RollingVfdDisplay>(find.byType(RollingVfdDisplay));
+    expect(revertedVfd.value, equals(-55.0));
+    expect(find.text('55.00 €'), findsOneWidget);
+  });
+
+  testWidgets('Opened screens (Accounts, Categories, Add Transaction, Full Transactions) have centered titles', (tester) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = MockBudgetRepository();
+    await tester.pumpWidget(LyhvarApp(repository: repo));
+    await tester.pumpAndSettle();
+
+    // 1. Open Accounts screen -> verify AppBar centerTitle is true
+    await tester.tap(find.byIcon(Icons.account_balance_outlined));
+    await tester.pumpAndSettle();
+    final accountsAppBar = tester.widget<AppBar>(find.byType(AppBar));
+    expect(accountsAppBar.centerTitle, isTrue);
+
+    // Return to home
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+
+    // 2. Open Categories screen -> verify AppBar centerTitle is true
+    await tester.tap(find.byIcon(Icons.category_outlined));
+    await tester.pumpAndSettle();
+    final categoriesAppBar = tester.widget<AppBar>(find.byType(AppBar));
+    expect(categoriesAppBar.centerTitle, isTrue);
+
+    // Return to home
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+
+    // 3. Open Add Expense screen -> verify AppBar centerTitle is true
+    final addExpenseBtn = find.widgetWithIcon(ElevatedButton, Icons.remove_circle_outline);
+    await tester.tap(addExpenseBtn);
+    await tester.pumpAndSettle();
+    final addExpenseAppBar = tester.widget<AppBar>(find.byType(AppBar));
+    expect(addExpenseAppBar.centerTitle, isTrue);
+
+    // Return to home
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+
+    // 4. Open Full Transactions screen -> verify AppBar centerTitle is true
+    await tester.tap(find.byKey(const ValueKey('filter_all')));
+    await tester.pumpAndSettle();
+    final fullTxAppBar = tester.widget<AppBar>(find.byType(AppBar));
+    expect(fullTxAppBar.centerTitle, isTrue);
+  });
 }
 
 class MockBudgetRepositoryWithSubcategory extends MockBudgetRepository {

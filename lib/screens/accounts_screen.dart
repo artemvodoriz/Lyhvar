@@ -94,7 +94,7 @@ class AccountsScreenState extends State<AccountsScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
           backgroundColor: const Color(0xFF1E293B),
-          title: const Text('Новий рахунок'),
+          title: const Center(child: Text('Новий рахунок')),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -315,7 +315,7 @@ class AccountsScreenState extends State<AccountsScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
           backgroundColor: const Color(0xFF1E293B),
-          title: const Text('Редагувати рахунок'),
+          title: const Center(child: Text('Редагувати рахунок')),
           content: SingleChildScrollView(
             child: Form(
               key: formKey,
@@ -603,7 +603,7 @@ class AccountsScreenState extends State<AccountsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF1E293B),
-        title: const Text('Видалити рахунок?'),
+        title: const Center(child: Text('Видалити рахунок?')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -858,6 +858,7 @@ class AccountsScreenState extends State<AccountsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Керування рахунками'),
+        centerTitle: true,
         actions: [
           IconButton(
             icon: const Icon(Icons.add_circle_outline),

@@ -736,7 +736,7 @@ class _AddTransferScreenState extends State<AddTransferScreen>
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF1E293B),
-        title: const Text('Видалити трансфер?', style: TextStyle(color: Colors.white)),
+        title: const Center(child: Text('Видалити трансфер?', style: TextStyle(color: Colors.white))),
         content: const Text(
           'Цей запис трансферу буде видалено з файлу цього місяця. Залишки рахунків перерахуються відповідно.',
           style: TextStyle(color: Colors.white70),
@@ -803,6 +803,7 @@ class _AddTransferScreenState extends State<AddTransferScreen>
       child: Scaffold(
         backgroundColor: const Color(0xFF0F172A),
         appBar: AppBar(
+          centerTitle: true,
           title: Text(
             _isEditing
                 ? (_currentStep == 1 ? 'Редагувати трансфер (1/2)' : 'Редагувати трансфер (2/2)')

@@ -100,7 +100,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   // Transaction entry state
   bool _txIsExpense = true;
-  String _txAmountString = '';
+  String _txAmountString = '0.00';
   String _txAccount = '';
   String _txCategory = '';
   String _txSubcategory = '';
@@ -111,8 +111,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   // Transfer entry state
   String _fromAccount = '';
   String _toAccount = '';
-  String _fromAmountString = '';
-  String _toAmountString = '';
+  String _fromAmountString = '0.00';
+  String _toAmountString = '0.00';
   String _transferType = 'Трансфер коштів';
   final TextEditingController _transferNoteController = TextEditingController();
   TransferItem? _editingTransfer;
@@ -125,6 +125,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   bool _highlightCategory = false;
   bool _highlightType = false;
   bool _animateVfdRoll = true;
+  bool _showTotalBalanceOnVfd = false;
 
   String _selectedFilter = 'all';
   bool _isAccountsExpanded = false;
@@ -388,7 +389,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     context: context,
                     builder: (ctx) => AlertDialog(
                       backgroundColor: const Color(0xFF1E293B),
-                      title: const Text('Нова база даних', style: TextStyle(color: Colors.white)),
+                      title: const Center(child: Text('Нова база даних', style: TextStyle(color: Colors.white))),
                       content: const Text(
                         'Оберіть, де створити нову чисту папку з даними:',
                         style: TextStyle(color: Colors.white70),
@@ -562,7 +563,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       _returnShellMode = _shellMode;
       _shellMode = isExpense ? AppShellMode.addExpense : AppShellMode.addIncome;
       _txIsExpense = isExpense;
-      _txAmountString = '';
+      _txAmountString = '0.00';
       _txAccount = '';
       _txCategory = '';
       _txSubcategory = '';
@@ -609,8 +610,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       _shellMode = AppShellMode.transferStep1;
       _fromAccount = '';
       _toAccount = '';
-      _fromAmountString = '';
-      _toAmountString = '';
+      _fromAmountString = '0.00';
+      _toAmountString = '0.00';
       _transferType = 'Трансфер коштів';
       _transferNoteController.clear();
       _editingTransfer = null;
@@ -667,6 +668,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     setState(() {
       _shellMode = targetMode;
       _returnShellMode = AppShellMode.home;
+      _txAmountString = '0.00';
+      _fromAmountString = '0.00';
+      _toAmountString = '0.00';
       _editingTx = null;
       _editingTxIndex = null;
       _editingTransfer = null;
@@ -717,6 +721,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     setState(() {
       _shellMode = targetMode;
       _returnShellMode = AppShellMode.home;
+      _txAmountString = '0.00';
       _editingTx = null;
       _editingTxIndex = null;
       _animateVfdRoll = true;
@@ -729,7 +734,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF1E293B),
-        title: const Text('Видалити запис?'),
+        title: const Center(child: Text('Видалити запис?')),
         content: Text('Ви впевнені, що хочете видалити цей запис «${_editingTx!.category}»?'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Скасувати')),
@@ -753,6 +758,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       setState(() {
         _shellMode = targetMode;
         _returnShellMode = AppShellMode.home;
+        _txAmountString = '0.00';
         _editingTx = null;
         _editingTxIndex = null;
         _animateVfdRoll = true;
@@ -833,6 +839,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     setState(() {
       _shellMode = targetMode;
       _returnShellMode = AppShellMode.home;
+      _fromAmountString = '0.00';
+      _toAmountString = '0.00';
       _editingTransfer = null;
       _editingTransferIndex = null;
       _animateVfdRoll = true;
@@ -845,7 +853,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF1E293B),
-        title: const Text('Видалити трансфер?'),
+        title: const Center(child: Text('Видалити трансфер?')),
         content: const Text('Ви впевнені, що хочете видалити цей переказ?'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Скасувати')),
@@ -869,6 +877,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       setState(() {
         _shellMode = targetMode;
         _returnShellMode = AppShellMode.home;
+        _fromAmountString = '0.00';
+        _toAmountString = '0.00';
         _editingTransfer = null;
         _editingTransferIndex = null;
         _animateVfdRoll = true;
@@ -878,17 +888,24 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   // Numpad key handlers
   void _onTxNumpadPress(String key) {
-    if (key == '.' && _txAmountString.contains('.')) return;
-    if (_txAmountString.contains('.')) {
+    final isInitialZero = _txAmountString == '0.00' || _txAmountString == '0' || _txAmountString.isEmpty;
+    if (key == '.' && _txAmountString.contains('.') && !isInitialZero) return;
+    if (!isInitialZero && _txAmountString.contains('.')) {
       final parts = _txAmountString.split('.');
       if (parts.length > 1 && parts[1].length >= 2) return;
     }
-    if (_txAmountString.length >= 10) return;
+    if (!isInitialZero && _txAmountString.length >= 10) return;
 
     setState(() {
       _animateVfdRoll = false;
-      if (_txAmountString == '0' && key != '.') {
-        _txAmountString = key;
+      if (isInitialZero) {
+        if (key == '.') {
+          _txAmountString = '0.';
+        } else if (key == '0') {
+          _txAmountString = '0.00';
+        } else {
+          _txAmountString = key;
+        }
       } else {
         _txAmountString = _txAmountString + key;
       }
@@ -896,32 +913,49 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   void _onTxNumpadDelete() {
-    if (_txAmountString.isEmpty) return;
+    if (_txAmountString.isEmpty || _txAmountString == '0.00') return;
     setState(() {
       _animateVfdRoll = false;
-      _txAmountString = _txAmountString.substring(0, _txAmountString.length - 1);
+      if (_txAmountString.length <= 1) {
+        _txAmountString = '0.00';
+      } else {
+        final newStr = _txAmountString.substring(0, _txAmountString.length - 1);
+        _txAmountString = (newStr.isEmpty || newStr == '0') ? '0.00' : newStr;
+      }
     });
   }
 
   void _onTxNumpadClear() {
     setState(() {
       _animateVfdRoll = true;
-      _txAmountString = '';
+      _txAmountString = '0.00';
     });
   }
 
   void _onTransferNumpadPress(String key) {
     final currentStr = _shellMode == AppShellMode.transferStep1 ? _fromAmountString : _toAmountString;
-    if (key == '.' && currentStr.contains('.')) return;
-    if (currentStr.contains('.')) {
+    final isInitialZero = currentStr == '0.00' || currentStr == '0' || currentStr.isEmpty;
+    if (key == '.' && currentStr.contains('.') && !isInitialZero) return;
+    if (!isInitialZero && currentStr.contains('.')) {
       final parts = currentStr.split('.');
       if (parts.length > 1 && parts[1].length >= 2) return;
     }
-    if (currentStr.length >= 10) return;
+    if (!isInitialZero && currentStr.length >= 10) return;
 
     setState(() {
       _animateVfdRoll = false;
-      final newStr = (currentStr == '0' && key != '.') ? key : currentStr + key;
+      final String newStr;
+      if (isInitialZero) {
+        if (key == '.') {
+          newStr = '0.';
+        } else if (key == '0') {
+          newStr = '0.00';
+        } else {
+          newStr = key;
+        }
+      } else {
+        newStr = currentStr + key;
+      }
       if (_shellMode == AppShellMode.transferStep1) {
         _fromAmountString = newStr;
       } else {
@@ -932,10 +966,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   void _onTransferNumpadDelete() {
     final currentStr = _shellMode == AppShellMode.transferStep1 ? _fromAmountString : _toAmountString;
-    if (currentStr.isEmpty) return;
+    if (currentStr.isEmpty || currentStr == '0.00') return;
     setState(() {
       _animateVfdRoll = false;
-      final newStr = currentStr.substring(0, currentStr.length - 1);
+      final String newStr;
+      if (currentStr.length <= 1) {
+        newStr = '0.00';
+      } else {
+        final sub = currentStr.substring(0, currentStr.length - 1);
+        newStr = (sub.isEmpty || sub == '0') ? '0.00' : sub;
+      }
       if (_shellMode == AppShellMode.transferStep1) {
         _fromAmountString = newStr;
       } else {
@@ -948,9 +988,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     setState(() {
       _animateVfdRoll = true;
       if (_shellMode == AppShellMode.transferStep1) {
-        _fromAmountString = '';
+        _fromAmountString = '0.00';
       } else {
-        _toAmountString = '';
+        _toAmountString = '0.00';
       }
     });
   }
@@ -982,11 +1022,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     ),
                   ),
                 ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Stack(
+                  alignment: Alignment.center,
                   children: [
-                    const Text('Оберіть рахунок', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white)),
-                    IconButton(icon: const Icon(Icons.close, color: Colors.white70), onPressed: () => Navigator.pop(ctx)),
+                    const Center(
+                      child: Text('Оберіть рахунок', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white)),
+                    ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: IconButton(icon: const Icon(Icons.close, color: Colors.white70), onPressed: () => Navigator.pop(ctx)),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -1086,14 +1131,19 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     ),
                   ),
                 ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Stack(
+                  alignment: Alignment.center,
                   children: [
-                    Text(
-                      _txIsExpense ? 'Оберіть категорію витрат' : 'Оберіть категорію прибутку',
-                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white),
+                    Center(
+                      child: Text(
+                        _txIsExpense ? 'Оберіть категорію витрат' : 'Оберіть категорію прибутку',
+                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white),
+                      ),
                     ),
-                    IconButton(icon: const Icon(Icons.close, color: Colors.white70), onPressed: () => Navigator.pop(ctx)),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: IconButton(icon: const Icon(Icons.close, color: Colors.white70), onPressed: () => Navigator.pop(ctx)),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -1204,11 +1254,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     ),
                   ),
                 ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Stack(
+                  alignment: Alignment.center,
                   children: [
-                    Text('Підкатегорія: ${cat.name}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white)),
-                    IconButton(icon: const Icon(Icons.close, color: Colors.white70), onPressed: () => Navigator.pop(ctx)),
+                    Center(
+                      child: Text('Підкатегорія: ${cat.name}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white)),
+                    ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: IconButton(icon: const Icon(Icons.close, color: Colors.white70), onPressed: () => Navigator.pop(ctx)),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -1263,7 +1318,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF1E293B),
-        title: const Text('Коментар'),
+        title: const Center(child: Text('Коментар')),
         content: TextField(
           controller: _txNoteController,
           autofocus: true,
@@ -1308,14 +1363,19 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     ),
                   ),
                 ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Stack(
+                  alignment: Alignment.center,
                   children: [
-                    Text(
-                      isFrom ? 'Оберіть рахунок (Звідки)' : 'Оберіть рахунок (Куди)',
-                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white),
+                    Center(
+                      child: Text(
+                        isFrom ? 'Оберіть рахунок (Звідки)' : 'Оберіть рахунок (Куди)',
+                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white),
+                      ),
                     ),
-                    IconButton(icon: const Icon(Icons.close, color: Colors.white70), onPressed: () => Navigator.pop(ctx)),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: IconButton(icon: const Icon(Icons.close, color: Colors.white70), onPressed: () => Navigator.pop(ctx)),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -1460,11 +1520,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     ),
                   ),
                 ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Stack(
+                  alignment: Alignment.center,
                   children: [
-                    const Text('Оберіть тип переказу', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white)),
-                    IconButton(icon: const Icon(Icons.close, color: Colors.white70), onPressed: () => Navigator.pop(ctx)),
+                    const Center(
+                      child: Text('Оберіть тип переказу', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white)),
+                    ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: IconButton(icon: const Icon(Icons.close, color: Colors.white70), onPressed: () => Navigator.pop(ctx)),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -1493,7 +1558,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF1E293B),
-        title: const Text('Коментар до трансферу'),
+        title: const Center(child: Text('Коментар до трансферу')),
         content: TextField(
           controller: _transferNoteController,
           autofocus: true,
@@ -1521,7 +1586,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             const Icon(Icons.north_east, size: 20, color: Color(0xFF10B981)),
             const SizedBox(width: 4),
             Text(
-              '+${budget.totalIncomeEur.toStringAsFixed(2)} €',
+              '${budget.totalIncomeEur.abs().toStringAsFixed(2)} €',
               style: const TextStyle(color: Color(0xFF10B981), fontWeight: FontWeight.w700, fontSize: 20),
             ),
           ],
@@ -1534,7 +1599,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             const Icon(Icons.south_east, size: 20, color: Color(0xFFEF4444)),
             const SizedBox(width: 4),
             Text(
-              '-${budget.totalExpenseEur.toStringAsFixed(2)} €',
+              '${budget.totalExpenseEur.abs().toStringAsFixed(2)} €',
               style: const TextStyle(color: Color(0xFFEF4444), fontWeight: FontWeight.w700, fontSize: 20),
             ),
           ],
@@ -1753,6 +1818,18 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     );
   }
 
+  double _calculateTotalEur(MonthlyBudget? budget) {
+    if (budget == null) return 0.0;
+    final accountBalances = _getOrderedAccountBalances(budget);
+    double totalEur = 0.0;
+    for (final acc in accountBalances) {
+      if (acc.currency != 'USD') {
+        totalEur += acc.balance;
+      }
+    }
+    return totalEur;
+  }
+
   // Persistent header: VFD Card (Always at the exact same location)
   Widget _buildPersistentVfdCard(MonthlyBudget? budget) {
     final Color currentAccentColor;
@@ -1762,38 +1839,40 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     switch (_shellMode) {
       case AppShellMode.home:
         final net = budget?.netResultEur ?? 0.0;
-        currentAccentColor = net >= 0 ? const Color(0xFF10B981) : const Color(0xFFEF4444);
-        currentVfdValue = net;
+        final totalEur = _calculateTotalEur(budget);
+        final displayVal = _showTotalBalanceOnVfd ? totalEur : net;
+        currentAccentColor = displayVal >= 0 ? const Color(0xFF10B981) : const Color(0xFFEF4444);
+        currentVfdValue = displayVal;
         sublineWidget = _buildHomeSubline(budget);
         break;
 
       case AppShellMode.addExpense:
         currentAccentColor = const Color(0xFFEF4444);
-        currentVfdValue = _txAmountString;
+        currentVfdValue = (_txAmountString.isEmpty || _txAmountString == '0.00') ? '0.00' : _txAmountString;
         sublineWidget = _buildTxBalanceSubline(isExpense: true);
         break;
 
       case AppShellMode.addIncome:
         currentAccentColor = const Color(0xFF10B981);
-        currentVfdValue = _txAmountString;
+        currentVfdValue = (_txAmountString.isEmpty || _txAmountString == '0.00') ? '0.00' : _txAmountString;
         sublineWidget = _buildTxBalanceSubline(isExpense: false);
         break;
 
       case AppShellMode.editTransaction:
         currentAccentColor = _txIsExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981);
-        currentVfdValue = _txAmountString;
+        currentVfdValue = (_txAmountString.isEmpty || _txAmountString == '0.00') ? '0.00' : _txAmountString;
         sublineWidget = _buildTxBalanceSubline(isExpense: _txIsExpense);
         break;
 
       case AppShellMode.transferStep1:
         currentAccentColor = const Color(0xFF3B82F6);
-        currentVfdValue = _fromAmountString;
+        currentVfdValue = (_fromAmountString.isEmpty || _fromAmountString == '0.00') ? '0.00' : _fromAmountString;
         sublineWidget = _buildTransferStep1Subline();
         break;
 
       case AppShellMode.transferStep2:
         currentAccentColor = const Color(0xFF3B82F6);
-        currentVfdValue = _toAmountString;
+        currentVfdValue = (_toAmountString.isEmpty || _toAmountString == '0.00') ? '0.00' : _toAmountString;
         sublineWidget = _buildTransferStep2Subline();
         break;
 
@@ -1826,37 +1905,54 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             ),
           ],
         ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 30.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              TweenAnimationBuilder<Color?>(
-                tween: ColorTween(end: currentAccentColor),
-                duration: const Duration(milliseconds: 300),
-                curve: Curves.easeInOut,
-                builder: (context, animatedColor, child) {
-                  return RollingVfdDisplay(
-                    value: currentVfdValue,
-                    fontSize: 72,
-                    color: animatedColor ?? currentAccentColor,
-                    letterSpacing: 2.0,
-                    rollOnChange: _animateVfdRoll,
-                  );
-                },
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                height: 28,
-                child: Center(
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 250),
-                    child: sublineWidget,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            key: const ValueKey('persistent_vfd_card_touch_area'),
+            borderRadius: BorderRadius.circular(16),
+            splashColor: currentAccentColor.withOpacity(0.12),
+            highlightColor: currentAccentColor.withOpacity(0.06),
+            onTap: _shellMode == AppShellMode.home
+                ? () {
+                    setState(() {
+                      _animateVfdRoll = true;
+                      _showTotalBalanceOnVfd = !_showTotalBalanceOnVfd;
+                    });
+                  }
+                : null,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 30.0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  TweenAnimationBuilder<Color?>(
+                    tween: ColorTween(end: currentAccentColor),
+                    duration: const Duration(milliseconds: 300),
+                    curve: Curves.easeInOut,
+                    builder: (context, animatedColor, child) {
+                      return RollingVfdDisplay(
+                        value: currentVfdValue,
+                        fontSize: 72,
+                        color: animatedColor ?? currentAccentColor,
+                        letterSpacing: 2.0,
+                        rollOnChange: _animateVfdRoll,
+                      );
+                    },
                   ),
-                ),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    height: 28,
+                    child: Center(
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 250),
+                        child: sublineWidget,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -1872,7 +1968,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       if (_toAccount == _fromAccount) {
         _toAccount = '';
       }
-      if (_toAmountString.isEmpty) {
+      if (_toAmountString.isEmpty || _toAmountString == '0.00') {
         _toAmountString = _fromAmountString;
       }
       _shellMode = AppShellMode.transferStep2;
@@ -2646,6 +2742,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     switch (_shellMode) {
       case AppShellMode.home:
         return AppBar(
+          centerTitle: false,
           title: Row(
             children: [
               const Icon(Icons.account_balance_wallet_outlined, color: Color(0xFF6366F1)),
@@ -2710,6 +2807,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       case AppShellMode.addIncome:
       case AppShellMode.editTransaction:
         return AppBar(
+          centerTitle: true,
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
             onPressed: _cancelToHome,
@@ -2732,6 +2830,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
       case AppShellMode.transferStep1:
         return AppBar(
+          centerTitle: true,
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
             onPressed: _cancelToHome,
@@ -2754,6 +2853,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
       case AppShellMode.transferStep2:
         return AppBar(
+          centerTitle: true,
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
             onPressed: () => setState(() => _shellMode = AppShellMode.transferStep1),
@@ -2776,6 +2876,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
       case AppShellMode.accounts:
         return AppBar(
+          centerTitle: true,
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
             onPressed: _cancelToHome,
@@ -2792,6 +2893,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
       case AppShellMode.categories:
         return AppBar(
+          centerTitle: true,
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
             onPressed: _cancelToHome,
@@ -2839,6 +2941,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         }
 
         return AppBar(
+          centerTitle: true,
           leading: IconButton(
             key: const ValueKey('full_transactions_back_button'),
             icon: const Icon(Icons.arrow_back),

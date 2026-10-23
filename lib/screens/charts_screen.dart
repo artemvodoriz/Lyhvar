@@ -159,6 +159,7 @@ class _ChartsScreenState extends State<ChartsScreen> {
       backgroundColor: const Color(0xFF0F172A),
       appBar: AppBar(
         title: const Text('Графіки та аналітика'),
+        centerTitle: true,
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())

@@ -160,6 +160,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
         side: const BorderSide(color: Color(0xFF334155), width: 1),
       ),
       title: const Row(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(Icons.folder_special_outlined, color: Color(0xFF6366F1), size: 24),
           SizedBox(width: 10),

@@ -657,7 +657,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF1E293B),
-        title: const Text('Коментар / Примітка'),
+        title: const Center(child: Text('Коментар / Примітка')),
         content: TextField(
           controller: noteCtrl,
           autofocus: true,
@@ -701,7 +701,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF1E293B),
-        title: const Text('Створити нову категорію'),
+        title: const Center(child: Text('Створити нову категорію')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -755,7 +755,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF1E293B),
-        title: const Text('Видалити запис?'),
+        title: const Center(child: Text('Видалити запис?')),
         content: Text(
           'Ви дійсно бажаєте видалити цей запис:\n\n${widget.initialTransaction?.date} | ${widget.initialTransaction?.category} | ${widget.initialTransaction?.amount.toStringAsFixed(2)} €?',
           style: const TextStyle(color: Colors.white70, fontSize: 13),
@@ -864,6 +864,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
       },
       child: Scaffold(
         appBar: AppBar(
+          centerTitle: true,
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
             onPressed: () => Navigator.pop(context, false),

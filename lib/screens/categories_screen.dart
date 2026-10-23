@@ -102,7 +102,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
 
           return AlertDialog(
             backgroundColor: const Color(0xFF1E293B),
-            title: const Text('Редагувати категорію'),
+            title: const Center(child: Text('Редагувати категорію')),
             content: SingleChildScrollView(
               child: Form(
                 key: formKey,
@@ -369,7 +369,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
           backgroundColor: const Color(0xFF1E293B),
-          title: const Text('Редагувати підкатегорію'),
+          title: const Center(child: Text('Редагувати підкатегорію')),
           content: SingleChildScrollView(
             child: Form(
               key: formKey,
@@ -582,7 +582,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
           backgroundColor: const Color(0xFF1E293B),
-          title: Text('Додати підкатегорію до «${category.name}»'),
+          title: Center(child: Text('Додати підкатегорію до «${category.name}»')),
           content: SingleChildScrollView(
             child: Form(
               key: formKey,
@@ -751,7 +751,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF1E293B),
-        title: const Text('Видалити категорію?'),
+        title: const Center(child: Text('Видалити категорію?')),
         content: Text(
           'Ви дійсно бажаєте видалити категорію «${category.name}» зі списку?\n\nВона перестане відображатися для нових записів. Існуючі транзакції у файлах історії збережуться без змін.',
           style: const TextStyle(color: Colors.white70, fontSize: 13),
@@ -792,7 +792,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
           backgroundColor: const Color(0xFF1E293B),
-          title: const Text('Видалити підкатегорію?'),
+          title: const Center(child: Text('Видалити підкатегорію?')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -872,7 +872,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
 
           return AlertDialog(
             backgroundColor: const Color(0xFF1E293B),
-            title: Text(selectedIsIncome ? 'Нова категорія прибутку' : 'Нова категорія витрат'),
+            title: Center(child: Text(selectedIsIncome ? 'Нова категорія прибутку' : 'Нова категорія витрат')),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -1234,6 +1234,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
     return Scaffold(
       appBar: AppBar(
         title: const Text('Категорії'),
+        centerTitle: true,
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(50),
           child: _buildTabBarWidget(expenseCount, incomeCount),

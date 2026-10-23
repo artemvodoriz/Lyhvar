@@ -2129,6 +2129,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   // Subline calculation widgets
   Widget _buildHomeSubline(MonthlyBudget? budget) {
     if (budget == null) return const SizedBox();
+    const incomeColor = Color(0xFF10B981);
+    const expenseColor = Color(0xFFEF4444);
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.center,
@@ -2137,11 +2139,21 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            const Icon(Icons.north_east, size: 20, color: Color(0xFF10B981)),
+            Icon(
+              Icons.north_east,
+              size: 20,
+              color: incomeColor,
+              shadows: VfdDisplay.createSublineGlow(incomeColor),
+            ),
             const SizedBox(width: 4),
             Text(
               '${budget.totalIncomeEur.abs().toStringAsFixed(2)} €',
-              style: const TextStyle(color: Color(0xFF10B981), fontWeight: FontWeight.w700, fontSize: 20),
+              style: TextStyle(
+                color: incomeColor,
+                fontWeight: FontWeight.w700,
+                fontSize: 20,
+                shadows: VfdDisplay.createSublineGlow(incomeColor),
+              ),
             ),
           ],
         ),
@@ -2150,11 +2162,21 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            const Icon(Icons.south_east, size: 20, color: Color(0xFFEF4444)),
+            Icon(
+              Icons.south_east,
+              size: 20,
+              color: expenseColor,
+              shadows: VfdDisplay.createSublineGlow(expenseColor),
+            ),
             const SizedBox(width: 4),
             Text(
               '${budget.totalExpenseEur.abs().toStringAsFixed(2)} €',
-              style: const TextStyle(color: Color(0xFFEF4444), fontWeight: FontWeight.w700, fontSize: 20),
+              style: TextStyle(
+                color: expenseColor,
+                fontWeight: FontWeight.w700,
+                fontSize: 20,
+                shadows: VfdDisplay.createSublineGlow(expenseColor),
+              ),
             ),
           ],
         ),
@@ -2187,6 +2209,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     );
     final curr = accModel.currency == 'USD' ? '\$' : '€';
     final sign = projected >= 0 ? '' : '-';
+    final color = isExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981);
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -2195,15 +2218,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         Icon(
           isExpense ? Icons.south_west : Icons.north_east,
           size: 20,
-          color: isExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981),
+          color: color,
+          shadows: VfdDisplay.createSublineGlow(color),
         ),
         const SizedBox(width: 4),
         Text(
           '$sign${projected.abs().toStringAsFixed(2)} $curr',
           style: TextStyle(
-            color: isExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981),
+            color: color,
             fontWeight: FontWeight.w700,
             fontSize: 20,
+            shadows: VfdDisplay.createSublineGlow(color),
           ),
         ),
       ],
@@ -2235,16 +2260,27 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     );
     final curr = accModel.currency == 'USD' ? '\$' : '€';
     final sign = projected >= 0 ? '' : '-';
+    const color = Color(0xFF3B82F6);
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        const Icon(Icons.south_west, size: 20, color: Color(0xFF3B82F6)),
+        Icon(
+          Icons.south_west,
+          size: 20,
+          color: color,
+          shadows: VfdDisplay.createSublineGlow(color),
+        ),
         const SizedBox(width: 4),
         Text(
           '$sign${projected.abs().toStringAsFixed(2)} $curr',
-          style: const TextStyle(color: Color(0xFF3B82F6), fontWeight: FontWeight.w700, fontSize: 20),
+          style: TextStyle(
+            color: color,
+            fontWeight: FontWeight.w700,
+            fontSize: 20,
+            shadows: VfdDisplay.createSublineGlow(color),
+          ),
         ),
       ],
     );
@@ -2282,16 +2318,27 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     );
     final curr = accModel.currency == 'USD' ? '\$' : '€';
     final sign = projected >= 0 ? '' : '-';
+    const color = Color(0xFF3B82F6);
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        const Icon(Icons.north_east, size: 20, color: Color(0xFF3B82F6)),
+        Icon(
+          Icons.north_east,
+          size: 20,
+          color: color,
+          shadows: VfdDisplay.createSublineGlow(color),
+        ),
         const SizedBox(width: 4),
         Text(
           '$sign${projected.abs().toStringAsFixed(2)} $curr',
-          style: const TextStyle(color: Color(0xFF3B82F6), fontWeight: FontWeight.w700, fontSize: 20),
+          style: TextStyle(
+            color: color,
+            fontWeight: FontWeight.w700,
+            fontSize: 20,
+            shadows: VfdDisplay.createSublineGlow(color),
+          ),
         ),
       ],
     );
@@ -2445,17 +2492,22 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         duration: const Duration(milliseconds: 300),
         curve: Curves.easeInOut,
         decoration: BoxDecoration(
-          color: const Color(0xFF1E293B),
+          color: const Color(0xFF090D16),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: currentAccentColor.withOpacity(0.28),
+            color: currentAccentColor.withOpacity(0.35),
             width: 1.5,
           ),
           boxShadow: [
             BoxShadow(
-              color: currentAccentColor.withOpacity(0.08),
-              blurRadius: 16,
-              spreadRadius: 2,
+              color: currentAccentColor.withOpacity(0.12),
+              blurRadius: 24,
+              spreadRadius: 1,
+            ),
+            const BoxShadow(
+              color: Colors.black54,
+              blurRadius: 12,
+              offset: Offset(0, 4),
             ),
           ],
         ),

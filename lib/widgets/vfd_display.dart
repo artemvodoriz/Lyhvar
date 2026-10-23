@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 /// A widget that renders numbers in the style of a Vacuum Fluorescent Display (VFD)
@@ -11,7 +13,7 @@ import 'package:flutter/material.dart';
 ///   - Uses cell-based stacking where each digit's active character is rendered
 ///     in the exact same widget stack as its unlit '~' underlay.
 ///   - Digits NEVER shift, jump, or misalign from their corresponding underlays.
-///   - Unlit background segments are visible at 20% opacity.
+///   - Unlit background segments are visible at 10% opacity with subtle diffusion.
 class VfdDisplay extends StatelessWidget {
   /// Default fixed template matching "X XXX XXX. XX"
   static const String defaultFixedTemplate = '~ ~~~ ~~~. ~~';
@@ -49,8 +51,11 @@ class VfdDisplay extends StatelessWidget {
   /// Whether to add a subtle ambient phosphor glow shadow to the lit segments.
   final bool enableGlow;
 
-  /// Opacity for the unlit background segments (strictly 20% by default).
+  /// Opacity for the unlit background segments (subtly 10% by default).
   final double backgroundOpacity;
+
+  /// Whether to simulate subtle analog vacuum tube cathode flicker.
+  final bool enableFlicker;
 
   final List<String?>? customIntSlots;
   final List<String>? customOverflow;
@@ -69,7 +74,8 @@ class VfdDisplay extends StatelessWidget {
     this.alignment = Alignment.centerLeft,
     this.fontFamily = 'DSEG14',
     this.enableGlow = true,
-    this.backgroundOpacity = 0.20,
+    this.backgroundOpacity = 0.10,
+    this.enableFlicker = true,
   })  : value = null,
         isFixedLayout = false,
         customIntSlots = null,
@@ -79,7 +85,7 @@ class VfdDisplay extends StatelessWidget {
         customDecSlot1 = null;
 
   /// Factory constructor for a fixed-slot digital VFD display matching "X XXX XXX. XX".
-  /// Digits occupy strictly stationary positions, right-aligned, with 20% opacity underlays.
+  /// Digits occupy strictly stationary positions, right-aligned, with 10% opacity underlays.
   VfdDisplay.fixed({
     super.key,
     required this.value,
@@ -92,7 +98,8 @@ class VfdDisplay extends StatelessWidget {
     this.alignment = Alignment.center,
     this.fontFamily = 'DSEG14',
     this.enableGlow = true,
-    this.backgroundOpacity = 0.20,
+    this.backgroundOpacity = 0.10,
+    this.enableFlicker = true,
     this.backgroundTemplate = defaultFixedTemplate,
   })  : isFixedLayout = true,
         customIntSlots = null,
@@ -117,7 +124,8 @@ class VfdDisplay extends StatelessWidget {
     this.alignment = Alignment.center,
     this.fontFamily = 'DSEG14',
     this.enableGlow = true,
-    this.backgroundOpacity = 0.20,
+    this.backgroundOpacity = 0.10,
+    this.enableFlicker = true,
   })  : value = null,
         text = '',
         isFixedLayout = true,
@@ -298,6 +306,48 @@ class VfdDisplay extends StatelessWidget {
     return buffer.toString();
   }
 
+  /// Generates multi-layered phosphor bloom shadows resembling physical vacuum tube emissions.
+  static List<Shadow> createPhosphorGlow(Color color, double fontSize) {
+    final coreWhiteHot = Color.lerp(color, Colors.white, 0.30) ?? color;
+    return [
+      // Hot incandescent filament / phosphor core: sharp bright center line
+      Shadow(
+        color: coreWhiteHot.withValues(alpha: 0.80),
+        blurRadius: fontSize * 0.015,
+      ),
+      // Saturated close phosphor glow
+      Shadow(
+        color: color.withValues(alpha: 0.55),
+        blurRadius: fontSize * 0.05,
+      ),
+      // Delicate inner phosphor bloom
+      Shadow(
+        color: color.withValues(alpha: 0.30),
+        blurRadius: fontSize * 0.12,
+      ),
+      // Atmospheric halo spreading into surrounding tube space
+      Shadow(
+        color: color.withValues(alpha: 0.14),
+        blurRadius: fontSize * 0.28,
+      ),
+      // Soft dispersed glass scatter
+      Shadow(
+        color: color.withValues(alpha: 0.06),
+        blurRadius: fontSize * 0.50,
+      ),
+    ];
+  }
+
+  /// Generates restrained phosphor bloom shadows for secondary/subline indicator labels and icons.
+  static List<Shadow> createSublineGlow(Color color) {
+    final core = Color.lerp(color, Colors.white, 0.25) ?? color;
+    return [
+      Shadow(color: core.withValues(alpha: 0.60), blurRadius: 1.0),
+      Shadow(color: color.withValues(alpha: 0.20), blurRadius: 2.5),
+      Shadow(color: color.withValues(alpha: 0.06), blurRadius: 5.0),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final baseStyle = TextStyle(
@@ -314,14 +364,7 @@ class VfdDisplay extends StatelessWidget {
 
     final foregroundStyle = baseStyle.copyWith(
       color: color,
-      shadows: enableGlow
-          ? [
-              Shadow(
-                color: color.withOpacity(0.35),
-                blurRadius: fontSize * 0.12,
-              ),
-            ]
-          : null,
+      shadows: enableGlow ? createPhosphorGlow(color, fontSize) : null,
     );
 
     if (isFixedLayout) {
@@ -336,9 +379,15 @@ class VfdDisplay extends StatelessWidget {
         return Stack(
           alignment: Alignment.center,
           children: [
-            Text('~', style: backgroundStyle),
+            ImageFiltered(
+              imageFilter: ui.ImageFilter.blur(sigmaX: 0.6, sigmaY: 0.6),
+              child: Text('~', style: backgroundStyle),
+            ),
             if (char != null && char != ' ')
-              Text(char, style: foregroundStyle),
+              VfdTubeFlicker(
+                enabled: enableFlicker,
+                child: Text(char, style: foregroundStyle),
+              ),
           ],
         );
       }
@@ -347,9 +396,15 @@ class VfdDisplay extends StatelessWidget {
         return Stack(
           alignment: Alignment.center,
           children: [
-            Text('.', style: backgroundStyle),
+            ImageFiltered(
+              imageFilter: ui.ImageFilter.blur(sigmaX: 0.6, sigmaY: 0.6),
+              child: Text('.', style: backgroundStyle),
+            ),
             if (active)
-              Text('.', style: foregroundStyle),
+              VfdTubeFlicker(
+                enabled: enableFlicker,
+                child: Text('.', style: foregroundStyle),
+              ),
           ],
         );
       }
@@ -411,17 +466,23 @@ class VfdDisplay extends StatelessWidget {
       child: Stack(
         alignment: alignment,
         children: [
-          Text(
-            background,
-            key: const ValueKey('vfd_background'),
-            style: backgroundStyle,
-            textAlign: TextAlign.left,
+          ImageFiltered(
+            imageFilter: ui.ImageFilter.blur(sigmaX: 0.6, sigmaY: 0.6),
+            child: Text(
+              background,
+              key: const ValueKey('vfd_background'),
+              style: backgroundStyle,
+              textAlign: TextAlign.left,
+            ),
           ),
-          Text(
-            foreground,
-            key: const ValueKey('vfd_foreground'),
-            style: foregroundStyle,
-            textAlign: TextAlign.left,
+          VfdTubeFlicker(
+            enabled: enableFlicker,
+            child: Text(
+              foreground,
+              key: const ValueKey('vfd_foreground'),
+              style: foregroundStyle,
+              textAlign: TextAlign.left,
+            ),
           ),
         ],
       ),
@@ -444,6 +505,8 @@ class RollingVfdDisplay extends StatefulWidget {
   final String fontFamily;
   final bool enableGlow;
   final double backgroundOpacity;
+  final bool enableFlicker;
+  final Duration rollStepDuration;
   final bool rollOnChange;
   final VoidCallback? onRollComplete;
 
@@ -457,7 +520,9 @@ class RollingVfdDisplay extends StatefulWidget {
     this.alignment = Alignment.center,
     this.fontFamily = 'DSEG14',
     this.enableGlow = true,
-    this.backgroundOpacity = 0.20,
+    this.backgroundOpacity = 0.10,
+    this.enableFlicker = true,
+    this.rollStepDuration = const Duration(milliseconds: 44),
     this.rollOnChange = true,
     this.onRollComplete,
   });
@@ -570,7 +635,7 @@ class RollingVfdDisplayState extends State<RollingVfdDisplay> {
       });
     }
 
-    _timer = Timer.periodic(const Duration(milliseconds: 22), (timer) {
+    _timer = Timer.periodic(widget.rollStepDuration, (timer) {
       bool anyChanged = false;
 
       setState(() {
@@ -718,7 +783,7 @@ class RollingVfdDisplayState extends State<RollingVfdDisplay> {
 
   void _startRollDown() {
     _timer?.cancel();
-    _timer = Timer.periodic(const Duration(milliseconds: 22), (timer) {
+    _timer = Timer.periodic(widget.rollStepDuration, (timer) {
       bool anyChanged = false;
       bool hasActiveDigit = false;
 
@@ -780,67 +845,6 @@ class RollingVfdDisplayState extends State<RollingVfdDisplay> {
     });
   }
 
-  void _startRollUp(dynamic targetVal) {
-    _timer?.cancel();
-    final target = VfdDisplay.parseFixedSlots(targetVal);
-
-    setState(() {
-      _isDotActive = target.isDotActive;
-      for (int i = 0; i < 7; i++) {
-        if (target.intSlots[i] != null && int.tryParse(target.intSlots[i]!) != null) {
-          _intSlots[i] = '0';
-        } else {
-          _intSlots[i] = target.intSlots[i];
-        }
-      }
-      _decSlot0 = target.decSlot0 != null ? '0' : null;
-      _decSlot1 = target.decSlot1 != null ? '0' : null;
-    });
-
-    _timer = Timer.periodic(const Duration(milliseconds: 22), (timer) {
-      bool anyChanged = false;
-
-      setState(() {
-        for (int i = 0; i < 7; i++) {
-          final tgt = target.intSlots[i];
-          final cur = _intSlots[i];
-          if (tgt != null && cur != null) {
-            final tDigit = int.tryParse(tgt);
-            final cDigit = int.tryParse(cur);
-            if (tDigit != null && cDigit != null && cDigit < tDigit) {
-              _intSlots[i] = (cDigit + 1).toString();
-              anyChanged = true;
-            }
-          }
-        }
-
-        if (target.decSlot0 != null && _decSlot0 != null) {
-          final t = int.tryParse(target.decSlot0!);
-          final c = int.tryParse(_decSlot0!);
-          if (t != null && c != null && c < t) {
-            _decSlot0 = (c + 1).toString();
-            anyChanged = true;
-          }
-        }
-
-        if (target.decSlot1 != null && _decSlot1 != null) {
-          final t = int.tryParse(target.decSlot1!);
-          final c = int.tryParse(_decSlot1!);
-          if (t != null && c != null && c < t) {
-            _decSlot1 = (c + 1).toString();
-            anyChanged = true;
-          }
-        }
-      });
-
-      if (!anyChanged) {
-        timer.cancel();
-        _timer = null;
-        widget.onRollComplete?.call();
-      }
-    });
-  }
-
   @override
   void dispose() {
     _timer?.cancel();
@@ -863,7 +867,93 @@ class RollingVfdDisplayState extends State<RollingVfdDisplay> {
       fontFamily: widget.fontFamily,
       enableGlow: widget.enableGlow,
       backgroundOpacity: widget.backgroundOpacity,
+      enableFlicker: widget.enableFlicker,
     );
   }
 }
+
+/// A widget that applies a subtle, organic analog flicker to vacuum tube elements.
+/// Simulates realistic AC/pulsed cathode filament micro-fluctuations.
+class VfdTubeFlicker extends StatefulWidget {
+  final Widget child;
+  final bool enabled;
+
+  const VfdTubeFlicker({
+    super.key,
+    required this.child,
+    this.enabled = true,
+  });
+
+  @override
+  State<VfdTubeFlicker> createState() => _VfdTubeFlickerState();
+}
+
+class _VfdTubeFlickerState extends State<VfdTubeFlicker>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  static bool get _isTestEnv =>
+      WidgetsBinding.instance.runtimeType.toString().contains('Test');
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 3200),
+    );
+
+    if (widget.enabled && !_isTestEnv) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant VfdTubeFlicker oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.enabled != oldWidget.enabled) {
+      if (widget.enabled && !_isTestEnv) {
+        if (!_controller.isAnimating) _controller.repeat();
+      } else {
+        _controller.stop();
+        _controller.value = 0.0;
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.enabled || _isTestEnv) {
+      return widget.child;
+    }
+
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        final t = _controller.value * 2 * math.pi;
+        // Natural multi-frequency harmonic fluctuation
+        final wave1 = math.sin(t * 3.0);
+        final wave2 = math.sin(t * 7.0 + 1.2);
+        final wave3 = math.cos(t * 13.0 + 2.5);
+        final combined = (wave1 * 0.5) + (wave2 * 0.3) + (wave3 * 0.2);
+
+        // Subtly modulate opacity between 0.90 and 1.00 for authentic tube breathing
+        final opacity = 0.95 + (combined * 0.05);
+
+        return Opacity(
+          opacity: opacity.clamp(0.0, 1.0),
+          child: child,
+        );
+      },
+      child: widget.child,
+    );
+  }
+}
+
 

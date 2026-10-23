@@ -75,8 +75,8 @@ void main() {
       expect(bgText.style?.fontFamily, equals('DSEG14'));
       expect(fgText.style?.fontFamily, equals('DSEG14'));
 
-      // Verify background opacity is strictly 20%
-      expect(bgText.style?.color, equals(testColor.withOpacity(0.20)));
+      // Verify background opacity is strictly 10%
+      expect(bgText.style?.color, equals(testColor.withOpacity(0.10)));
       expect(fgText.style?.color, equals(testColor));
 
       // Verify font weight is normal (Regular)
@@ -120,9 +120,9 @@ void main() {
       expect(fivePos.dx, equals(tildePos.dx));
       expect(fivePos.dy, equals(tildePos.dy));
 
-      // Verify underlay opacity is strictly 20%
+      // Verify underlay opacity is strictly 10%
       final tildeText = tester.widget<Text>(tildeUnderFive);
-      expect(tildeText.style?.color, equals(testColor.withOpacity(0.20)));
+      expect(tildeText.style?.color, equals(testColor.withOpacity(0.10)));
 
       // Verify active text color
       final fiveText = tester.widget<Text>(fiveFinder);
@@ -161,15 +161,15 @@ void main() {
           ),
         ),
       );
-      // Advance by one tick (25ms): 5->4, 6->5, 3->2, 8->7
-      await tester.pump(const Duration(milliseconds: 25));
+      // Advance by one tick (50ms at 44ms step): 5->4, 6->5, 3->2, 8->7
+      await tester.pump(const Duration(milliseconds: 50));
       expect(find.text('4'), findsNWidgets(2));
       expect(find.text('5'), findsOneWidget);
       expect(find.text('2'), findsOneWidget);
       expect(find.text('7'), findsOneWidget);
 
-      // Advance by 250ms: full roll-down completes and all numbers vanish
-      await tester.pump(const Duration(milliseconds: 250));
+      // Advance by 500ms: full roll-down completes and all numbers vanish
+      await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('4'), findsNothing);
       expect(find.text('5'), findsNothing);
       expect(find.text('6'), findsNothing);
@@ -189,19 +189,70 @@ void main() {
         ),
       );
 
-      // On next tick (25ms), slots should have stepped up to 1 (0 -> 1)
-      await tester.pump(const Duration(milliseconds: 25));
+      // On next tick (50ms), slots should have stepped up to 1 (0 -> 1)
+      await tester.pump(const Duration(milliseconds: 50));
       expect(find.text('1'), findsWidgets);
 
-      // Halfway (80ms), digits are rolling towards target
-      await tester.pump(const Duration(milliseconds: 80));
+      // Halfway (160ms), digits are rolling towards target
+      await tester.pump(const Duration(milliseconds: 160));
 
-      // After 250ms, full roll-up completes to 556.38
-      await tester.pump(const Duration(milliseconds: 200));
+      // After 400ms, full roll-up completes to 556.38
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('5'), findsNWidgets(2));
       expect(find.text('6'), findsOneWidget);
       expect(find.text('3'), findsOneWidget);
       expect(find.text('8'), findsOneWidget);
     });
+
+    test('createPhosphorGlow generates multi-layer phosphor bloom shadows', () {
+      const color = Color(0xFF10B981);
+      const fontSize = 72.0;
+      final shadows = VfdDisplay.createPhosphorGlow(color, fontSize);
+
+      expect(shadows.length, equals(5));
+      // First shadow is sharp saturated core glow
+      expect(shadows[0].blurRadius, closeTo(fontSize * 0.015, 0.001));
+      // Second shadow is close phosphor glow
+      expect(shadows[1].blurRadius, closeTo(fontSize * 0.05, 0.001));
+      // Third shadow is inner phosphor bloom
+      expect(shadows[2].blurRadius, closeTo(fontSize * 0.12, 0.001));
+      // Fourth shadow is ambient halo
+      expect(shadows[3].blurRadius, closeTo(fontSize * 0.28, 0.001));
+      // Fifth shadow is wide glass scatter
+      expect(shadows[4].blurRadius, closeTo(fontSize * 0.50, 0.001));
+    });
+
+    test('createSublineGlow generates phosphor shadows for labels and icons', () {
+      const color = Color(0xFF10B981);
+      final shadows = VfdDisplay.createSublineGlow(color);
+
+      expect(shadows.length, equals(3));
+      expect(shadows[0].blurRadius, equals(1.0));
+      expect(shadows[1].blurRadius, equals(2.5));
+      expect(shadows[2].blurRadius, equals(5.0));
+    });
+
+    testWidgets('VfdDisplay renders foreground segments with multi-layer bloom and VfdTubeFlicker', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: VfdDisplay.fixed(
+              value: 123.45,
+              fontSize: 72,
+              color: const Color(0xFF10B981),
+            ),
+          ),
+        ),
+      );
+
+      // Verify VfdTubeFlicker wraps active lit characters
+      expect(find.byType(VfdTubeFlicker), findsWidgets);
+
+      // Verify lit text has multi-layer bloom shadows
+      final digitText = tester.widget<Text>(find.text('1'));
+      expect(digitText.style?.shadows, isNotNull);
+      expect(digitText.style!.shadows!.length, equals(5));
+    });
   });
 }
+

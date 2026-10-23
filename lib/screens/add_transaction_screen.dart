@@ -944,17 +944,32 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
 
                                 // Amount Display Card with Projected Account Balance
                                 Card(
-                                  elevation: 2,
+                                  elevation: 0,
+                                  color: const Color(0xFF090D16),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(16),
                                     side: BorderSide(
                                       color: (_isExpense
                                               ? const Color(0xFFEF4444)
                                               : const Color(0xFF10B981))
-                                          .withOpacity(0.28),
+                                          .withOpacity(0.35),
+                                      width: 1.5,
                                     ),
                                   ),
-                                  child: Padding(
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(16),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: (_isExpense
+                                                  ? const Color(0xFFEF4444)
+                                                  : const Color(0xFF10B981))
+                                              .withOpacity(0.12),
+                                          blurRadius: 24,
+                                          spreadRadius: 1,
+                                        ),
+                                      ],
+                                    ),
                                     padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 30.0),
                                     child: Column(
                                       mainAxisSize: MainAxisSize.min,
@@ -1002,6 +1017,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
                                                         color: _isExpense
                                                             ? const Color(0xFFEF4444)
                                                             : const Color(0xFF10B981),
+                                                        shadows: VfdDisplay.createSublineGlow(
+                                                          _isExpense
+                                                              ? const Color(0xFFEF4444)
+                                                              : const Color(0xFF10B981),
+                                                        ),
                                                       ),
                                                       const SizedBox(width: 4),
                                                       Text(
@@ -1012,6 +1032,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
                                                               : const Color(0xFF10B981),
                                                           fontWeight: FontWeight.w700,
                                                           fontSize: 20,
+                                                          shadows: VfdDisplay.createSublineGlow(
+                                                            _isExpense
+                                                                ? const Color(0xFFEF4444)
+                                                                : const Color(0xFF10B981),
+                                                          ),
                                                         ),
                                                       ),
                                                     ],

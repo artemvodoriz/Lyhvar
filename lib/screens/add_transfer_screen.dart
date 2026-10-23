@@ -890,14 +890,26 @@ class _AddTransferScreenState extends State<AddTransferScreen>
                           // Step 1: Big Number Card with Source Projected Balance (Arrow pointing left away from digits)
                           if (_currentStep == 1) ...[
                             Card(
-                              elevation: 2,
+                              elevation: 0,
+                              color: const Color(0xFF090D16),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(16),
                                 side: BorderSide(
-                                  color: const Color(0xFF3B82F6).withOpacity(0.28),
+                                  color: const Color(0xFF3B82F6).withOpacity(0.35),
+                                  width: 1.5,
                                 ),
                               ),
-                              child: Padding(
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(16),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: const Color(0xFF3B82F6).withOpacity(0.12),
+                                      blurRadius: 24,
+                                      spreadRadius: 1,
+                                    ),
+                                  ],
+                                ),
                                 padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 30.0),
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
@@ -939,18 +951,20 @@ class _AddTransferScreenState extends State<AddTransferScreen>
                                                 mainAxisSize: MainAxisSize.min,
                                                 crossAxisAlignment: CrossAxisAlignment.center,
                                                 children: [
-                                                  const Icon(
+                                                  Icon(
                                                     Icons.south_west,
                                                     size: 20,
-                                                    color: Color(0xFF3B82F6),
+                                                    color: const Color(0xFF3B82F6),
+                                                    shadows: VfdDisplay.createSublineGlow(const Color(0xFF3B82F6)),
                                                   ),
                                                   const SizedBox(width: 4),
                                                   Text(
                                                     '${projectedFromBalance.toStringAsFixed(2)} $fromCurrSymbol',
-                                                    style: const TextStyle(
-                                                      color: Color(0xFF3B82F6),
+                                                    style: TextStyle(
+                                                      color: const Color(0xFF3B82F6),
                                                       fontWeight: FontWeight.w700,
                                                       fontSize: 20,
+                                                      shadows: VfdDisplay.createSublineGlow(const Color(0xFF3B82F6)),
                                                     ),
                                                   ),
                                                 ],
@@ -1146,14 +1160,26 @@ class _AddTransferScreenState extends State<AddTransferScreen>
                           // Step 2: Big Number Card with Destination Projected Balance (Arrow pointing towards digits)
                           if (_currentStep == 2) ...[
                             Card(
-                              elevation: 2,
+                              elevation: 0,
+                              color: const Color(0xFF090D16),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(16),
                                 side: BorderSide(
-                                  color: const Color(0xFF3B82F6).withOpacity(0.28),
+                                  color: const Color(0xFF3B82F6).withOpacity(0.35),
+                                  width: 1.5,
                                 ),
                               ),
-                              child: Padding(
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(16),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: const Color(0xFF3B82F6).withOpacity(0.12),
+                                      blurRadius: 24,
+                                      spreadRadius: 1,
+                                    ),
+                                  ],
+                                ),
                                 padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 30.0),
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
@@ -1204,18 +1230,20 @@ class _AddTransferScreenState extends State<AddTransferScreen>
                                                     mainAxisSize: MainAxisSize.min,
                                                     crossAxisAlignment: CrossAxisAlignment.center,
                                                     children: [
-                                                      const Icon(
+                                                      Icon(
                                                         Icons.north_east,
                                                         size: 20,
-                                                        color: Color(0xFF3B82F6),
+                                                        color: const Color(0xFF3B82F6),
+                                                        shadows: VfdDisplay.createSublineGlow(const Color(0xFF3B82F6)),
                                                       ),
                                                       const SizedBox(width: 4),
                                                       Text(
                                                         '${projectedToBalance.toStringAsFixed(2)} $toCurrSymbol',
-                                                        style: const TextStyle(
-                                                          color: Color(0xFF3B82F6),
+                                                        style: TextStyle(
+                                                          color: const Color(0xFF3B82F6),
                                                           fontWeight: FontWeight.w700,
                                                           fontSize: 20,
+                                                          shadows: VfdDisplay.createSublineGlow(const Color(0xFF3B82F6)),
                                                         ),
                                                       ),
                                                     ],

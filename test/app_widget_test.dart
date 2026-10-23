@@ -84,7 +84,7 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.text('Лихвар'), findsOneWidget);
+    expect(find.text('Калита'), findsOneWidget);
   });
 
   testWidgets('HomeScreen has fixed top controls and only transaction list scrolls', (WidgetTester tester) async {
@@ -589,7 +589,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.arrow_back));
     await tester.pumpAndSettle();
 
-    expect(find.text('Лихвар'), findsOneWidget);
+    expect(find.text('Калита'), findsOneWidget);
     expect(find.text('Додати рахунок'), findsNothing);
 
     // 2. Enter Categories mode via AppBar action
@@ -641,7 +641,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.arrow_back));
     await tester.pumpAndSettle();
 
-    expect(find.text('Лихвар'), findsOneWidget);
+    expect(find.text('Калита'), findsOneWidget);
     expect(find.text('Створити прибуток'), findsNothing);
   });
 

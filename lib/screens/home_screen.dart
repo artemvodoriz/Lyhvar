@@ -332,7 +332,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               Text(
                 isError
                     ? (_initErrorMessage!.contains('Permission') || _initErrorMessage!.contains('errno = 13')
-                        ? 'Android заблокував доступ до обраної папки. Потрібно надати дозвіл на керування всіма файлами для додатку Лихвар.'
+                        ? 'Android заблокував доступ до обраної папки. Потрібно надати дозвіл на керування всіма файлами для додатку Калита.'
                         : _initErrorMessage!)
                     : 'Додаток чистий і не містить ваших особистих даних. Оберіть наявну папку з вашими .md файлами або створіть нову порожню базу:',
                 style: const TextStyle(fontSize: 13, color: Colors.white70, height: 1.4),
@@ -3312,7 +3312,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             children: [
               const Icon(Icons.account_balance_wallet_outlined, color: Color(0xFF6366F1)),
               const SizedBox(width: 10),
-              const Text('Лихвар', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+              const Text('Калита', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.5)),
             ],
           ),
           actions: [

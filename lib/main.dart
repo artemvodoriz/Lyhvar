@@ -32,7 +32,7 @@ class LyhvarApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Лихвар - Бюджет',
+      title: 'Калита - Бюджет',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.darkTheme,
       home: HomeScreen(repository: repository),

@@ -8,6 +8,7 @@ import '../services/localization_service.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/color_picker_widget.dart';
 import '../widgets/icon_picker_dialog.dart';
+import '../widgets/metal_background.dart';
 
 /// Screen for managing financial accounts: creating, renaming, reordering, and deleting.
 class AccountsScreen extends StatefulWidget {
@@ -862,7 +863,9 @@ class AccountsScreenState extends State<AccountsScreen> {
           );
         }
 
-        return Scaffold(
+        return MetalBackground(
+          child: Scaffold(
+          backgroundColor: Colors.transparent,
           appBar: AppBar(
             title: Text('accounts_management'.tr()),
             centerTitle: true,
@@ -872,9 +875,6 @@ class AccountsScreenState extends State<AccountsScreen> {
             child: Container(
               height: 76,
               padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
-              decoration: const BoxDecoration(
-                color: Color(0xFF0F172A),
-              ),
               child: SizedBox(
                 width: double.infinity,
                 height: 56,
@@ -910,8 +910,9 @@ class AccountsScreenState extends State<AccountsScreen> {
               ),
             ),
           ),
-        );
-      },
+        ),
+      );
+    },
     );
   }
 }

@@ -6,6 +6,7 @@ import '../services/budget_repository_interface.dart';
 import '../services/icon_catalog.dart';
 import '../services/localization_service.dart';
 import '../widgets/app_icon.dart';
+import '../widgets/metal_background.dart';
 
 /// Screen for visualizing annual financial trends and monthly expense breakdown.
 class ChartsScreen extends StatefulWidget {
@@ -154,8 +155,9 @@ class _ChartsScreenState extends State<ChartsScreen> {
     return ListenableBuilder(
       listenable: LocalizationService.instance,
       builder: (context, _) {
-        return Scaffold(
-          backgroundColor: const Color(0xFF0F172A),
+        return MetalBackground(
+          child: Scaffold(
+          backgroundColor: Colors.transparent,
           appBar: AppBar(
             title: Text('charts_analytics'.tr()),
             centerTitle: true,
@@ -185,9 +187,10 @@ class _ChartsScreenState extends State<ChartsScreen> {
                     ],
                   ),
                 ),
-        );
-      },
-    );
+        ),
+      );
+    },
+  );
   }
 
   // --- Year Selector Bar ---

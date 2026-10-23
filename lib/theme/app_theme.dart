@@ -8,7 +8,7 @@ class AppTheme {
   static const expenseColor = Color(0xFFEF4444); // Crimson
   static const incomeColor = Color(0xFF10B981); // Emerald
 
-  static const darkBackground = Color(0xFF0F172A); // Slate 900
+  static const darkBackground = Color(0xFF171A24);
   static const darkSurface = Color(0xFF1E293B); // Slate 800
   static const darkCard = Color(0xFF334155); // Slate 700
 
@@ -32,8 +32,12 @@ class AppTheme {
         ),
       ),
       appBarTheme: const AppBarTheme(
-        backgroundColor: darkBackground,
+        // Transparent so the shared MetalBackground texture continues under the header.
+        backgroundColor: Colors.transparent,
         elevation: 0,
+        // Keep the header color static: disable Material 3 scroll-under elevation and tint overlay.
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
         centerTitle: true,
         titleTextStyle: TextStyle(
           color: Colors.white,

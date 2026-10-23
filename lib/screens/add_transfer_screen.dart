@@ -7,6 +7,7 @@ import '../services/budget_repository_interface.dart';
 import '../services/color_catalog.dart';
 import '../services/icon_catalog.dart';
 import '../widgets/app_icon.dart';
+import '../widgets/metal_background.dart';
 import '../widgets/numpad_widget.dart';
 import '../widgets/vfd_display.dart';
 
@@ -800,8 +801,9 @@ class _AddTransferScreenState extends State<AddTransferScreen>
           setState(() => _currentStep = 1);
         }
       },
-      child: Scaffold(
-        backgroundColor: const Color(0xFF0F172A),
+      child: MetalBackground(
+        child: Scaffold(
+        backgroundColor: Colors.transparent,
         appBar: AppBar(
           centerTitle: true,
           title: Text(
@@ -1599,6 +1601,7 @@ class _AddTransferScreenState extends State<AddTransferScreen>
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
+}
 }

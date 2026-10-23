@@ -8,6 +8,7 @@ import '../services/budget_repository_interface.dart';
 import '../services/color_catalog.dart';
 import '../services/icon_catalog.dart';
 import '../widgets/app_icon.dart';
+import '../widgets/metal_background.dart';
 import '../widgets/numpad_widget.dart';
 import '../widgets/vfd_display.dart';
 
@@ -862,7 +863,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
         if (didPop) return;
         Navigator.pop(context, false);
       },
-      child: Scaffold(
+      child: MetalBackground(
+        child: Scaffold(
+        backgroundColor: Colors.transparent,
         appBar: AppBar(
           centerTitle: true,
           leading: IconButton(
@@ -1525,8 +1528,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
                       );
                     },
                   ),
-                ),
               ),
+            ),
+        ),
       ),
     );
   }

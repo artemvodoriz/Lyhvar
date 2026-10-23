@@ -6,6 +6,7 @@ import '../services/icon_catalog.dart';
 import '../services/localization_service.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/icon_picker_dialog.dart';
+import '../widgets/metal_background.dart';
 
 /// Screen for managing categories, subcategories, custom icons, color palettes, and refactoring history.
 class CategoriesScreen extends StatefulWidget {
@@ -1239,7 +1240,9 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
           );
         }
 
-        return Scaffold(
+        return MetalBackground(
+          child: Scaffold(
+          backgroundColor: Colors.transparent,
           appBar: AppBar(
             title: Text('menu_categories'.tr()),
             centerTitle: true,
@@ -1253,9 +1256,6 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
             child: Container(
               height: 76,
               padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
-              decoration: const BoxDecoration(
-                color: Color(0xFF0F172A),
-              ),
               child: SizedBox(
                 width: double.infinity,
                 height: 56,
@@ -1311,8 +1311,9 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
               ),
             ),
           ),
-        );
-      },
+        ),
+      );
+    },
     );
   }
 

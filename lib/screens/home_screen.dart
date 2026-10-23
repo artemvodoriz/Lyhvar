@@ -15,6 +15,7 @@ import '../widgets/icon_picker_dialog.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/transaction_input_panel.dart';
 import '../widgets/transfer_input_panel.dart';
+import '../widgets/metal_background.dart';
 import '../widgets/vfd_display.dart';
 import 'accounts_screen.dart';
 import 'categories_screen.dart';
@@ -2883,7 +2884,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   scrollController: _feedScrollController,
                   minHeight: 20.0,
                   maxHeight: 64.0,
-                  backgroundColor: const Color(0xFF0F172A),
                   child: ListView.builder(
                     controller: _feedScrollController,
                     padding: const EdgeInsets.fromLTRB(16.0, 8.0, 16.0, 12.0),
@@ -2910,7 +2910,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
     return Container(
       key: const ValueKey('full_transactions_view'),
-      color: const Color(0xFF0F172A),
       child: feedItems.isEmpty
           ? Center(
               child: Text(
@@ -2922,7 +2921,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               scrollController: _fullFeedScrollController,
               minHeight: 20.0,
               maxHeight: 64.0,
-              backgroundColor: const Color(0xFF0F172A),
               child: ListView.builder(
                 controller: _fullFeedScrollController,
                 padding: const EdgeInsets.fromLTRB(16.0, 12.0, 16.0, 16.0),
@@ -3906,7 +3904,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           }
         }
       },
-      child: Scaffold(
+      child: MetalBackground(
+        child: Scaffold(
+        backgroundColor: Colors.transparent,
         appBar: _buildAppBar(),
         drawer: _shellMode == AppShellMode.home ? _buildDrawer() : null,
         body: _isLoading
@@ -3923,12 +3923,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 child: Container(
                   height: 76,
                   padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 10.0),
-                  decoration: const BoxDecoration(
-                    color: Color(0xFF0F172A),
-                  ),
                   child: _buildPersistentBottomBar(),
                 ),
               ),
+        ),
       ),
     );
   }
@@ -4761,7 +4759,6 @@ class _FeedWithFadingEdges extends StatefulWidget {
   final double minHeight;
   final double maxHeight;
   final double scrollRange;
-  final Color backgroundColor;
 
   const _FeedWithFadingEdges({
     Key? key,
@@ -4770,7 +4767,6 @@ class _FeedWithFadingEdges extends StatefulWidget {
     this.minHeight = 20.0,
     this.maxHeight = 64.0,
     this.scrollRange = 64.0,
-    this.backgroundColor = const Color(0xFF0F172A),
   }) : super(key: key);
 
   @override
@@ -4850,73 +4846,55 @@ class _FeedWithFadingEdgesState extends State<_FeedWithFadingEdges> {
         }
         return false;
       },
-      child: Stack(
-        children: [
-          // Underlying scrollable feed list (clips internally to its viewport)
-          Positioned.fill(child: widget.child),
-
-          // Top fading edge (starts flush with tabs baseline, never obscuring it)
-          ValueListenableBuilder<double>(
-            valueListenable: _topHeight,
-            builder: (context, height, _) {
-              return Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                height: height,
-                child: IgnorePointer(
-                  child: Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          widget.backgroundColor,
-                          widget.backgroundColor.withOpacity(0.7),
-                          widget.backgroundColor.withOpacity(0.25),
-                          widget.backgroundColor.withOpacity(0.0),
-                        ],
-                        stops: const [0.0, 0.35, 0.75, 1.0],
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-
-          // Bottom fading edge (height scales from 64px down to 20px at bottom)
-          ValueListenableBuilder<double>(
-            valueListenable: _bottomHeight,
-            builder: (context, height, _) {
-              return Positioned(
-                bottom: 0,
-                left: 0,
-                right: 0,
-                height: height,
-                child: IgnorePointer(
-                  child: Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.bottomCenter,
-                        end: Alignment.topCenter,
-                        colors: [
-                          widget.backgroundColor,
-                          widget.backgroundColor.withOpacity(0.7),
-                          widget.backgroundColor.withOpacity(0.25),
-                          widget.backgroundColor.withOpacity(0.0),
-                        ],
-                        stops: const [0.0, 0.35, 0.75, 1.0],
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ],
+      // Fade the list content itself via an alpha mask (instead of painting solid-color
+      // overlays), so the textured MetalBackground stays visible through the faded edges.
+      child: AnimatedBuilder(
+        animation: Listenable.merge([_topHeight, _bottomHeight]),
+        child: widget.child,
+        builder: (context, child) {
+          return ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (bounds) => _buildEdgeMask(bounds),
+            child: child,
+          );
+        },
       ),
     );
+  }
+
+  /// Vertical alpha mask: transparent at the very edges, fully opaque in the middle.
+  /// Opacity curve matches the previous overlay (0 -> 0.3 -> 0.75 -> 1).
+  Shader _buildEdgeMask(Rect bounds) {
+    final h = bounds.height;
+    if (h <= 0) {
+      return const LinearGradient(colors: [Colors.white, Colors.white]).createShader(bounds);
+    }
+    final top = (_topHeight.value / h).clamp(0.0, 0.5);
+    final bottom = (_bottomHeight.value / h).clamp(0.0, 0.5);
+    return LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: const [
+        Color(0x00FFFFFF),
+        Color(0x4DFFFFFF),
+        Color(0xBFFFFFFF),
+        Color(0xFFFFFFFF),
+        Color(0xFFFFFFFF),
+        Color(0xBFFFFFFF),
+        Color(0x4DFFFFFF),
+        Color(0x00FFFFFF),
+      ],
+      stops: [
+        0.0,
+        top * 0.35,
+        top * 0.75,
+        top,
+        1.0 - bottom,
+        1.0 - bottom * 0.75,
+        1.0 - bottom * 0.35,
+        1.0,
+      ],
+    ).createShader(bounds);
   }
 }
 

@@ -4,6 +4,7 @@ import '../models/category_model.dart';
 import '../models/monthly_budget.dart';
 import '../services/budget_repository_interface.dart';
 import '../services/icon_catalog.dart';
+import '../services/localization_service.dart';
 import '../widgets/app_icon.dart';
 
 /// Screen for visualizing annual financial trends and monthly expense breakdown.
@@ -34,15 +35,10 @@ class _ChartsScreenState extends State<ChartsScreen> {
   int? _selectedChartMonthIndex; // 0..11 for hovering/tapping on line chart
   int? _selectedPieSliceIndex; // Highlighted slice in pie chart
 
-  static const List<String> _monthNamesShort = [
-    'Січ', 'Лют', 'Бер', 'Кві', 'Тра', 'Чер',
-    'Лип', 'Сер', 'Вер', 'Жов', 'Лис', 'Гру'
-  ];
+  List<String> get _monthNamesShort =>
+      List.generate(12, (i) => 'month_short_${i + 1}'.tr());
 
-  static const List<String> _monthNamesFull = [
-    'Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень',
-    'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень'
-  ];
+  String _getMonthNameFull(int monthNum) => 'month_$monthNum'.tr();
 
   static const List<Color> _piePalette = [
     Color(0xFFEF4444), // Red
@@ -155,37 +151,42 @@ class _ChartsScreenState extends State<ChartsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
-      appBar: AppBar(
-        title: const Text('Графіки та аналітика'),
-        centerTitle: true,
-      ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // 1. Top Year Selector Bar
-                  _buildYearSelectorBar(),
-                  const SizedBox(height: 12),
+    return ListenableBuilder(
+      listenable: LocalizationService.instance,
+      builder: (context, _) {
+        return Scaffold(
+          backgroundColor: const Color(0xFF0F172A),
+          appBar: AppBar(
+            title: Text('charts_analytics'.tr()),
+            centerTitle: true,
+          ),
+          body: _isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // 1. Top Year Selector Bar
+                      _buildYearSelectorBar(),
+                      const SizedBox(height: 12),
 
-                  // 2. Annual 12-Month Multi-Line Trend Chart
-                  _buildAnnualTrendCard(),
-                  const SizedBox(height: 24),
+                      // 2. Annual 12-Month Multi-Line Trend Chart
+                      _buildAnnualTrendCard(),
+                      const SizedBox(height: 24),
 
-                  // 3. Month Selector Bar for Expense Breakdown
-                  _buildMonthSelectorBar(),
-                  const SizedBox(height: 12),
+                      // 3. Month Selector Bar for Expense Breakdown
+                      _buildMonthSelectorBar(),
+                      const SizedBox(height: 12),
 
-                  // 4. Monthly Expense Breakdown Pie Chart
-                  _buildMonthlyExpenseCard(),
-                  const SizedBox(height: 24),
-                ],
-              ),
-            ),
+                      // 4. Monthly Expense Breakdown Pie Chart
+                      _buildMonthlyExpenseCard(),
+                      const SizedBox(height: 24),
+                    ],
+                  ),
+                ),
+        );
+      },
     );
   }
 
@@ -207,7 +208,7 @@ class _ChartsScreenState extends State<ChartsScreen> {
         children: [
           IconButton(
             icon: const Icon(Icons.chevron_left, color: Colors.white70),
-            tooltip: 'Попередній рік',
+            tooltip: 'previous_year'.tr(),
             onPressed: canPrev ? () => _onYearChanged(_availableYears[currentIdx + 1]) : null,
           ),
           InkWell(
@@ -235,7 +236,7 @@ class _ChartsScreenState extends State<ChartsScreen> {
           ),
           IconButton(
             icon: const Icon(Icons.chevron_right, color: Colors.white70),
-            tooltip: 'Наступний рік',
+            tooltip: 'next_year'.tr(),
             onPressed: canNext ? () => _onYearChanged(_availableYears[currentIdx - 1]) : null,
           ),
         ],
@@ -266,9 +267,9 @@ class _ChartsScreenState extends State<ChartsScreen> {
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
-                const Text(
-                  'Оберіть рік',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white),
+                Text(
+                  'select_year'.tr(),
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white),
                 ),
                 const SizedBox(height: 12),
                 Flexible(
@@ -345,9 +346,9 @@ class _ChartsScreenState extends State<ChartsScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                const Text(
-                  'Динаміка за рік',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                Text(
+                  'year_dynamics'.tr(),
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
                 ),
                 Text(
                   '${totalNet >= 0 ? '+' : ''}${totalNet.toStringAsFixed(2)} €',
@@ -366,9 +367,9 @@ class _ChartsScreenState extends State<ChartsScreen> {
               spacing: 14,
               runSpacing: 6,
               children: [
-                _buildLegendItem('Прибутки', const Color(0xFF10B981)),
-                _buildLegendItem('Витрати', const Color(0xFFEF4444)),
-                _buildLegendItem('Чистий прибуток', const Color(0xFFF97316)),
+                _buildLegendItem('income'.tr(), const Color(0xFF10B981)),
+                _buildLegendItem('expenses'.tr(), const Color(0xFFEF4444)),
+                _buildLegendItem('net_profit'.tr(), const Color(0xFFF97316)),
               ],
             ),
             const SizedBox(height: 16),
@@ -448,7 +449,7 @@ class _ChartsScreenState extends State<ChartsScreen> {
     required double expense,
     required double net,
   }) {
-    final monthName = _monthNamesFull[monthIdx];
+    final monthName = _getMonthNameFull(monthIdx + 1);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
@@ -498,7 +499,7 @@ class _ChartsScreenState extends State<ChartsScreen> {
       final monthNum = int.tryParse(parts[1]) ?? 1;
       final yearNum = parts[0];
       if (monthNum >= 1 && monthNum <= 12) {
-        displayTitle = '${_monthNamesFull[monthNum - 1]} $yearNum';
+        displayTitle = '${_getMonthNameFull(monthNum)} $yearNum';
       }
     }
 
@@ -514,7 +515,7 @@ class _ChartsScreenState extends State<ChartsScreen> {
         children: [
           IconButton(
             icon: const Icon(Icons.chevron_left, color: Colors.white70),
-            tooltip: 'Попередній місяць',
+            tooltip: 'previous_month'.tr(),
             onPressed: canPrev ? () => _onMonthChanged(_availableMonths[currentIdx + 1]) : null,
           ),
           InkWell(
@@ -542,7 +543,7 @@ class _ChartsScreenState extends State<ChartsScreen> {
           ),
           IconButton(
             icon: const Icon(Icons.chevron_right, color: Colors.white70),
-            tooltip: 'Наступний місяць',
+            tooltip: 'next_month'.tr(),
             onPressed: canNext ? () => _onMonthChanged(_availableMonths[currentIdx - 1]) : null,
           ),
         ],
@@ -573,9 +574,9 @@ class _ChartsScreenState extends State<ChartsScreen> {
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
-                const Text(
-                  'Оберіть місяць',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white),
+                Text(
+                  'select_month'.tr(),
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white),
                 ),
                 const SizedBox(height: 12),
                 Flexible(
@@ -591,7 +592,7 @@ class _ChartsScreenState extends State<ChartsScreen> {
                       if (p.length == 2) {
                         final num = int.tryParse(p[1]) ?? 1;
                         if (num >= 1 && num <= 12) {
-                          mTitle = '${_monthNamesFull[num - 1]} ${p[0]}';
+                          mTitle = '${_getMonthNameFull(num)} ${p[0]}';
                         }
                       }
 
@@ -672,9 +673,9 @@ class _ChartsScreenState extends State<ChartsScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'Структура витрат',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                Text(
+                  'expense_structure'.tr(),
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
                 ),
                 Text(
                   '${totalExpense.toStringAsFixed(2)} €',
@@ -689,12 +690,12 @@ class _ChartsScreenState extends State<ChartsScreen> {
             const SizedBox(height: 16),
 
             if (slices.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 40.0),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 40.0),
                 child: Center(
                   child: Text(
-                    'У цьому місяці немає витрат',
-                    style: TextStyle(color: Colors.white54, fontSize: 15),
+                    'no_expenses_this_month'.tr(),
+                    style: const TextStyle(color: Colors.white54, fontSize: 15),
                   ),
                 ),
               )
@@ -720,7 +721,7 @@ class _ChartsScreenState extends State<ChartsScreen> {
                           Text(
                             _selectedPieSliceIndex != null
                                 ? slices[_selectedPieSliceIndex!].categoryName
-                                : 'Всього витрат',
+                                : 'total_expenses'.tr(),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontSize: 12, color: Colors.white60),

@@ -4,6 +4,7 @@ import '../services/budget_repository_interface.dart';
 import '../services/category_refactor_engine.dart';
 import '../services/color_catalog.dart';
 import '../services/icon_catalog.dart';
+import '../services/localization_service.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/color_picker_widget.dart';
 import '../widgets/icon_picker_dialog.dart';
@@ -94,7 +95,7 @@ class AccountsScreenState extends State<AccountsScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
           backgroundColor: const Color(0xFF1E293B),
-          title: const Center(child: Text('Новий рахунок')),
+          title: Center(child: Text('new_account'.tr())),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -112,16 +113,16 @@ class AccountsScreenState extends State<AccountsScreen> {
                       }
                     }
                   },
-                  decoration: const InputDecoration(
-                    labelText: 'Назва рахунку',
-                    hintText: 'наприклад: Revolut, Monobank, Готівка...',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: 'account_name'.tr(),
+                    hintText: 'account_hint'.tr(),
+                    border: const OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 16),
-                const Text(
-                  'Іконка рахунку:',
-                  style: TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
+                Text(
+                  'account_icon'.tr(),
+                  style: const TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -173,7 +174,7 @@ class AccountsScreenState extends State<AccountsScreen> {
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                             ),
                             icon: const Icon(Icons.apps_outlined, size: 14, color: accountColor),
-                            label: const Text('Обрати іншу іконку', style: TextStyle(fontSize: 12, color: accountColor)),
+                            label: Text('choose_other_icon'.tr(), style: const TextStyle(fontSize: 12, color: accountColor)),
                             onPressed: () async {
                               final picked = await showIconPickerDialog(
                                 context,
@@ -192,9 +193,9 @@ class AccountsScreenState extends State<AccountsScreen> {
                   ],
                 ),
                 const SizedBox(height: 16),
-                const Text(
-                  'Валюта рахунку:',
-                  style: TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
+                Text(
+                  'account_currency'.tr(),
+                  style: const TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -224,8 +225,8 @@ class AccountsScreenState extends State<AccountsScreen> {
                   keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
                   decoration: InputDecoration(
                     labelText: _effectiveMonthId != null
-                        ? 'Початковий баланс на $_effectiveMonthId (необов\'язково)'
-                        : 'Початковий баланс (необов\'язково)',
+                        ? '${'initial_balance_on'.tr(params: {'month': _effectiveMonthId!})} (${'optional'.tr()})'
+                        : 'initial_balance_optional'.tr(),
                     hintText: '0.00',
                     suffixText: selectedCurrency == 'USD' ? '\$' : '€',
                     border: const OutlineInputBorder(),
@@ -237,7 +238,7 @@ class AccountsScreenState extends State<AccountsScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Скасувати'),
+              child: Text('cancel'.tr()),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1)),
@@ -247,7 +248,7 @@ class AccountsScreenState extends State<AccountsScreen> {
 
                 if (_accounts.any((a) => a.name.toLowerCase() == name.toLowerCase())) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Рахунок з такою назвою вже існує')),
+                    SnackBar(content: Text('account_exists'.tr())),
                   );
                   return;
                 }
@@ -273,9 +274,9 @@ class AccountsScreenState extends State<AccountsScreen> {
                   if (mounted) {
                     Navigator.pop(ctx);
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        backgroundColor: Color(0xFF10B981),
-                        content: Text('Рахунок успішно створено'),
+                      SnackBar(
+                        backgroundColor: const Color(0xFF10B981),
+                        content: Text('account_created'.tr()),
                       ),
                     );
                   }
@@ -284,13 +285,13 @@ class AccountsScreenState extends State<AccountsScreen> {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         backgroundColor: Colors.redAccent,
-                        content: Text('Помилка створення рахунку: $e'),
+                        content: Text('${'error_creating_account'.tr()}: $e'),
                       ),
                     );
                   }
                 }
               },
-              child: const Text('Створити', style: TextStyle(color: Colors.white)),
+              child: Text('create'.tr(), style: const TextStyle(color: Colors.white)),
             ),
           ],
         ),
@@ -315,7 +316,7 @@ class AccountsScreenState extends State<AccountsScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
           backgroundColor: const Color(0xFF1E293B),
-          title: const Center(child: Text('Редагувати рахунок')),
+          title: Center(child: Text('edit_account'.tr())),
           content: SingleChildScrollView(
             child: Form(
               key: formKey,
@@ -324,26 +325,26 @@ class AccountsScreenState extends State<AccountsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Поточний рахунок: ${account.name} (${account.currency})',
+                    '${'current_account_label'.tr()}: ${account.name} (${account.currency})',
                     style: const TextStyle(color: Colors.white70, fontSize: 13),
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: nameController,
                     autofocus: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Нова назва рахунку',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: 'new_account_name'.tr(),
+                      border: const OutlineInputBorder(),
                     ),
                     validator: (val) {
-                      if (val == null || val.trim().isEmpty) return 'Введіть назву';
+                      if (val == null || val.trim().isEmpty) return 'enter_name'.tr();
                       return null;
                     },
                   ),
                   const SizedBox(height: 16),
-                  const Text(
-                    'Іконка рахунку:',
-                    style: TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
+                  Text(
+                    'account_icon'.tr(),
+                    style: const TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 8),
                   Row(
@@ -395,7 +396,7 @@ class AccountsScreenState extends State<AccountsScreen> {
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                               ),
                               icon: const Icon(Icons.apps_outlined, size: 14, color: accountColor),
-                              label: const Text('Обрати іншу іконку', style: TextStyle(fontSize: 12, color: accountColor)),
+                              label: Text('choose_other_icon'.tr(), style: const TextStyle(fontSize: 12, color: accountColor)),
                               onPressed: () async {
                                 final picked = await showIconPickerDialog(
                                   context,
@@ -414,9 +415,9 @@ class AccountsScreenState extends State<AccountsScreen> {
                     ],
                   ),
                   const SizedBox(height: 16),
-                  const Text(
-                    'Валюта рахунку:',
-                    style: TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
+                  Text(
+                    'account_currency'.tr(),
+                    style: const TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 8),
                   Row(
@@ -446,8 +447,8 @@ class AccountsScreenState extends State<AccountsScreen> {
                     keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
                     decoration: InputDecoration(
                       labelText: _effectiveMonthId != null
-                          ? 'Початковий баланс на $_effectiveMonthId'
-                          : 'Початковий баланс',
+                          ? 'initial_balance_on'.tr(params: {'month': _effectiveMonthId!})
+                          : 'initial_balance'.tr(),
                       hintText: '0.00',
                       suffixText: selectedCurrency == 'USD' ? '\$' : '€',
                       border: const OutlineInputBorder(),
@@ -455,7 +456,7 @@ class AccountsScreenState extends State<AccountsScreen> {
                     validator: (val) {
                       if (val != null && val.trim().isNotEmpty) {
                         final parsed = double.tryParse(val.trim().replaceAll(',', '.'));
-                        if (parsed == null) return 'Введіть коректне число';
+                        if (parsed == null) return 'enter_valid_number'.tr();
                       }
                       return null;
                     },
@@ -464,13 +465,13 @@ class AccountsScreenState extends State<AccountsScreen> {
                   CheckboxListTile(
                     value: updateHistory,
                     onChanged: (val) => setDialogState(() => updateHistory = val ?? true),
-                    title: const Text(
-                      'Оновити назву рахунку також у всіх записах файлів (.md)',
-                      style: TextStyle(fontSize: 13, color: Colors.white),
+                    title: Text(
+                      'update_account_name_in_history'.tr(),
+                      style: const TextStyle(fontSize: 13, color: Colors.white),
                     ),
-                    subtitle: const Text(
-                      'Оновлює баланси, трансфери та транзакції по всій історії.',
-                      style: TextStyle(fontSize: 11, color: Colors.white54),
+                    subtitle: Text(
+                      'update_account_history_desc'.tr(),
+                      style: const TextStyle(fontSize: 11, color: Colors.white54),
                     ),
                     contentPadding: EdgeInsets.zero,
                     controlAffinity: ListTileControlAffinity.leading,
@@ -484,14 +485,14 @@ class AccountsScreenState extends State<AccountsScreen> {
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: Colors.amber.withOpacity(0.3)),
                     ),
-                    child: const Row(
+                    child: Row(
                       children: [
-                        Icon(Icons.info_outline, color: Colors.amber, size: 20),
-                        SizedBox(width: 8),
+                        const Icon(Icons.info_outline, color: Colors.amber, size: 20),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Зміни автоматично збережуться в accounts.json та .md файлах.',
-                            style: TextStyle(fontSize: 12, color: Colors.amberAccent),
+                            'auto_saved_hint'.tr(),
+                            style: const TextStyle(fontSize: 12, color: Colors.amberAccent),
                           ),
                         ),
                       ],
@@ -504,7 +505,7 @@ class AccountsScreenState extends State<AccountsScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Скасувати'),
+              child: Text('cancel'.tr()),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1)),
@@ -513,7 +514,7 @@ class AccountsScreenState extends State<AccountsScreen> {
                   Navigator.pop(ctx, true);
                 }
               },
-              child: const Text('Зберегти зміни', style: TextStyle(color: Colors.white)),
+              child: Text('save_changes'.tr(), style: const TextStyle(color: Colors.white)),
             ),
           ],
         ),
@@ -571,11 +572,14 @@ class AccountsScreenState extends State<AccountsScreen> {
         await _loadAccounts();
 
         if (mounted) {
-          String msg = 'Рахунок успішно збережено';
+          String msg = 'account_saved'.tr();
           if (nameChanged && refactorResult != null && updateHistory) {
-            msg = 'Рахунок оновлено: змінено ${refactorResult.totalRecordsUpdated} записів у ${refactorResult.totalFilesUpdated} файлах.';
+            msg = 'account_updated_records'.tr(params: {
+              'records': '${refactorResult.totalRecordsUpdated}',
+              'files': '${refactorResult.totalFilesUpdated}',
+            });
           } else if (balanceChanged) {
-            msg = 'Баланс рахунку оновлено в файлі $_effectiveMonthId.md';
+            msg = 'account_balance_updated'.tr(params: {'file': _effectiveMonthId ?? ''});
           }
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -590,7 +594,7 @@ class AccountsScreenState extends State<AccountsScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               backgroundColor: Colors.redAccent,
-              content: Text('Помилка збереження рахунку: $e'),
+              content: Text('${'error_saving_account'.tr()}: $e'),
             ),
           );
         }
@@ -603,13 +607,13 @@ class AccountsScreenState extends State<AccountsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF1E293B),
-        title: const Center(child: Text('Видалити рахунок?')),
+        title: Center(child: Text('delete_account_confirm'.tr())),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Ви дійсно бажаєте видалити рахунок «${account.name}» зі списку?',
+              'delete_account_question'.tr(params: {'name': account.name}),
               style: const TextStyle(color: Colors.white, fontSize: 14),
             ),
             const SizedBox(height: 14),
@@ -619,9 +623,9 @@ class AccountsScreenState extends State<AccountsScreen> {
                 color: Colors.blueGrey.withOpacity(0.2),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: const Text(
-                'Рахунок буде видалено зі списку вибору для нових транзакцій. У старих записах файлів (.md) він залишиться без змін і не буде видалений.',
-                style: TextStyle(fontSize: 12, color: Colors.white70),
+              child: Text(
+                'delete_account_desc'.tr(),
+                style: const TextStyle(fontSize: 12, color: Colors.white70),
               ),
             ),
           ],
@@ -629,12 +633,12 @@ class AccountsScreenState extends State<AccountsScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Скасувати'),
+            child: Text('cancel'.tr()),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Видалити', style: TextStyle(color: Colors.white)),
+            child: Text('delete'.tr(), style: const TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -647,7 +651,7 @@ class AccountsScreenState extends State<AccountsScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             backgroundColor: const Color(0xFFEF4444),
-            content: Text('Рахунок «${account.name}» видалено зі списку.'),
+            content: Text('account_deleted'.tr(params: {'name': account.name})),
           ),
         );
       }
@@ -729,7 +733,7 @@ class AccountsScreenState extends State<AccountsScreen> {
                       if (_currentMonthBalances.containsKey(account.name)) ...[
                         const SizedBox(width: 8),
                         Text(
-                          'Баланс: ${_currentMonthBalances[account.name]!.toStringAsFixed(2)} ${account.currency == 'USD' ? '\$' : '€'}',
+                          '${'balance'.tr()}: ${_currentMonthBalances[account.name]!.toStringAsFixed(2)} ${account.currency == 'USD' ? '\$' : '€'}',
                           style: const TextStyle(fontSize: 12, color: Colors.white70),
                         ),
                       ],
@@ -740,7 +744,7 @@ class AccountsScreenState extends State<AccountsScreen> {
             ),
             IconButton(
               icon: const Icon(Icons.edit_outlined, size: 20, color: Color(0xFF818CF8)),
-              tooltip: 'Редагувати рахунок',
+              tooltip: 'edit_account'.tr(),
               padding: const EdgeInsets.all(6),
               constraints: const BoxConstraints(),
               onPressed: () => _showEditAccountDialog(account),
@@ -748,7 +752,7 @@ class AccountsScreenState extends State<AccountsScreen> {
             const SizedBox(width: 4),
             IconButton(
               icon: const Icon(Icons.delete_outline, size: 20, color: Colors.redAccent),
-              tooltip: 'Видалити рахунок',
+              tooltip: 'delete_account'.tr(),
               padding: const EdgeInsets.all(6),
               constraints: const BoxConstraints(),
               onPressed: () => _confirmDeleteAccount(account),
@@ -782,7 +786,7 @@ class AccountsScreenState extends State<AccountsScreen> {
           child: TextField(
             onChanged: (val) => setState(() => _searchQuery = val),
             decoration: InputDecoration(
-              hintText: 'Пошук рахунку чи валюти...',
+              hintText: 'search_account'.tr(),
               prefixIcon: const Icon(Icons.search),
               filled: true,
               fillColor: const Color(0xFF1E293B),
@@ -795,15 +799,15 @@ class AccountsScreenState extends State<AccountsScreen> {
           ),
         ),
         if (!isSearching && _accounts.isNotEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 2.0),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 2.0),
             child: Row(
               children: [
-                Icon(Icons.info_outline, size: 14, color: Colors.white54),
-                SizedBox(width: 6),
+                const Icon(Icons.info_outline, size: 14, color: Colors.white54),
+                const SizedBox(width: 6),
                 Text(
-                  'Тягніть за ручку ⋮⋮ для зміни порядку рахунків',
-                  style: TextStyle(fontSize: 12, color: Colors.white54),
+                  'drag_reorder_accounts'.tr(),
+                  style: const TextStyle(fontSize: 12, color: Colors.white54),
                 ),
               ],
             ),
@@ -813,10 +817,10 @@ class AccountsScreenState extends State<AccountsScreen> {
           child: _isLoading
               ? const Center(child: CircularProgressIndicator())
               : _filteredAccounts.isEmpty
-                  ? const Center(
+                  ? Center(
                       child: Text(
-                        'Рахунків не знайдено',
-                        style: TextStyle(color: Colors.white54),
+                        'no_accounts_found'.tr(),
+                        style: const TextStyle(color: Colors.white54),
                       ),
                     )
                   : isSearching
@@ -846,63 +850,68 @@ class AccountsScreenState extends State<AccountsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isSearching = _searchQuery.trim().isNotEmpty;
+    return ListenableBuilder(
+      listenable: LocalizationService.instance,
+      builder: (context, _) {
+        final isSearching = _searchQuery.trim().isNotEmpty;
 
-    if (widget.isEmbedded) {
-      return Material(
-        color: Colors.transparent,
-        child: _buildBody(isSearching),
-      );
-    }
+        if (widget.isEmbedded) {
+          return Material(
+            color: Colors.transparent,
+            child: _buildBody(isSearching),
+          );
+        }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Керування рахунками'),
-        centerTitle: true,
-      ),
-      body: _buildBody(isSearching),
-      bottomNavigationBar: SafeArea(
-        child: Container(
-          height: 76,
-          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
-          decoration: const BoxDecoration(
-            color: Color(0xFF0F172A),
+        return Scaffold(
+          appBar: AppBar(
+            title: Text('accounts_management'.tr()),
+            centerTitle: true,
           ),
-          child: SizedBox(
-            width: double.infinity,
-            height: 56,
-            child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFF97316),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-                elevation: 3,
+          body: _buildBody(isSearching),
+          bottomNavigationBar: SafeArea(
+            child: Container(
+              height: 76,
+              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
+              decoration: const BoxDecoration(
+                color: Color(0xFF0F172A),
               ),
-              onPressed: _showAddAccountDialog,
-              child: const Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.add_circle_outline,
-                    size: 22,
-                    color: Colors.white,
+              child: SizedBox(
+                width: double.infinity,
+                height: 56,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFF97316),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+                    elevation: 3,
                   ),
-                  SizedBox(width: 8),
-                  Text(
-                    'Додати рахунок',
-                    style: TextStyle(
-                      fontSize: 17.5,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.3,
-                      color: Colors.white,
-                    ),
+                  onPressed: _showAddAccountDialog,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(
+                        Icons.add_circle_outline,
+                        size: 22,
+                        color: Colors.white,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'add_account'.tr(),
+                        style: const TextStyle(
+                          fontSize: 17.5,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 0.3,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

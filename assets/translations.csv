@@ -1,0 +1,349 @@
+key,uk,en
+app_name,Калита,Kalyta
+app_subtitle,Особистий бюджет,Personal Budget
+section_main,Головне,Main
+menu_accounts,Рахунки,Accounts
+menu_categories,Категорії,Categories
+menu_charts,Графіки,Charts
+section_settings,Налаштування,Settings
+menu_select_folder,Обрати папку даних,Select Data Folder
+menu_refresh_data,Оновити дані,Refresh Data
+menu_select_language,Обрати мову,Select Language
+language_name,Українська,English
+data_refreshed,Дані оновлено з файлів,Data refreshed from files
+select_language_title,Обрати мову,Select Language
+cancel,Скасувати,Cancel
+save,Зберегти,Save
+close,Закрити,Close
+delete,Видалити,Delete
+edit,Редагувати,Edit
+add,Додати,Add
+create,Створити,Create
+reset,Скинути,Reset
+search,Пошук,Search
+back,Назад,Back
+all,Всі,All
+today,Сьогодні,Today
+yesterday,Вчора,Yesterday
+month_1,Січень,January
+month_2,Лютий,February
+month_3,Березень,March
+month_4,Квітень,April
+month_5,Травень,May
+month_6,Червень,June
+month_7,Липень,July
+month_8,Серпень,August
+month_9,Вересень,September
+month_10,Жовтень,October
+month_11,Листопад,November
+month_12,Грудень,December
+month_gen_1,січня,January
+month_gen_2,лютого,February
+month_gen_3,березня,March
+month_gen_4,квітня,April
+month_gen_5,травня,May
+month_gen_6,червня,June
+month_gen_7,липня,July
+month_gen_8,серпня,August
+month_gen_9,вересня,September
+month_gen_10,жовтня,October
+month_gen_11,листопада,November
+month_gen_12,грудня,December
+month_short_1,Січ,Jan
+month_short_2,Лют,Feb
+month_short_3,Бер,Mar
+month_short_4,Кві,Apr
+month_short_5,Тра,May
+month_short_6,Чер,Jun
+month_short_7,Лип,Jul
+month_short_8,Сер,Aug
+month_short_9,Вер,Sep
+month_short_10,Жов,Oct
+month_short_11,Лис,Nov
+month_short_12,Гру,Dec
+net_profit,Чистий прибуток,Net Profit
+total_balance,Загальний баланс,Total Balance
+balance,Баланс,Balance
+expenses,Витрати,Expenses
+income,Прибутки,Income
+expense,Витрата,Expense
+income_single,Прибуток,Income
+transfers,Трансфери,Transfers
+all_operations,Всі операції,All Operations
+new_expense,Нова витрата,New Expense
+new_income,Новий прибуток,New Income
+edit_expense,Редагувати витрату,Edit Expense
+edit_income,Редагувати прибуток,Edit Income
+edit_transfer,Редагувати трансфер,Edit Transfer
+transfer_step1_title,Трансфер (Крок 1: Звідки),Transfer (Step 1: From)
+transfer_step2_title,Трансфер (Крок 2: Куди),Transfer (Step 2: To)
+save_changes,Зберегти зміни,Save Changes
+record_expense,Записати витрату,Record Expense
+record_income,Записати прибуток,Record Income
+record_transfer,Записати трансфер,Record Transfer
+transfer_step1_next,Далі - Обрати рахунок отримувач,Next - Choose Destination Account
+add_expense_tooltip,Додати витрату,Add Expense
+add_income_tooltip,Додати прибуток,Add Income
+add_transfer_tooltip,Додати трансфер,Add Transfer
+delete_tx_confirm,Видалити запис?,Delete record?
+delete_tx_question,Ви впевнені, що хочете видалити цей запис?,Are you sure you want to delete this record?
+delete_transfer_confirm,Видалити трансфер?,Delete transfer?
+delete_transfer_question,Ви впевнені, що хочете видалити цей переказ?,Are you sure you want to delete this transfer?
+select_account,Оберіть рахунок,Select account
+select_category,Оберіть категорію,Select category
+select_subcat,Оберіть підкатегорію,Select subcategory
+select_transfer_type,Оберіть тип переказу,Select transfer type
+from_label,Звідки:,From:
+to_label,Куди:,To:
+transfer_type_label,Тип переказу:,Transfer type:
+without_account,(без рахунку),(no account)
+note,Нотатка,Note
+add_note,Додати нотатку,Add note
+same_account_error,Рахунки «Звідки» та «Куди» не можуть бути однаковими,Source and Destination accounts cannot be the same
+add_account,Додати рахунок,Add Account
+new_account,Новий рахунок,New Account
+edit_account,Редагувати рахунок,Edit Account
+delete_account_confirm,Видалити рахунок?,Delete account?
+account_name,Назва рахунку,Account Name
+account_currency,Валюта рахунку,Account Currency
+initial_balance,Початковий баланс,Opening Balance
+search_account,Пошук рахунку чи валюти...,Search account or currency...
+no_accounts_found,Рахунків не знайдено,No accounts found
+drag_reorder_accounts,Тягніть за ручку ⋮⋮ для зміни порядку рахунків,Drag handle ⋮⋮ to reorder accounts
+account_created,Рахунок успішно створено,Account successfully created
+account_saved,Рахунок успішно збережено,Account successfully saved
+account_exists,Рахунок з такою назвою вже існує,An account with this name already exists
+enter_name,Введіть назву,Enter name
+choose_other_icon,Обрати іншу іконку,Choose another icon
+account_icon,Іконка рахунку:,Account icon:
+create_expense_category,Створити витрату,Create Expense
+create_income_category,Створити прибуток,Create Income
+new_expense_category,Нова категорія витрат,New Expense Category
+new_income_category,Нова категорія прибутку,New Income Category
+add_category,Додати категорію,Add Category
+edit_category,Редагувати категорію,Edit Category
+delete_category_confirm,Видалити категорію?,Delete category?
+category_name,Назва категорії,Category Name
+category_prefix,Категорія,Category
+category_type,Тип категорії:,Category type:
+category_icon,Іконка категорії:,Category icon:
+add_subcategory,Додати підкатегорію,Add Subcategory
+edit_subcategory,Редагувати підкатегорію,Edit Subcategory
+subcategory_name,Назва підкатегорії,Subcategory Name
+subcategory_prefix,Підкатегорія,Subcategory
+subcategory_optional,Підкатегорія (необов'язково),Subcategory (optional)
+search_categories,Пошук категорій чи підкатегорій...,Search categories or subcategories...
+no_categories_found,Категорій не знайдено,No categories found
+drag_reorder_categories,Тягніть за ручку ⋮⋮ для зміни порядку категорій,Drag handle ⋮⋮ to reorder categories
+by_default,За замовчуванням,Default
+choose_icon,Обрати іконку,Choose icon
+accounts_management,Керування рахунками,Accounts Management
+categories_management,Категорії,Categories
+charts_and_analytics,Графіки та аналітика,Charts & Analytics
+annual_dynamics,Динаміка за рік,Annual Trend
+expense_structure,Структура витрат,Expense Breakdown
+no_expenses_month,У цьому місяці немає витрат,No expenses this month
+total_expenses,Всього витрат,Total Expenses
+select_year,Оберіть рік,Select Year
+select_month,Оберіть місяць,Select Month
+previous_year,Попередній рік,Previous Year
+next_year,Наступний рік,Next Year
+previous_month,Попередній місяць,Previous Month
+next_month,Наступний місяць,Next Month
+settings_title,Налаштування,Settings
+data_folder_title,Папка з даними бюджету,Budget Data Folder
+folder_path_label,Шлях до робочої папки,Working folder path
+reset_to_default,Скинути за замовчуванням,Reset to default
+save_and_apply,Зберегти та застосувати,Save & Apply
+no_transactions,Немає записів,No transactions
+menu_tooltip,Меню,Menu
+transfer_type_funds,Трансфер коштів,Fund Transfer
+transfer_type_exchange,Обмін валют,Currency Exchange
+transfer_type_topup,Поповнення рахунку,Account Top-up
+transfer_type_withdrawal,Отримання готівки,Cash Withdrawal
+search_hint_home,Пошук транзакцій, категорій чи нотаток...,Search transactions, categories or notes...
+choose_date,Оберіть дату,Choose date
+no_transactions_filter,Немає операцій за вибраним фільтром,No operations for selected filter
+select_expense_category,Оберіть категорію витрат,Select expense category
+select_income_category,Оберіть категорію прибутку,Select income category
+without_subcat,(Без підкат.),(No subcat.)
+add_category_tile,"Додати\nкатегорію","Add\ncategory"
+add_subcategory_tile,"Додати\nпідкатегорію","Add\nsubcategory"
+new_subcategory,Нова підкатегорія,New Subcategory
+comment,Коментар,Comment
+comment_transfer,Коментар до трансферу,Transfer comment
+enter_comment,Введіть коментар...,Enter comment...
+done,Готово,Done
+select_account_from,Оберіть рахунок (Звідки),Select account (From)
+select_account_to,Оберіть рахунок (Куди),Select account (To)
+without_account_card,Без рахунку (-),Without account (-)
+without_account_desc,Кошти списуються без зарахування на інший рахунок,Funds are deducted without crediting another account
+account_not_selected,Рахунок не обрано,Account not selected
+without_crediting,Без зарахування (-),Without crediting (-)
+previous_day,Попередній день,Previous Day
+next_day,Наступний день,Next Day
+delete_record_tooltip,Видалити запис,Delete record
+delete_transfer_tooltip,Видалити трансфер,Delete transfer
+transfer_step1_edit,Редагувати трансфер (Крок 1),Edit transfer (Step 1)
+transfer_step2_edit,Редагувати трансфер (Крок 2),Edit transfer (Step 2)
+folder_storage_settings,Надати дозвіл на файли (Settings),Grant files permission (Settings)
+folder_pick_android,Обрати наявну папку через Android Files,Pick existing folder via Android Files
+folder_create_new,Створити нову чисту папку для даних,Create new clean data folder
+folder_manual_settings,Папка вручну та налаштування,Manual folder & settings
+new_database,Нова база даних,New Database
+new_database_prompt,Оберіть, де створити нову чисту папку з даними:,Choose where to create a new clean data folder:
+in_app_storage,У внутрішній пам'яті додатку,In app internal storage
+pick_folder_system,Обрати папку в системі,Pick folder in system
+access_error,Помилка доступу до записів,Record access error
+select_or_create_folder,Оберіть або створіть папку для даних,Select or create data folder
+app_clean_intro,Додаток чистий і не містить ваших особистих даних. Оберіть наявну папку з вашими .md файлами або створіть нову порожню базу:,The app is clean and does not contain personal data. Choose an existing folder with your .md files or create a new empty database:
+need_permission_settings,Потрібен дозвіл на доступ до всіх файлів для цієї папки у налаштуваннях Android.,All files access permission for this folder is required in Android settings.
+enter_valid_number,Введіть коректне число,Enter a valid number
+update_account_name_in_history,Оновити назву рахунку також у всіх записах файлів (.md),Update account name in all file records (.md)
+update_account_history_desc,Оновлює баланси, трансфери та транзакції по всій історії.,Updates balances, transfers, and transactions across entire history.
+auto_saved_hint,Зміни автоматично збережуться в accounts.json та .md файлах.,Changes will automatically save in accounts.json and .md files.
+delete_account_question,Ви дійсно бажаєте видалити рахунок «{name}» зі списку?,Are you sure you want to delete account «{name}» from the list?
+delete_account_desc,Рахунок буде видалено зі списку вибору для нових транзакцій. У старих записах файлів (.md) він залишиться.,The account will be removed from future selection. It will remain in existing historical .md files.
+account_deleted,Рахунок «{name}» видалено зі списку.,Account «{name}» removed from list.
+updating_history,Оновлюю історію...,Updating history...
+subcategory_updated,Підкатегорію успішно оновлено.,Subcategory successfully updated.
+add_subcategory_to,Додати підкатегорію до «{category}»,Add subcategory to «{category}»
+subcategory_exists,Така підкатегорія вже існує,This subcategory already exists
+subcategory_added,Підкатегорію «{sub}» додано до «{cat}».,Subcategory «{sub}» added to «{cat}».
+delete_category_question,"Ви дійсно бажаєте видалити категорію «{name}» зі списку?\n\nВона перестане відображатися у виборі для нових записів, але залишиться в існуючих .md файлах.","Are you sure you want to delete category «{name}» from the list?\n\nIt will not appear for new records, but remains in existing .md files."
+category_deleted,Категорію «{name}» видалено зі списку.,Category «{name}» removed from list.
+delete_subcategory_confirm,Видалити підкатегорію?,Delete subcategory?
+delete_subcategory_question,Видалити підкатегорію «{sub}» з категорії «{cat}»?,Delete subcategory «{sub}» from category «{cat}»?
+clear_subcat_in_files,Очистити цю підкатегорію також у всіх записах файлів (.md),Clear this subcategory also across all file records (.md)
+clear_subcat_in_files_desc,Якщо вимкнено, підкатегорія видалиться лише зі списку вибору для нових записів.,If unchecked, subcategory will only be removed from future record selection.
+subcat_deleted_history,Підкатегорію «{sub}» видалено зі списку та історії .md файлів.,Subcategory «{sub}» deleted from list and history of .md files.
+subcat_deleted_list,Підкатегорію «{sub}» видалено зі списку.,Subcategory «{sub}» removed from list.
+search_categories_expense,Пошук категорій витрат...,Search expense categories...
+search_categories_income,Пошук категорій прибутку...,Search income categories...
+no_income_categories_found,Категорій прибутків не знайдено,No income categories found
+no_expense_categories_found,Категорій витрат не знайдено,No expense categories found
+edit_category_tooltip,"Редагувати категорію (назву, іконку, колір)","Edit category (name, icon, color)"
+delete_category_tooltip,Видалити категорію зі списку,Delete category from list
+tap_to_edit_subcat,Натисніть, щоб змінити назву чи іконку,Tap to edit name or icon
+data_folder_desc,"Вкажіть локальну папку, де зберігатимуться всі файли для роботи: помісячні звіти (.md), categories.json та accounts.json.","Specify a local folder where all working files are stored: monthly reports (.md), categories.json, and accounts.json."
+pick_via_android_files,Обрати через додаток Файли Android,Choose via Android Files app
+pick_system_folder_tooltip,Обрати папку в системі,Choose folder in system
+clear_tooltip,Очистити,Clear
+default_folder_label,За замовчуванням (budget_data),Default (budget_data)
+current_data_status,Поточний стан даних:,Current data status:
+categories_file_found,categories.json знайдено,categories.json found
+categories_file_auto,categories.json буде створено автоматично,categories.json will be created automatically
+accounts_file_found,accounts.json знайдено,accounts.json found
+accounts_file_auto,accounts.json буде створено автоматично,accounts.json will be created automatically
+specify_folder_path,Вкажіть шлях до папки,Specify folder path
+folder_reset_failed,Не вдалося скинути папку,Failed to reset folder
+folder_switch_failed,Не вдалося перемкнути папку даних,Failed to switch data folder
+optional,необов'язково,optional
+current_account_label,Поточний рахунок,Current account
+current_category_label,Поточна категорія,Current category
+new_account_name,Нова назва рахунку,New Account Name
+account_hint,"наприклад: Revolut, Monobank, Готівка...","e.g., Revolut, Monobank, Cash..."
+category_name_label,Назва категорії,Category Name
+subcategory_name_label,Назва підкатегорії,Subcategory Name
+subcategory_hint,"наприклад: Електрика, Інтернет...","e.g., Electricity, Internet..."
+subcategory_icon_label,Іконка підкатегорії:,Subcategory icon:
+subcategory_icon_optional,Іконка підкатегорії (необов'язково):,Subcategory icon (optional):
+default_label,За замовчуванням,Default
+reset,Скинути,Reset
+choose_icon,Обрати іконку,Choose icon
+add,Додати,Add
+select,Обрати,Select
+delete_account,Видалити рахунок,Delete account
+delete_category,Видалити категорію,Delete category
+delete_subcategory,Видалити підкатегорію,Delete subcategory
+error_prefix,Помилка: ,Error: 
+error_loading_settings,Помилка завантаження налаштувань,Error loading settings
+error_creating_account,Помилка створення рахунку,Error creating account
+error_saving_account,Помилка збереження рахунку,Error saving account
+error_saving_category,Помилка збереження,Error saving
+error_updating_subcategory,Помилка оновлення,Error updating
+category_updated,Категорію успішно оновлено.,Category successfully updated.
+clear_all_subcats_old_records,Очистити всі підкатегорії у старих записах,Clear all subcategories in existing records
+current_subcategories,Поточні підкатегорії: {subs},Current subcategories: {subs}
+category_rename_info,Зміна назви автоматично оновиться в categories.json та у всіх файлах (.md).,Name changes will automatically update in categories.json and all (.md) files.
+updating_files_history,Оновлюю історію файлів...,Updating file history...
+subcategory_rename_info,Зміна назви автоматично оновиться у всіх .md файлах та списку категорій.,Name change will automatically update across all .md files and categories list.
+delete_category_confirm_full,"Ви дійсно бажаєте видалити категорію «{name}» зі списку?\n\nВона перестане відображатися для нових записів. Існуючі транзакції у файлах історії збережуться без змін.","Are you sure you want to delete category «{name}» from the list?\n\nIt will no longer appear for new records. Existing historical transactions will remain unchanged."
+delete_subcat_only_from_list,Якщо вимкнено, підкатегорія видалиться лише зі списку вибору для нових записів.,If unchecked, subcategory will only be removed from future record selection.
+charts_analytics,Графіки та аналітика,Charts & Analytics
+previous_year,Попередній рік,Previous year
+next_year,Наступний рік,Next year
+select_year,Оберіть рік,Select year
+year_dynamics,Динаміка за рік,Annual Dynamics
+net_profit,Чистий прибуток,Net profit
+expense_structure,Структура витрат,Expense Breakdown
+no_expenses_this_month,У цьому місяці немає витрат,No expenses in this month
+total_expenses,Всього витрат,Total expenses
+previous_month,Попередній місяць,Previous month
+next_month,Наступний місяць,Next month
+data_folder_title,Папка з даними бюджету,Budget Data Folder
+working_folder_path,Шлях до робочої папки,Working folder path
+months_found_count,Знайдено місяців (.md): {count},Months found (.md): {count}
+reset_to_default,Скинути за замовчуванням,Reset to default
+save_and_apply,Зберегти та застосувати,Save and apply
+initial_balance_on,Початковий баланс на {month},Opening balance for {month}
+initial_balance_optional,Початковий баланс (необов'язково),Opening balance (optional)
+account_updated_records,"Рахунок оновлено: змінено {records} записів у {files} файлах.","Account updated: changed {records} records in {files} files."
+account_balance_updated,Баланс рахунку оновлено в файлі {file}.md,Account balance updated in file {file}.md
+select_icon,Оберіть іконку,Select Icon
+paste_svg,Вставити SVG,Paste SVG
+search_icon_hint,"Пошук іконки (наприклад: картка, їжа, авто, дім...)","Search icon (e.g., card, food, car, home...)"
+no_svg_icons_yet,Ще немає доданих SVG іконок,No SVG icons added yet
+nothing_found,Нічого не знайдено,Nothing found
+paste_first_svg,Вставити перший SVG з буфера,Paste first SVG from clipboard
+add_svg_icon,Додати SVG іконку,Add SVG Icon
+icon_name_required,Назва іконки *,Icon Name *
+icon_name_hint,"наприклад: Monobank, Spotify, Квитки","e.g., Monobank, Spotify, Tickets"
+search_tags_label,Теги для пошуку (через кому),Search tags (comma-separated)
+search_tags_hint,"банк, картка, бонуси","bank, card, bonuses"
+svg_url_or_code,Адреса (URL) або код SVG:,Address (URL) or SVG code:
+download,Завантажити,Download
+paste,Вставити,Paste
+svg_input_hint,"Вставте https://.../icon.svg, шлях до файлу або <svg>...</svg>","Paste https://.../icon.svg, file path, or <svg>...</svg>"
+save_icon,Зберегти іконку,Save Icon
+delete_svg_icon_confirm,Видалити SVG іконку?,Delete SVG icon?
+delete_svg_icon_prompt,Ви впевнені, що хочете видалити "{name}"?,Are you sure you want to delete "{name}"?
+svg_icon_added,SVG іконку "{name}" успішно додано!,SVG icon "{name}" successfully added!
+cat_all,Всі,All
+cat_custom_svg,Мої SVG,My SVGs
+cat_finance,Фінанси,Finance
+cat_shopping,Шопінг,Shopping
+cat_food,Їжа та напої,Food & Drinks
+cat_transport,Транспорт,Transport
+cat_home,Дім та побут,Home & Living
+cat_health,Здоров'я та краса,Health & Beauty
+cat_entertainment,Розваги та медіа,Entertainment & Media
+cat_work,Робота та сервіси,Work & Services
+cat_family,Сім'я та діти,Family & Kids
+cat_general,Різне та символи,Misc & Symbols
+Всі,Всі,All
+Мої SVG,Мої SVG,My SVGs
+Фінанси,Фінанси,Finance
+Шопінг,Шопінг,Shopping
+Їжа та напої,Їжа та напої,Food & Drinks
+Транспорт,Транспорт,Transport
+Дім та побут,Дім та побут,Home & Living
+Здоров'я та краса,Здоров'я та краса,Health & Beauty
+Розваги та медіа,Розваги та медіа,Entertainment & Media
+Робота та сервіси,Робота та сервіси,Work & Services
+Сім'я та діти,Сім'я та діти,Family & Kids
+Різне та символи,Різне та символи,Misc & Symbols
+fill_label,Заливка (Fill),Fill
+stroke_label,Контур (Stroke),Stroke
+svg_preview,SVG прев'ю,SVG preview
+invalid_svg_content,Отриманий вміст не є коректним SVG,Fetched content is not valid SVG
+failed_fetch_svg,Не вдалося завантажити SVG за адресою. Перевірте посилання або інтернет.,Failed to download SVG from URL. Check link or connection.
+error_loading_svg,Помилка під час завантаження: {e},Error during loading: {e}
+paste_valid_svg_prompt,"Вставте коректний код SVG, <path>, координати або посилання на файл","Paste valid SVG code, <path>, coordinates, or file link"
+specify_valid_svg_url,Будь ласка, вкажіть дійсну адресу SVG або коректний код,Please specify a valid SVG URL or code
+specify_icon_name,Вкажіть назву для іконки,Specify a name for the icon
+income_hint,"наприклад: ЗП, Інвестиції...","e.g., Salary, Investments..."
+expense_hint,"наприклад: Продукти, Комуналка...","e.g., Groceries, Utilities..."
+category,Категорія,Category
+
+

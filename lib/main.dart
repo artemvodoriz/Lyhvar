@@ -6,10 +6,13 @@ import 'services/budget_repository.dart';
 import 'services/budget_repository_interface.dart';
 import 'services/http_budget_repository.dart';
 import 'services/mobile_budget_init.dart';
+import 'services/localization_service.dart';
 import 'theme/app_theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  await LocalizationService.instance.init();
 
   final IBudgetRepository repository;
   if (kIsWeb) {
@@ -31,11 +34,16 @@ class LyhvarApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Калита - Бюджет',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.darkTheme,
-      home: HomeScreen(repository: repository),
+    return ListenableBuilder(
+      listenable: LocalizationService.instance,
+      builder: (context, _) {
+        return MaterialApp(
+          title: 'app_name'.tr(),
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.darkTheme,
+          home: HomeScreen(repository: repository),
+        );
+      },
     );
   }
 }

@@ -3,6 +3,7 @@ import '../models/account_model.dart';
 import '../models/category_model.dart';
 import '../services/color_catalog.dart';
 import '../services/icon_catalog.dart';
+import '../services/localization_service.dart';
 import 'app_icon.dart';
 import 'numpad_widget.dart';
 
@@ -199,7 +200,7 @@ class TransactionInputPanel extends StatelessWidget {
                                           return Text(
                                             selectedAccount.isNotEmpty
                                                 ? selectedAccount
-                                                : 'Оберіть рахунок',
+                                                : 'select_account'.tr(),
                                             style: TextStyle(
                                               fontSize: 16.5,
                                               fontWeight: selectedAccount.isNotEmpty
@@ -296,7 +297,7 @@ class TransactionInputPanel extends StatelessWidget {
                                                 return Text(
                                                   selectedCategory.isNotEmpty
                                                       ? selectedCategory
-                                                      : 'Оберіть категорію',
+                                                      : 'select_category'.tr(),
                                                   maxLines: 1,
                                                   overflow: TextOverflow.ellipsis,
                                                   style: TextStyle(
@@ -571,8 +572,8 @@ class TransactionInputPanel extends StatelessWidget {
                               const SizedBox(width: 8),
                               Text(
                                 isEditing
-                                    ? 'Зберегти зміни'
-                                    : (isExpense ? 'Записати витрату' : 'Записати прибуток'),
+                                    ? 'save_changes'.tr()
+                                    : (isExpense ? 'record_expense'.tr() : 'record_income'.tr()),
                                 style: TextStyle(
                                   fontSize: 17.5,
                                   fontWeight: FontWeight.bold,

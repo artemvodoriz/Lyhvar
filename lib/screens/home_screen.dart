@@ -22,6 +22,7 @@ import 'charts_screen.dart';
 import 'settings_dialog.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../services/mobile_budget_init.dart';
+import '../services/localization_service.dart';
 
 /// App shell operational modes.
 enum AppShellMode {
@@ -162,10 +163,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     });
 
     _initData();
+    LocalizationService.instance.addListener(_onLocaleChanged);
+  }
+
+  void _onLocaleChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    LocalizationService.instance.removeListener(_onLocaleChanged);
     _feedScrollController.dispose();
     _fullFeedScrollController.dispose();
     _blinkController.dispose();
@@ -188,34 +195,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     if (parts.length != 2) return monthId;
     final year = parts[0];
     final monthNum = int.tryParse(parts[1]) ?? 0;
-    const monthNames = [
-      '',
-      'Січень',
-      'Лютий',
-      'Березень',
-      'Квітень',
-      'Травень',
-      'Червень',
-      'Липень',
-      'Серпень',
-      'Вересень',
-      'Жовтень',
-      'Листопад',
-      'Грудень',
-    ];
     if (monthNum >= 1 && monthNum <= 12) {
-      return '${monthNames[monthNum]} $year';
+      return '${'month_$monthNum'.tr()} $year';
     }
     return monthId;
   }
 
   String _formatDateDisplay(DateTime dt) {
-    const ukrMonthsGenitive = [
-      '',
-      'січня', 'лютого', 'березня', 'квітня', 'травня', 'червня',
-      'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня',
-    ];
-    return '${dt.day} ${ukrMonthsGenitive[dt.month]} ${dt.year}';
+    return '${dt.day} ${'month_gen_${dt.month}'.tr()} ${dt.year}';
   }
 
   Future<void> _initData() async {
@@ -320,7 +307,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               ),
               const SizedBox(height: 16),
               Text(
-                isError ? 'Помилка доступу до записів' : 'Оберіть або створіть папку для даних',
+                isError ? 'access_error'.tr() : 'select_or_create_folder'.tr(),
                 style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
@@ -332,9 +319,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               Text(
                 isError
                     ? (_initErrorMessage!.contains('Permission') || _initErrorMessage!.contains('errno = 13')
-                        ? 'Android заблокував доступ до обраної папки. Потрібно надати дозвіл на керування всіма файлами для додатку Калита.'
+                        ? 'manage_files_permission_needed'.tr()
                         : _initErrorMessage!)
-                    : 'Додаток чистий і не містить ваших особистих даних. Оберіть наявну папку з вашими .md файлами або створіть нову порожню базу:',
+                    : 'app_clean_intro'.tr(),
                 style: const TextStyle(fontSize: 13, color: Colors.white70, height: 1.4),
                 textAlign: TextAlign.center,
               ),
@@ -346,7 +333,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                   ),
                   icon: const Icon(Icons.security, color: Colors.white),
-                  label: const Text('Надати дозвіл на файли (Settings)', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                  label: Text('folder_storage_settings'.tr(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                   onPressed: () async {
                     await openAppSettings();
                   },
@@ -359,7 +346,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 ),
                 icon: const Icon(Icons.folder_open, color: Colors.white),
-                label: const Text('Обрати наявну папку через Android Files', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                label: Text('folder_pick_android'.tr(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                 onPressed: () async {
                   final picked = await MobileBudgetInit.pickDirectoryWithNativePicker();
                   if (picked != null && picked.isNotEmpty) {
@@ -367,7 +354,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     final hasPerm = await MobileBudgetInit.ensureStoragePermission(picked);
                     if (!hasPerm) {
                       setState(() {
-                        _initErrorMessage = 'Потрібен дозвіл на доступ до всіх файлів для цієї папки у налаштуваннях Android.';
+                        _initErrorMessage = 'need_permission_settings'.tr();
                         _isLoading = false;
                       });
                       return;
@@ -385,26 +372,26 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 ),
                 icon: const Icon(Icons.create_new_folder_outlined, color: Colors.white),
-                label: const Text('Створити нову чисту папку для даних', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                label: Text('folder_create_new'.tr(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                 onPressed: () async {
                   final choice = await showDialog<String>(
                     context: context,
                     builder: (ctx) => AlertDialog(
                       backgroundColor: const Color(0xFF1E293B),
-                      title: const Center(child: Text('Нова база даних', style: TextStyle(color: Colors.white))),
-                      content: const Text(
-                        'Оберіть, де створити нову чисту папку з даними:',
-                        style: TextStyle(color: Colors.white70),
+                      title: Center(child: Text('new_database'.tr(), style: const TextStyle(color: Colors.white))),
+                      content: Text(
+                        'new_database_prompt'.tr(),
+                        style: const TextStyle(color: Colors.white70),
                       ),
                       actions: [
                         TextButton(
                           onPressed: () => Navigator.pop(ctx, 'default'),
-                          child: const Text('У внутрішній пам\'яті додатку', style: TextStyle(color: Color(0xFF6366F1))),
+                          child: Text('in_app_storage'.tr(), style: const TextStyle(color: Color(0xFF6366F1))),
                         ),
                         ElevatedButton(
                           style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1)),
                           onPressed: () => Navigator.pop(ctx, 'custom'),
-                          child: const Text('Обрати папку в системі', style: TextStyle(color: Colors.white)),
+                          child: Text('pick_folder_system'.tr(), style: const TextStyle(color: Colors.white)),
                         ),
                       ],
                     ),
@@ -440,7 +427,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 ),
                 icon: const Icon(Icons.settings, size: 18),
-                label: const Text('Папка вручну та налаштування'),
+                label: Text('folder_manual_settings'.tr()),
                 onPressed: () async {
                   final changed = await SettingsDialog.show(context, repository: widget.repository);
                   if (changed == true) {
@@ -494,9 +481,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
-                const Text(
-                  'Оберіть місяць',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white),
+                Text(
+                  'select_month'.tr(),
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white),
                 ),
                 const SizedBox(height: 12),
                 Flexible(
@@ -736,14 +723,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF1E293B),
-        title: const Center(child: Text('Видалити запис?')),
-        content: Text('Ви впевнені, що хочете видалити цей запис «${_editingTx!.category}»?'),
+        title: Center(child: Text('delete_tx_confirm'.tr())),
+        content: Text('${'delete_tx_question'.tr()} «${_editingTx!.category}»?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Скасувати')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('cancel'.tr())),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Видалити'),
+            child: Text('delete'.tr()),
           ),
         ],
       ),
@@ -789,9 +776,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
     if (_fromAccount == _toAccount && _toAccount != '-') {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          backgroundColor: Color(0xFFEF4444),
-          content: Text('Рахунки «Звідки» та «Куди» не можуть бути однаковими'),
+        SnackBar(
+          backgroundColor: const Color(0xFFEF4444),
+          content: Text('same_account_error'.tr()),
         ),
       );
       return;
@@ -855,14 +842,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF1E293B),
-        title: const Center(child: Text('Видалити трансфер?')),
-        content: const Text('Ви впевнені, що хочете видалити цей переказ?'),
+        title: Center(child: Text('delete_transfer_confirm'.tr())),
+        content: Text('delete_transfer_question'.tr()),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Скасувати')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('cancel'.tr())),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Видалити'),
+            child: Text('delete'.tr()),
           ),
         ],
       ),
@@ -1027,8 +1014,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 Stack(
                   alignment: Alignment.center,
                   children: [
-                    const Center(
-                      child: Text('Оберіть рахунок', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white)),
+                    Center(
+                      child: Text('select_account'.tr(), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white)),
                     ),
                     Align(
                       alignment: Alignment.centerRight,
@@ -1146,7 +1133,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               backgroundColor: const Color(0xFF1E293B),
               title: Center(
                 child: Text(
-                  selectedIsIncome ? 'Нова категорія прибутку' : 'Нова категорія витрат',
+                  selectedIsIncome ? 'new_income_category'.tr() : 'new_expense_category'.tr(),
                   style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
                 ),
               ),
@@ -1158,9 +1145,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       SegmentedButton<bool>(
-                        segments: const [
-                          ButtonSegment<bool>(value: false, label: Text('Витрата')),
-                          ButtonSegment<bool>(value: true, label: Text('Прибуток')),
+                        segments: [
+                          ButtonSegment<bool>(value: false, label: Text('expense'.tr())),
+                          ButtonSegment<bool>(value: true, label: Text('income_single'.tr())),
                         ],
                         selected: {selectedIsIncome},
                         onSelectionChanged: (val) {
@@ -1176,22 +1163,22 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       TextFormField(
                         controller: catController,
                         autofocus: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Назва категорії *',
-                          hintText: 'наприклад: Продукти, Зарплата...',
-                          border: OutlineInputBorder(),
+                        decoration: InputDecoration(
+                          labelText: '${'category_name'.tr()} *',
+                          hintText: selectedIsIncome ? 'e.g.: Salary, Investments...' : 'e.g.: Groceries, Transport...',
+                          border: const OutlineInputBorder(),
                         ),
                         validator: (value) {
                           if (value == null || value.trim().isEmpty) {
-                            return 'Введіть назву категорії';
+                            return 'enter_name'.tr();
                           }
                           return null;
                         },
                       ),
                       const SizedBox(height: 16),
-                      const Text(
-                        'Іконка категорії:',
-                        style: TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
+                      Text(
+                        'category_icon'.tr(),
+                        style: const TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
                       ),
                       const SizedBox(height: 8),
                       Row(
@@ -1243,7 +1230,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                   ),
                                   icon: Icon(Icons.apps_outlined, size: 14, color: currentColor),
-                                  label: Text('Обрати іншу іконку', style: TextStyle(fontSize: 12, color: currentColor)),
+                                  label: Text('choose_other_icon'.tr(), style: TextStyle(fontSize: 12, color: currentColor)),
                                   onPressed: () async {
                                     final picked = await showIconPickerDialog(
                                       context,
@@ -1266,10 +1253,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       const SizedBox(height: 8),
                       TextField(
                         controller: subcatController,
-                        decoration: const InputDecoration(
-                          labelText: 'Підкатегорія (необов\'язково)',
-                          hintText: 'наприклад: Супермаркет, Ринок...',
-                          border: OutlineInputBorder(),
+                        decoration: InputDecoration(
+                          labelText: 'subcategory_optional'.tr(),
+                          hintText: 'e.g.: Supermarket, Market...',
+                          border: const OutlineInputBorder(),
                         ),
                       ),
                     ],
@@ -1279,7 +1266,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(dialogCtx, false),
-                  child: const Text('Скасувати'),
+                  child: Text('cancel'.tr()),
                 ),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(backgroundColor: currentColor),
@@ -1288,7 +1275,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       Navigator.pop(dialogCtx, true);
                     }
                   },
-                  child: const Text('Додати', style: TextStyle(color: Colors.white)),
+                  child: Text('add'.tr(), style: const TextStyle(color: Colors.white)),
                 ),
               ],
             );
@@ -1341,10 +1328,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           builder: (context, setDialogState) {
             return AlertDialog(
               backgroundColor: const Color(0xFF1E293B),
-              title: const Center(
+              title: Center(
                 child: Text(
-                  'Нова підкатегорія',
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
+                  'new_subcategory'.tr(),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
                 ),
               ),
               content: SingleChildScrollView(
@@ -1355,29 +1342,29 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        'Категорія: ${category.name}',
+                        '${'category_prefix'.tr()}: ${category.name}',
                         style: TextStyle(fontSize: 13, color: parentColor, fontWeight: FontWeight.w600),
                       ),
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: controller,
                         autofocus: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Назва підкатегорії *',
-                          hintText: 'наприклад: Продукти, Комуналка...',
-                          border: OutlineInputBorder(),
+                        decoration: InputDecoration(
+                          labelText: '${'subcategory_name'.tr()} *',
+                          hintText: 'e.g.: Groceries, Utilities...',
+                          border: const OutlineInputBorder(),
                         ),
                         validator: (value) {
                           if (value == null || value.trim().isEmpty) {
-                            return 'Введіть назву підкатегорії';
+                            return 'enter_name'.tr();
                           }
                           return null;
                         },
                       ),
                       const SizedBox(height: 16),
-                      const Text(
-                        'Іконка підкатегорії:',
-                        style: TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
+                      Text(
+                        '${'category_icon'.tr()} (${'subcategory_optional'.tr()}):',
+                        style: const TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
                       ),
                       const SizedBox(height: 8),
                       Row(
@@ -1421,7 +1408,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                 Text(
                                   selectedSubIcon != null
                                       ? (IconCatalog.find(selectedSubIcon)?.name ?? selectedSubIcon!)
-                                      : 'За замовчуванням',
+                                      : 'by_default'.tr(),
                                   style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white),
                                 ),
                                 const SizedBox(height: 2),
@@ -1444,14 +1431,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                           setDialogState(() => selectedSubIcon = picked);
                                         }
                                       },
-                                      child: Text('Обрати іконку', style: TextStyle(fontSize: 11, color: parentColor)),
+                                      child: Text('choose_icon'.tr(), style: TextStyle(fontSize: 11, color: parentColor)),
                                     ),
                                     if (selectedSubIcon != null) ...[
                                       const SizedBox(width: 6),
                                       TextButton(
                                         style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
                                         onPressed: () => setDialogState(() => selectedSubIcon = null),
-                                        child: const Text('Скинути', style: TextStyle(fontSize: 11, color: Colors.white54)),
+                                        child: Text('reset'.tr(), style: const TextStyle(fontSize: 11, color: Colors.white54)),
                                       ),
                                     ],
                                   ],
@@ -1468,7 +1455,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(dialogCtx, false),
-                  child: const Text('Скасувати'),
+                  child: Text('cancel'.tr()),
                 ),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(backgroundColor: parentColor),
@@ -1477,7 +1464,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       Navigator.pop(dialogCtx, true);
                     }
                   },
-                  child: const Text('Додати', style: TextStyle(color: Colors.white)),
+                  child: Text('add'.tr(), style: const TextStyle(color: Colors.white)),
                 ),
               ],
             );
@@ -1571,8 +1558,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                 padding: const EdgeInsets.symmetric(horizontal: 48.0),
                                 child: Text(
                                   selectedCategoryForSub == null
-                                      ? (_txIsExpense ? 'Оберіть категорію витрат' : 'Оберіть категорію прибутку')
-                                      : 'Підкатегорія: ${selectedCategoryForSub!.name}',
+                                      ? (_txIsExpense ? 'select_expense_category'.tr() : 'select_income_category'.tr())
+                                      : '${'subcategory_prefix'.tr()}: ${selectedCategoryForSub!.name}',
                                   style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white),
                                   textAlign: TextAlign.center,
                                   overflow: TextOverflow.ellipsis,
@@ -1625,12 +1612,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                         children: [
                                           Icon(Icons.add_rounded, size: 24, color: themeColor),
                                           const SizedBox(height: 4),
-                                          const Text(
-                                            'Додати\nкатегорію',
+                                          Text(
+                                            'add_category_tile'.tr(),
                                             textAlign: TextAlign.center,
                                             maxLines: 2,
                                             overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
+                                            style: const TextStyle(
                                               fontWeight: FontWeight.w600,
                                               fontSize: 10.5,
                                               color: Colors.white70,
@@ -1755,7 +1742,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                           Icon(Icons.remove_circle_outline, size: 22, color: isSelected ? themeColor : Colors.white60),
                                           const SizedBox(height: 4),
                                           Text(
-                                            '(Без підкат.)',
+                                            'without_subcat'.tr(),
                                             textAlign: TextAlign.center,
                                             maxLines: 2,
                                             overflow: TextOverflow.ellipsis,
@@ -1798,8 +1785,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                         children: [
                                           Icon(Icons.add_rounded, size: 24, color: themeColor),
                                           const SizedBox(height: 4),
-                                          const Text(
-                                            'Додати\nпідкатегорію',
+                                          Text(
+                                            'add_subcategory_tile'.tr(),
                                             textAlign: TextAlign.center,
                                             maxLines: 2,
                                             overflow: TextOverflow.ellipsis,
@@ -1883,15 +1870,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF1E293B),
-        title: const Center(child: Text('Коментар')),
+        title: Center(child: Text('comment'.tr())),
         content: TextField(
           controller: _txNoteController,
           autofocus: true,
           style: const TextStyle(color: Colors.white),
-          decoration: const InputDecoration(hintText: 'Введіть коментар...'),
+          decoration: InputDecoration(hintText: 'enter_comment'.tr()),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Готово')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text('done'.tr())),
         ],
       ),
     );
@@ -1933,7 +1920,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   children: [
                     Center(
                       child: Text(
-                        isFrom ? 'Оберіть рахунок (Звідки)' : 'Оберіть рахунок (Куди)',
+                        isFrom ? 'select_account_from'.tr() : 'select_account_to'.tr(),
                         style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white),
                       ),
                     ),
@@ -1956,10 +1943,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     ),
                     tileColor: _toAccount == '-' ? const Color(0xFF3B82F6).withOpacity(0.18) : const Color(0xFF0F172A),
                     leading: const Icon(Icons.block, color: Colors.amberAccent),
-                    title: const Text('Без рахунку (-)', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
-                    subtitle: const Text(
-                      'Кошти списуються без зарахування на інший рахунок',
-                      style: TextStyle(fontSize: 11, color: Colors.white54),
+                    title: Text('without_account_card'.tr(), style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+                    subtitle: Text(
+                      'without_account_desc'.tr(),
+                      style: const TextStyle(fontSize: 11, color: Colors.white54),
                     ),
                     onTap: () {
                       setState(() {
@@ -2054,12 +2041,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   void _showTransferTypePicker() {
-    const types = [
-      'Трансфер коштів',
-      'Продаж валюти',
-      'Отримання готівки',
-      'Поповнення рахунку',
-    ];
+    final typeMap = {
+      'Трансфер коштів': 'transfer_type_funds'.tr(),
+      'Продаж валюти': 'transfer_type_exchange'.tr(),
+      'Отримання готівки': 'transfer_type_withdrawal'.tr(),
+      'Поповнення рахунку': 'transfer_type_topup'.tr(),
+    };
+    final types = typeMap.keys.toList();
+
     showModalBottomSheet(
       context: context,
       backgroundColor: const Color(0xFF1E293B),
@@ -2088,8 +2077,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 Stack(
                   alignment: Alignment.center,
                   children: [
-                    const Center(
-                      child: Text('Оберіть тип переказу', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white)),
+                    Center(
+                      child: Text('select_transfer_type'.tr(), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white)),
                     ),
                     Align(
                       alignment: Alignment.centerRight,
@@ -2103,7 +2092,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     tileColor: _transferType == t ? const Color(0xFF3B82F6).withOpacity(0.2) : null,
                     leading: const Icon(Icons.sync_alt, color: Color(0xFF60A5FA)),
-                    title: Text(t, style: TextStyle(fontWeight: _transferType == t ? FontWeight.bold : FontWeight.normal, color: Colors.white)),
+                    title: Text(typeMap[t] ?? t, style: TextStyle(fontWeight: _transferType == t ? FontWeight.bold : FontWeight.normal, color: Colors.white)),
                     trailing: _transferType == t ? const Icon(Icons.check, color: Color(0xFF60A5FA)) : null,
                     onTap: () {
                       setState(() => _transferType = t);
@@ -2123,15 +2112,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF1E293B),
-        title: const Center(child: Text('Коментар до трансферу')),
+        title: Center(child: Text('comment_transfer'.tr())),
         content: TextField(
           controller: _transferNoteController,
           autofocus: true,
           style: const TextStyle(color: Colors.white),
-          decoration: const InputDecoration(hintText: 'Введіть коментар...'),
+          decoration: InputDecoration(hintText: 'enter_comment'.tr()),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Готово')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text('done'.tr())),
         ],
       ),
     );
@@ -2178,11 +2167,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       return InkWell(
         onTap: _showTxAccountPicker,
         borderRadius: BorderRadius.circular(6),
-        child: const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 8.0, vertical: 2.0),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 2.0),
           child: Text(
-            'Рахунок не обрано',
-            style: TextStyle(color: Colors.white54, fontSize: 17, fontWeight: FontWeight.w600),
+            'account_not_selected'.tr(),
+            style: const TextStyle(color: Colors.white54, fontSize: 17, fontWeight: FontWeight.w600),
           ),
         ),
       );
@@ -2226,11 +2215,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       return InkWell(
         onTap: () => _showTransferAccountPicker(isFrom: true),
         borderRadius: BorderRadius.circular(6),
-        child: const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 8.0, vertical: 2.0),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 2.0),
           child: Text(
-            'Рахунок не обрано',
-            style: TextStyle(color: Colors.white54, fontSize: 17, fontWeight: FontWeight.w600),
+            'account_not_selected'.tr(),
+            style: const TextStyle(color: Colors.white54, fontSize: 17, fontWeight: FontWeight.w600),
           ),
         ),
       );
@@ -2266,20 +2255,20 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       return InkWell(
         onTap: () => _showTransferAccountPicker(isFrom: false),
         borderRadius: BorderRadius.circular(6),
-        child: const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 8.0, vertical: 2.0),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 2.0),
           child: Text(
-            'Рахунок не обрано',
-            style: TextStyle(color: Colors.white54, fontSize: 17, fontWeight: FontWeight.w600),
+            'account_not_selected'.tr(),
+            style: const TextStyle(color: Colors.white54, fontSize: 17, fontWeight: FontWeight.w600),
           ),
         ),
       );
     }
 
     if (_toAccount == '-') {
-      return const Text(
-        'Без зарахування (-)',
-        style: TextStyle(color: Colors.amberAccent, fontSize: 17, fontWeight: FontWeight.w600),
+      return Text(
+        'without_crediting'.tr(),
+        style: const TextStyle(color: Colors.amberAccent, fontSize: 17, fontWeight: FontWeight.w600),
       );
     }
 
@@ -2329,7 +2318,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         children: [
           IconButton(
             icon: const Icon(Icons.chevron_left),
-            tooltip: isHome ? 'Попередній місяць' : 'Попередній день',
+            tooltip: isHome ? 'previous_month'.tr() : 'previous_day'.tr(),
             onPressed: canPrev
                 ? () {
                     if (isHome) {
@@ -2365,7 +2354,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           ),
           IconButton(
             icon: const Icon(Icons.chevron_right),
-            tooltip: isHome ? 'Наступний місяць' : 'Наступний день',
+            tooltip: isHome ? 'next_month'.tr() : 'next_day'.tr(),
             onPressed: canNext
                 ? () {
                     if (isHome) {
@@ -2837,7 +2826,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         // Transactions & transfers feed flush with tabs baseline
         Expanded(
           child: feedItems.isEmpty
-              ? const Center(child: Text('Немає операцій за вибраним фільтром', style: TextStyle(color: Colors.white54)))
+              ? Center(child: Text('no_transactions_filter'.tr(), style: const TextStyle(color: Colors.white54)))
               : _FeedWithFadingEdges(
                   scrollController: _feedScrollController,
                   minHeight: 20.0,
@@ -2871,10 +2860,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       key: const ValueKey('full_transactions_view'),
       color: const Color(0xFF0F172A),
       child: feedItems.isEmpty
-          ? const Center(
+          ? Center(
               child: Text(
-                'Немає операцій за вибраним фільтром',
-                style: TextStyle(color: Colors.white54, fontSize: 15),
+                'no_transactions_filter'.tr(),
+                style: const TextStyle(color: Colors.white54, fontSize: 15),
               ),
             )
           : _FeedWithFadingEdges(
@@ -2901,30 +2890,30 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   Widget _buildFilterTabBar() {
-    const tabs = [
+    final tabs = [
       _FilterTabItem(
         key: 'all',
         icon: Icons.format_list_bulleted_rounded,
-        color: Color(0xFFF97316),
-        tooltip: 'Всі',
+        color: const Color(0xFFF97316),
+        tooltip: 'all'.tr(),
       ),
       _FilterTabItem(
         key: 'expense',
         icon: Icons.remove_circle_outline,
-        color: Color(0xFFEF4444),
-        tooltip: 'Витрати',
+        color: const Color(0xFFEF4444),
+        tooltip: 'expenses'.tr(),
       ),
       _FilterTabItem(
         key: 'income',
         icon: Icons.add_circle_outline,
-        color: Color(0xFF10B981),
-        tooltip: 'Прибутки',
+        color: const Color(0xFF10B981),
+        tooltip: 'income'.tr(),
       ),
       _FilterTabItem(
         key: 'transfer',
         icon: Icons.sync_alt,
-        color: Color(0xFF3B82F6),
-        tooltip: 'Трансфери',
+        color: const Color(0xFF3B82F6),
+        tooltip: 'transfers'.tr(),
       ),
     ];
 
@@ -3262,7 +3251,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   const SizedBox(width: 4),
                   Flexible(
                     child: Text(
-                      tr.toAccount == '-' ? '(без рахунку)' : tr.toAccount,
+                      tr.toAccount == '-' ? 'without_account'.tr() : tr.toAccount,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -3307,65 +3296,23 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     switch (_shellMode) {
       case AppShellMode.home:
         return AppBar(
-          centerTitle: false,
+          centerTitle: true,
+          leading: Builder(
+            builder: (context) => IconButton(
+              icon: const Icon(Icons.menu),
+              tooltip: 'menu_tooltip'.tr(),
+              onPressed: () => Scaffold.of(context).openDrawer(),
+            ),
+          ),
           title: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
               const Icon(Icons.account_balance_wallet_outlined, color: Color(0xFF6366F1)),
               const SizedBox(width: 10),
-              const Text('Калита', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+              Text('app_name'.tr(), style: const TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.5)),
             ],
           ),
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.account_balance_outlined),
-              tooltip: 'Керування рахунками',
-              onPressed: () {
-                setState(() {
-                  _shellMode = AppShellMode.accounts;
-                });
-              },
-            ),
-            IconButton(
-              icon: const Icon(Icons.category_outlined),
-              tooltip: 'Керування категоріями та рефакторинг',
-              onPressed: () {
-                setState(() {
-                  _shellMode = AppShellMode.categories;
-                });
-              },
-            ),
-            IconButton(
-              icon: const Icon(Icons.show_chart),
-              tooltip: 'Графіки та аналітика',
-              onPressed: () async {
-                await Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (ctx) => ChartsScreen(
-                      repository: widget.repository,
-                      currentMonthId: _selectedMonthId,
-                    ),
-                  ),
-                );
-                _loadMonthData(_selectedMonthId);
-              },
-            ),
-            IconButton(
-              icon: const Icon(Icons.refresh),
-              tooltip: 'Оновити дані з файлів',
-              onPressed: () => _loadMonthData(_selectedMonthId),
-            ),
-            IconButton(
-              icon: const Icon(Icons.folder_special_outlined),
-              tooltip: 'Папка даних та налаштування',
-              onPressed: () async {
-                final changed = await SettingsDialog.show(context, repository: widget.repository);
-                if (changed == true) {
-                  await _initData();
-                }
-              },
-            ),
-          ],
+          actions: const [],
         );
 
       case AppShellMode.addExpense:
@@ -3379,15 +3326,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           ),
           title: Text(
             _editingTx != null
-                ? (_txIsExpense ? 'Редагувати витрату' : 'Редагувати прибуток')
-                : (_txIsExpense ? 'Нова витрата' : 'Новий прибуток'),
+                ? (_txIsExpense ? 'edit_expense'.tr() : 'edit_income'.tr())
+                : (_txIsExpense ? 'new_expense'.tr() : 'new_income'.tr()),
             style: const TextStyle(fontWeight: FontWeight.bold),
           ),
           actions: [
             if (_editingTx != null)
               IconButton(
                 icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                tooltip: 'Видалити запис',
+                tooltip: 'delete_record_tooltip'.tr(),
                 onPressed: _deleteCurrentTransaction,
               ),
           ],
@@ -3402,15 +3349,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           ),
           title: Text(
             _editingTransfer != null
-                ? 'Редагувати трансфер (Крок 1)'
-                : 'Трансфер (Крок 1: Звідки)',
+                ? 'transfer_step1_edit'.tr()
+                : 'transfer_step1_title'.tr(),
             style: const TextStyle(fontWeight: FontWeight.bold),
           ),
           actions: [
             if (_editingTransfer != null)
               IconButton(
                 icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                tooltip: 'Видалити трансфер',
+                tooltip: 'delete_transfer_tooltip'.tr(),
                 onPressed: _deleteCurrentTransfer,
               ),
           ],
@@ -3425,15 +3372,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           ),
           title: Text(
             _editingTransfer != null
-                ? 'Редагувати трансфер (Крок 2)'
-                : 'Трансфер (Крок 2: Куди)',
+                ? 'transfer_step2_edit'.tr()
+                : 'transfer_step2_title'.tr(),
             style: const TextStyle(fontWeight: FontWeight.bold),
           ),
           actions: [
             if (_editingTransfer != null)
               IconButton(
                 icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                tooltip: 'Видалити трансфер',
+                tooltip: 'delete_transfer_tooltip'.tr(),
                 onPressed: _deleteCurrentTransfer,
               ),
           ],
@@ -3446,7 +3393,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             icon: const Icon(Icons.arrow_back),
             onPressed: _cancelToHome,
           ),
-          title: const Text('Керування рахунками'),
+          title: Text('accounts_management'.tr()),
         );
 
       case AppShellMode.categories:
@@ -3456,7 +3403,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             icon: const Icon(Icons.arrow_back),
             onPressed: _cancelToHome,
           ),
-          title: const Text('Категорії'),
+          title: Text('categories_management'.tr()),
         );
 
       case AppShellMode.fullTransactions:
@@ -3469,23 +3416,23 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           case 'expense':
             tabIcon = Icons.remove_circle_outline;
             tabColor = const Color(0xFFEF4444);
-            tabTitle = 'Витрати';
+            tabTitle = 'expenses'.tr();
             break;
           case 'income':
             tabIcon = Icons.add_circle_outline;
             tabColor = const Color(0xFF10B981);
-            tabTitle = 'Прибутки';
+            tabTitle = 'income'.tr();
             break;
           case 'transfer':
             tabIcon = Icons.sync_alt;
             tabColor = const Color(0xFF3B82F6);
-            tabTitle = 'Трансфери';
+            tabTitle = 'transfers'.tr();
             break;
           case 'all':
           default:
             tabIcon = Icons.format_list_bulleted_rounded;
             tabColor = const Color(0xFFF97316);
-            tabTitle = 'Всі операції';
+            tabTitle = 'all_operations'.tr();
             break;
         }
 
@@ -3494,7 +3441,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           leading: IconButton(
             key: const ValueKey('full_transactions_back_button'),
             icon: const Icon(Icons.arrow_back),
-            tooltip: 'Назад',
+            tooltip: 'back'.tr(),
             onPressed: _cancelToHome,
           ),
           title: Row(
@@ -3582,6 +3529,316 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     }
   }
 
+  Widget _buildDrawer() {
+    final availableLanguages = LocalizationService.instance.availableLanguages;
+    final currentLanguage = LocalizationService.instance.currentLanguage;
+
+    return Drawer(
+      backgroundColor: const Color(0xFF0F172A),
+      child: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Drawer Header
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF1E293B),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFF6366F1).withOpacity(0.4), width: 1.5),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF6366F1).withOpacity(0.2),
+                          blurRadius: 10,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: const Icon(
+                      Icons.account_balance_wallet_outlined,
+                      color: Color(0xFF6366F1),
+                      size: 24,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'app_name'.tr(),
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'app_subtitle'.tr(),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Colors.white54,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const Divider(color: Colors.white10, height: 1, thickness: 1),
+
+            // Scrollable Menu List
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                children: [
+                  // SECTION 1: ГОЛОВНЕ
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+                    child: Text(
+                      'section_main'.tr().toUpperCase(),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 1.2,
+                        color: Color(0xFF818CF8),
+                      ),
+                    ),
+                  ),
+                  _buildDrawerItem(
+                    icon: Icons.account_balance_outlined,
+                    iconColor: const Color(0xFFF97316),
+                    title: 'menu_accounts'.tr(),
+                    onTap: () {
+                      Navigator.pop(context);
+                      setState(() {
+                        _shellMode = AppShellMode.accounts;
+                      });
+                    },
+                  ),
+                  _buildDrawerItem(
+                    icon: Icons.category_outlined,
+                    iconColor: const Color(0xFF10B981),
+                    title: 'menu_categories'.tr(),
+                    onTap: () {
+                      Navigator.pop(context);
+                      setState(() {
+                        _shellMode = AppShellMode.categories;
+                      });
+                    },
+                  ),
+                  _buildDrawerItem(
+                    icon: Icons.show_chart,
+                    iconColor: const Color(0xFF38BDF8),
+                    title: 'menu_charts'.tr(),
+                    onTap: () async {
+                      Navigator.pop(context);
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (ctx) => ChartsScreen(
+                            repository: widget.repository,
+                            currentMonthId: _selectedMonthId,
+                          ),
+                        ),
+                      );
+                      _loadMonthData(_selectedMonthId);
+                    },
+                  ),
+
+                  const SizedBox(height: 12),
+                  const Divider(color: Colors.white10, height: 1, thickness: 1),
+                  const SizedBox(height: 12),
+
+                  // SECTION 2: НАЛАШТУВАННЯ
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+                    child: Text(
+                      'section_settings'.tr().toUpperCase(),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 1.2,
+                        color: Colors.white38,
+                      ),
+                    ),
+                  ),
+                  _buildDrawerItem(
+                    icon: Icons.folder_open_outlined,
+                    iconColor: const Color(0xFFA855F7),
+                    title: 'menu_select_folder'.tr(),
+                    onTap: () async {
+                      Navigator.pop(context);
+                      final changed = await SettingsDialog.show(context, repository: widget.repository);
+                      if (changed == true) {
+                        await _initData();
+                      }
+                    },
+                  ),
+                  _buildDrawerItem(
+                    icon: Icons.refresh,
+                    iconColor: const Color(0xFF34D399),
+                    title: 'menu_refresh_data'.tr(),
+                    onTap: () async {
+                      Navigator.pop(context);
+                      await _loadMonthData(_selectedMonthId);
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('data_refreshed'.tr()),
+                            duration: const Duration(seconds: 2),
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                  _buildDrawerItem(
+                    icon: Icons.language,
+                    iconColor: const Color(0xFF6366F1),
+                    title: 'menu_select_language'.tr(),
+                    trailing: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF1E293B),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: Colors.white12),
+                      ),
+                      child: Text(
+                        currentLanguage.toUpperCase(),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF818CF8),
+                        ),
+                      ),
+                    ),
+                    onTap: () {
+                      _showLanguageDialog();
+                    },
+                  ),
+                ],
+              ),
+            ),
+
+            // Footer
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              child: Text(
+                '${'app_name'.tr()} v1.0',
+                style: const TextStyle(fontSize: 11, color: Colors.white24),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDrawerItem({
+    required IconData icon,
+    required Color iconColor,
+    required String title,
+    required VoidCallback onTap,
+    Widget? trailing,
+  }) {
+    return ListTile(
+      dense: true,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      leading: Container(
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(
+          color: iconColor.withOpacity(0.12),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Icon(icon, color: iconColor, size: 19),
+      ),
+      title: Text(
+        title,
+        style: const TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
+          color: Colors.white,
+        ),
+      ),
+      trailing: trailing,
+      onTap: onTap,
+    );
+  }
+
+  void _showLanguageDialog() {
+    final availableLanguages = LocalizationService.instance.availableLanguages;
+    final currentLanguage = LocalizationService.instance.currentLanguage;
+
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          backgroundColor: const Color(0xFF1E293B),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Text(
+            'select_language_title'.tr(),
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: availableLanguages.map((code) {
+              final isSelected = code == currentLanguage;
+              final displayName = LocalizationService.instance.getLanguageDisplayName(code);
+
+              return ListTile(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                tileColor: isSelected ? const Color(0xFF6366F1).withOpacity(0.15) : null,
+                leading: Icon(
+                  isSelected ? Icons.radio_button_checked : Icons.radio_button_off,
+                  color: isSelected ? const Color(0xFF6366F1) : Colors.white38,
+                ),
+                title: Text(
+                  displayName,
+                  style: TextStyle(
+                    color: isSelected ? Colors.white : Colors.white70,
+                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                  ),
+                ),
+                trailing: Text(
+                  code.toUpperCase(),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: isSelected ? const Color(0xFF818CF8) : Colors.white30,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                onTap: () async {
+                  await LocalizationService.instance.setLanguage(code);
+                  if (ctx.mounted) Navigator.pop(ctx);
+                },
+              );
+            }).toList(),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(
+                'close'.tr(),
+                style: const TextStyle(color: Colors.white70),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final budget = _currentBudget;
@@ -3599,6 +3856,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       },
       child: Scaffold(
         appBar: _buildAppBar(),
+        drawer: _shellMode == AppShellMode.home ? _buildDrawer() : null,
         body: _isLoading
             ? const Center(child: CircularProgressIndicator())
             : (_initErrorMessage != null || budget == null)
@@ -4111,8 +4369,8 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
         final isStep2 = widget.shellMode == AppShellMode.transferStep2;
         final canProceedTransfer = isStep1 ? widget.canProceedTransfer : widget.canSaveTransfer;
         final transferLabel = isStep1
-            ? 'Далі - Обрати рахунок отримувач'
-            : (widget.isEditingTransfer ? 'Зберегти зміни' : 'Записати трансфер');
+            ? 'transfer_step1_next'.tr()
+            : (widget.isEditingTransfer ? 'save_changes'.tr() : 'record_transfer'.tr());
 
         final transferTargetBg = canProceedTransfer ? transferBaseColor : disabledColor;
         final transferTargetFg = canProceedTransfer ? Colors.white : Colors.white38;
@@ -4131,15 +4389,15 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
 
         if (isAccountsActive) {
           leftIcon = Icons.add_circle_outline;
-          leftLabel = 'Додати рахунок';
+          leftLabel = 'add_account'.tr();
         } else if (isCategoriesActive) {
           leftIcon = widget.categoriesIsIncome
               ? Icons.add_circle_outline
               : Icons.remove_circle_outline;
-          leftLabel = widget.categoriesIsIncome ? 'Створити прибуток' : 'Створити витрату';
+          leftLabel = widget.categoriesIsIncome ? 'create_income_category'.tr() : 'create_expense_category'.tr();
         } else {
           leftIcon = Icons.remove_circle_outline;
-          leftLabel = widget.isEditingTx ? 'Зберегти зміни' : 'Записати витрату';
+          leftLabel = widget.isEditingTx ? 'save_changes'.tr() : 'record_expense'.tr();
         }
 
         final VoidCallback? leftOnPressed;
@@ -4169,7 +4427,7 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
                       child: IgnorePointer(
                         ignoring: !isHome && !isLeftActive,
                         child: Tooltip(
-                          message: isHome ? 'Додати витрату' : '',
+                          message: isHome ? 'add_expense_tooltip'.tr() : '',
                           child: ElevatedButton(
                             style: ElevatedButton.styleFrom(
                               minimumSize: Size.zero,
@@ -4220,7 +4478,7 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
                       child: IgnorePointer(
                         ignoring: !isHome && !isIncomeActive,
                         child: Tooltip(
-                          message: isHome ? 'Додати прибуток' : '',
+                          message: isHome ? 'add_income_tooltip'.tr() : '',
                           child: ElevatedButton(
                             style: ElevatedButton.styleFrom(
                               minimumSize: Size.zero,
@@ -4247,7 +4505,7 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
                                   isActive: isIncomeActive,
                                   textProgress: textProgress,
                                   icon: Icons.add_circle_outline,
-                                  label: widget.isEditingTx ? 'Зберегти зміни' : 'Записати прибуток',
+                                  label: widget.isEditingTx ? 'save_changes'.tr() : 'record_income'.tr(),
                                   iconColor: incomeFgColor,
                                   textColor: incomeFgColor,
                                 ),
@@ -4272,7 +4530,7 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
                       child: IgnorePointer(
                         ignoring: !isHome && !isTransferActive,
                         child: Tooltip(
-                          message: isHome ? 'Додати трансфер' : '',
+                          message: isHome ? 'add_transfer_tooltip'.tr() : '',
                           child: ElevatedButton(
                             style: ElevatedButton.styleFrom(
                               minimumSize: Size.zero,

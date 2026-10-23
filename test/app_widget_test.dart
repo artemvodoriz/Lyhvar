@@ -406,7 +406,9 @@ void main() {
     await tester.pumpWidget(LyhvarApp(repository: repo));
     await tester.pumpAndSettle();
 
-    // Tap on the Charts icon in AppBar
+    // Open drawer and tap on the Charts icon
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
     expect(find.byIcon(Icons.show_chart), findsOneWidget);
     await tester.tap(find.byIcon(Icons.show_chart));
     await tester.pumpAndSettle();
@@ -571,7 +573,9 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    // 1. Enter Accounts mode via AppBar action
+    // 1. Enter Accounts mode via Drawer
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.account_balance_outlined));
     await tester.pumpAndSettle();
 
@@ -592,7 +596,9 @@ void main() {
     expect(find.text('Калита'), findsOneWidget);
     expect(find.text('Додати рахунок'), findsNothing);
 
-    // 2. Enter Categories mode via AppBar action
+    // 2. Enter Categories mode via Drawer
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.category_outlined));
     await tester.pumpAndSettle();
 
@@ -817,7 +823,9 @@ void main() {
     await tester.pumpWidget(LyhvarApp(repository: repo));
     await tester.pumpAndSettle();
 
-    // 1. Open Accounts screen -> verify AppBar centerTitle is true
+    // 1. Open Accounts screen via Drawer -> verify AppBar centerTitle is true
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.account_balance_outlined));
     await tester.pumpAndSettle();
     final accountsAppBar = tester.widget<AppBar>(find.byType(AppBar));
@@ -827,7 +835,9 @@ void main() {
     await tester.tap(find.byIcon(Icons.arrow_back));
     await tester.pumpAndSettle();
 
-    // 2. Open Categories screen -> verify AppBar centerTitle is true
+    // 2. Open Categories screen via Drawer -> verify AppBar centerTitle is true
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.category_outlined));
     await tester.pumpAndSettle();
     final categoriesAppBar = tester.widget<AppBar>(find.byType(AppBar));

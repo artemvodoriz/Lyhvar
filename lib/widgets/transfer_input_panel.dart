@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/account_model.dart';
 import '../services/color_catalog.dart';
 import '../services/icon_catalog.dart';
+import '../services/localization_service.dart';
 import 'app_icon.dart';
 import 'numpad_widget.dart';
 
@@ -102,12 +103,23 @@ class TransferInputPanel extends StatelessWidget {
   IconData _getTypeIcon(String type) {
     switch (type) {
       case 'Продаж валюти':
+      case 'Обмін валют':
+      case 'Currency exchange':
         return Icons.currency_exchange;
       case 'Отримання готівки':
+      case 'Зняття готівки':
+      case 'Cash withdrawal':
         return Icons.local_atm;
       case 'Поповнення рахунку':
+      case 'Поповнення':
+      case 'Top up':
         return Icons.add_card;
+      case 'Комісія':
+      case 'Commission':
+        return Icons.percent;
       case 'Трансфер коштів':
+      case 'Власні кошти':
+      case 'Own funds':
       default:
         return Icons.sync_alt;
     }
@@ -184,9 +196,9 @@ class TransferInputPanel extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Звідки:', style: TextStyle(fontSize: 11, color: Colors.white54)),
+                          Text('from_label'.tr(), style: const TextStyle(fontSize: 11, color: Colors.white54)),
                           Text(
-                            fromAccount.isNotEmpty ? fromAccount : 'Оберіть рахунок',
+                            fromAccount.isNotEmpty ? fromAccount : 'select_account'.tr(),
                             style: TextStyle(
                               fontSize: 16.5,
                               fontWeight: fromAccount.isNotEmpty ? FontWeight.w600 : FontWeight.bold,
@@ -254,7 +266,7 @@ class TransferInputPanel extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    fromAccount.isNotEmpty ? fromAccount : 'Оберіть рахунок',
+                    fromAccount.isNotEmpty ? fromAccount : 'select_account'.tr(),
                     style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5, color: Colors.white),
                   ),
                 ],
@@ -294,7 +306,7 @@ class TransferInputPanel extends StatelessWidget {
                 children: [
                   Flexible(
                     child: Text(
-                      'Далі - Обрати рахунок отримувач',
+                      'transfer_step1_next'.tr(),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -377,11 +389,11 @@ class TransferInputPanel extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('Куди:', style: TextStyle(fontSize: 11, color: Colors.white54)),
+                              Text('to_label'.tr(), style: const TextStyle(fontSize: 11, color: Colors.white54)),
                               Text(
                                 toAccount == '-'
-                                    ? '(без рахунку)'
-                                    : (toAccount.isNotEmpty ? toAccount : 'Оберіть рахунок'),
+                                    ? 'without_account'.tr()
+                                    : (toAccount.isNotEmpty ? toAccount : 'select_account'.tr()),
                                 style: TextStyle(
                                   fontSize: 16.5,
                                   fontWeight: toAccount.isNotEmpty ? FontWeight.w600 : FontWeight.bold,
@@ -456,9 +468,9 @@ class TransferInputPanel extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('Тип переказу:', style: TextStyle(fontSize: 11, color: Colors.white54)),
+                              Text('transfer_type_label'.tr(), style: const TextStyle(fontSize: 11, color: Colors.white54)),
                               Text(
-                                selectedType.isNotEmpty ? selectedType : 'Оберіть тип переказу',
+                                selectedType.isNotEmpty ? selectedType.tr() : 'select_transfer_type'.tr(),
                                 style: TextStyle(
                                   fontSize: 16.5,
                                   fontWeight: selectedType.isNotEmpty ? FontWeight.w600 : FontWeight.bold,
@@ -644,7 +656,7 @@ class TransferInputPanel extends StatelessWidget {
                   const Icon(Icons.sync_alt, size: 20),
                   const SizedBox(width: 8),
                   Text(
-                    isEditing ? 'Зберегти зміни' : 'Записати трансфер',
+                    isEditing ? 'save_changes'.tr() : 'record_transfer'.tr(),
                     style: TextStyle(
                       fontSize: 16.5,
                       fontWeight: FontWeight.bold,

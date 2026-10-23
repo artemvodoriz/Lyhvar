@@ -7,6 +7,7 @@ import '../models/custom_svg_icon.dart';
 import '../services/budget_repository_interface.dart';
 import '../services/color_catalog.dart';
 import '../services/icon_catalog.dart';
+import '../services/localization_service.dart';
 import 'app_icon.dart';
 
 /// Convenient helper function for displaying the IconPickerDialog.
@@ -190,17 +191,17 @@ class _IconPickerDialogState extends State<IconPickerDialog> {
                     });
                   } else {
                     setDlgState(() {
-                      validationError = 'Отриманий вміст не є коректним SVG';
+                      validationError = 'invalid_svg_content'.tr();
                     });
                   }
                 } else {
                   setDlgState(() {
-                    validationError = 'Не вдалося завантажити SVG за адресою. Перевірте посилання або інтернет.';
+                    validationError = 'failed_fetch_svg'.tr();
                   });
                 }
               } catch (e) {
                 setDlgState(() {
-                  validationError = 'Помилка під час завантаження: $e';
+                  validationError = 'error_loading_svg'.tr(params: {'e': '$e'});
                 });
               } finally {
                 setDlgState(() => isLoading = false);
@@ -227,7 +228,7 @@ class _IconPickerDialogState extends State<IconPickerDialog> {
               setDlgState(() {
                 currentSvg = cleaned;
                 if (trimmed.isNotEmpty && cleaned == null) {
-                  validationError = 'Вставте коректний код SVG, <path>, координати або посилання на файл';
+                  validationError = 'paste_valid_svg_prompt'.tr();
                 } else {
                   validationError = null;
                   if (cleaned != null && nameController.text.trim().isEmpty) {
@@ -256,10 +257,10 @@ class _IconPickerDialogState extends State<IconPickerDialog> {
                     child: Icon(TablerIcons.file_code, color: widget.previewColor, size: 20),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Додати SVG іконку',
-                      style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                      'add_svg_icon'.tr(),
+                      style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
                     ),
                   ),
                   IconButton(
@@ -313,12 +314,12 @@ class _IconPickerDialogState extends State<IconPickerDialog> {
                                           size: 36,
                                         ),
                                       )
-                                    : const Column(
+                                    : Column(
                                         mainAxisAlignment: MainAxisAlignment.center,
                                         children: [
-                                          Icon(TablerIcons.file_upload, color: Colors.white38, size: 28),
-                                          SizedBox(height: 4),
-                                          Text('SVG прев\'ю', style: TextStyle(color: Colors.white38, fontSize: 10)),
+                                          const Icon(TablerIcons.file_upload, color: Colors.white38, size: 28),
+                                          const SizedBox(height: 4),
+                                          Text('svg_preview'.tr(), style: const TextStyle(color: Colors.white38, fontSize: 10)),
                                         ],
                                       )),
                           ),
@@ -333,7 +334,7 @@ class _IconPickerDialogState extends State<IconPickerDialog> {
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               ChoiceChip(
-                                label: const Text('Заливка (Fill)', style: TextStyle(fontSize: 11)),
+                                label: Text('fill_label'.tr(), style: const TextStyle(fontSize: 11)),
                                 selected: !isStrokeMode,
                                 selectedColor: widget.previewColor.withOpacity(0.3),
                                 backgroundColor: const Color(0xFF0F172A),
@@ -353,7 +354,7 @@ class _IconPickerDialogState extends State<IconPickerDialog> {
                               ),
                               const SizedBox(width: 8),
                               ChoiceChip(
-                                label: const Text('Контур (Stroke)', style: TextStyle(fontSize: 11)),
+                                label: Text('stroke_label'.tr(), style: const TextStyle(fontSize: 11)),
                                 selected: isStrokeMode,
                                 selectedColor: widget.previewColor.withOpacity(0.3),
                                 backgroundColor: const Color(0xFF0F172A),
@@ -395,9 +396,9 @@ class _IconPickerDialogState extends State<IconPickerDialog> {
                         controller: nameController,
                         style: const TextStyle(color: Colors.white, fontSize: 14),
                         decoration: InputDecoration(
-                          labelText: 'Назва іконки *',
+                          labelText: 'icon_name_required'.tr(),
                           labelStyle: const TextStyle(color: Colors.white70, fontSize: 13),
-                          hintText: 'наприклад: Monobank, Spotify, Квитки',
+                          hintText: 'icon_name_hint'.tr(),
                           hintStyle: const TextStyle(color: Colors.white30, fontSize: 12),
                           filled: true,
                           fillColor: const Color(0xFF0F172A),
@@ -416,7 +417,7 @@ class _IconPickerDialogState extends State<IconPickerDialog> {
                         dropdownColor: const Color(0xFF1E293B),
                         style: const TextStyle(color: Colors.white, fontSize: 14),
                         decoration: InputDecoration(
-                          labelText: 'Категорія',
+                          labelText: 'category'.tr(),
                           labelStyle: const TextStyle(color: Colors.white70, fontSize: 13),
                           filled: true,
                           fillColor: const Color(0xFF0F172A),
@@ -429,7 +430,7 @@ class _IconPickerDialogState extends State<IconPickerDialog> {
                         items: availableCategories.map((c) {
                           return DropdownMenuItem<String>(
                             value: c,
-                            child: Text(c, style: const TextStyle(color: Colors.white)),
+                            child: Text(c.tr(), style: const TextStyle(color: Colors.white)),
                           );
                         }).toList(),
                         onChanged: (val) {
@@ -443,9 +444,9 @@ class _IconPickerDialogState extends State<IconPickerDialog> {
                         controller: tagsController,
                         style: const TextStyle(color: Colors.white, fontSize: 14),
                         decoration: InputDecoration(
-                          labelText: 'Теги для пошуку (через кому)',
+                          labelText: 'search_tags_label'.tr(),
                           labelStyle: const TextStyle(color: Colors.white70, fontSize: 13),
-                          hintText: 'банк, картка, бонуси',
+                          hintText: 'search_tags_hint'.tr(),
                           hintStyle: const TextStyle(color: Colors.white30, fontSize: 12),
                           filled: true,
                           fillColor: const Color(0xFF0F172A),
@@ -462,21 +463,21 @@ class _IconPickerDialogState extends State<IconPickerDialog> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text(
-                            'Адреса (URL) або код SVG:',
-                            style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600),
+                          Text(
+                            'svg_url_or_code'.tr(),
+                            style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600),
                           ),
                           Row(
                             children: [
                               if (isUrlInput)
                                 TextButton.icon(
                                   icon: const Icon(TablerIcons.download, size: 14),
-                                  label: const Text('Завантажити', style: TextStyle(fontSize: 12)),
+                                  label: Text('download'.tr(), style: const TextStyle(fontSize: 12)),
                                   onPressed: isLoading ? null : () => fetchFromAddress(svgController.text),
                                 ),
                               TextButton.icon(
                                 icon: const Icon(TablerIcons.clipboard, size: 14),
-                                label: const Text('Вставити', style: TextStyle(fontSize: 12)),
+                                label: Text('paste'.tr(), style: const TextStyle(fontSize: 12)),
                                 onPressed: () async {
                                   final data = await Clipboard.getData(Clipboard.kTextPlain);
                                   final txt = data?.text?.trim() ?? '';
@@ -501,7 +502,7 @@ class _IconPickerDialogState extends State<IconPickerDialog> {
                         style: const TextStyle(color: Colors.white70, fontSize: 11, fontFamily: 'monospace'),
                         onChanged: updatePreview,
                         decoration: InputDecoration(
-                          hintText: 'Вставте https://.../icon.svg, шлях до файлу або <svg>...</svg>',
+                          hintText: 'svg_input_hint'.tr(),
                           hintStyle: const TextStyle(color: Colors.white24, fontSize: 11),
                           filled: true,
                           fillColor: const Color(0xFF0F172A),
@@ -519,7 +520,7 @@ class _IconPickerDialogState extends State<IconPickerDialog> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(dlgCtx),
-                  child: const Text('Скасувати'),
+                  child: Text('cancel'.tr()),
                 ),
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
@@ -528,7 +529,7 @@ class _IconPickerDialogState extends State<IconPickerDialog> {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                   icon: const Icon(TablerIcons.check, size: 16),
-                  label: const Text('Зберегти іконку'),
+                  label: Text('save_icon'.tr()),
                   onPressed: () async {
                     var rawSvg = svgController.text.trim();
 
@@ -542,7 +543,7 @@ class _IconPickerDialogState extends State<IconPickerDialog> {
                     final sanitized = CustomSvgIcon.sanitizeSvg(rawSvg) ?? currentSvg;
                     if (sanitized == null) {
                       setDlgState(() {
-                        validationError = 'Будь ласка, вкажіть дійсну адресу SVG або коректний код';
+                        validationError = 'specify_valid_svg_url'.tr();
                       });
                       return;
                     }
@@ -550,7 +551,7 @@ class _IconPickerDialogState extends State<IconPickerDialog> {
                     final name = nameController.text.trim();
                     if (name.isEmpty) {
                       setDlgState(() {
-                        validationError = 'Вкажіть назву для іконки';
+                        validationError = 'specify_icon_name'.tr();
                       });
                       return;
                     }
@@ -586,7 +587,7 @@ class _IconPickerDialogState extends State<IconPickerDialog> {
 
                     ScaffoldMessenger.of(this.context).showSnackBar(
                       SnackBar(
-                        content: Text('SVG іконку "$name" успішно додано!'),
+                        content: Text('svg_icon_added'.tr(params: {'name': name})),
                         duration: const Duration(seconds: 2),
                         backgroundColor: const Color(0xFF10B981),
                       ),
@@ -610,20 +611,20 @@ class _IconPickerDialogState extends State<IconPickerDialog> {
           borderRadius: BorderRadius.circular(14),
           side: const BorderSide(color: Color(0xFF334155)),
         ),
-        title: const Text('Видалити SVG іконку?', style: TextStyle(color: Colors.white, fontSize: 16)),
+        title: Text('delete_svg_icon_confirm'.tr(), style: const TextStyle(color: Colors.white, fontSize: 16)),
         content: Text(
-          'Ви впевнені, що хочете видалити "$iconName"?',
+          'delete_svg_icon_prompt'.tr(params: {'name': iconName}),
           style: const TextStyle(color: Colors.white70, fontSize: 13),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Скасувати'),
+            child: Text('cancel'.tr()),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent, foregroundColor: Colors.white),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Видалити'),
+            child: Text('delete'.tr()),
           ),
         ],
       ),
@@ -643,277 +644,282 @@ class _IconPickerDialogState extends State<IconPickerDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final categories = ['Всі', IconCatalog.catCustomSvg, ...IconCatalog.categories];
-    final displayIcons = _filteredIcons;
+    return ListenableBuilder(
+      listenable: LocalizationService.instance,
+      builder: (context, _) {
+        final categories = ['Всі', IconCatalog.catCustomSvg, ...IconCatalog.categories];
+        final displayIcons = _filteredIcons;
 
-    return AlertDialog(
-      backgroundColor: const Color(0xFF1E293B),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Color(0xFF334155), width: 1),
-      ),
-      titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
-      title: Row(
-        children: [
-          CircleAvatar(
-            backgroundColor: widget.previewColor.withOpacity(0.2),
-            radius: 18,
-            child: AppIcon(
-              iconId: _selectedIconId,
-              color: widget.previewColor,
-              size: 20,
-            ),
+        return AlertDialog(
+          backgroundColor: const Color(0xFF1E293B),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: const BorderSide(color: Color(0xFF334155), width: 1),
           ),
-          const SizedBox(width: 12),
-          const Expanded(
-            child: Text(
-              'Оберіть іконку',
-              style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-          ),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: widget.previewColor.withOpacity(0.2),
-              foregroundColor: widget.previewColor,
-              elevation: 0,
-              side: BorderSide(color: widget.previewColor.withOpacity(0.5)),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-            icon: const Icon(TablerIcons.clipboard_plus, size: 16),
-            label: const Text('Вставити SVG', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-            onPressed: _handlePasteSvg,
-          ),
-          const SizedBox(width: 6),
-          IconButton(
-            icon: const Icon(Icons.close, color: Colors.white70),
-            onPressed: () => Navigator.pop(context),
-          ),
-        ],
-      ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-      content: SizedBox(
-        width: 580,
-        height: 500,
-        child: Column(
-          children: [
-            // Search input
-            TextField(
-              controller: _searchController,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.search, size: 20, color: Colors.white54),
-                hintText: 'Пошук іконки (наприклад: картка, їжа, авто, дім...)',
-                hintStyle: const TextStyle(fontSize: 13, color: Colors.white38),
-                isDense: true,
-                filled: true,
-                fillColor: const Color(0xFF0F172A),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: Color(0xFF334155)),
+          titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
+          title: Row(
+            children: [
+              CircleAvatar(
+                backgroundColor: widget.previewColor.withOpacity(0.2),
+                radius: 18,
+                child: AppIcon(
+                  iconId: _selectedIconId,
+                  color: widget.previewColor,
+                  size: 20,
                 ),
-                suffixIcon: _searchController.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear, size: 18, color: Colors.white54),
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() {});
-                        },
-                      )
-                    : null,
               ),
-            ),
-            const SizedBox(height: 10),
-
-            // Horizontal Categories (Emoji-style + "Мої SVG")
-            SizedBox(
-              height: 36,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: categories.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 6),
-                itemBuilder: (context, index) {
-                  final cat = categories[index];
-                  final isSelected = _selectedCategory == cat;
-                  final isCustomTab = cat == IconCatalog.catCustomSvg;
-
-                  return ChoiceChip(
-                    avatar: isCustomTab
-                        ? Icon(
-                            TablerIcons.sparkles,
-                            size: 14,
-                            color: isSelected ? Colors.white : Colors.amberAccent,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'select_icon'.tr(),
+                  style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+              ),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: widget.previewColor.withOpacity(0.2),
+                  foregroundColor: widget.previewColor,
+                  elevation: 0,
+                  side: BorderSide(color: widget.previewColor.withOpacity(0.5)),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                ),
+                icon: const Icon(TablerIcons.clipboard_plus, size: 16),
+                label: Text('paste_svg'.tr(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                onPressed: _handlePasteSvg,
+              ),
+              const SizedBox(width: 6),
+              IconButton(
+                icon: const Icon(Icons.close, color: Colors.white70),
+                onPressed: () => Navigator.pop(context),
+              ),
+            ],
+          ),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+          content: SizedBox(
+            width: 580,
+            height: 500,
+            child: Column(
+              children: [
+                // Search input
+                TextField(
+                  controller: _searchController,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(Icons.search, size: 20, color: Colors.white54),
+                    hintText: 'search_icon_hint'.tr(),
+                    hintStyle: const TextStyle(fontSize: 13, color: Colors.white38),
+                    isDense: true,
+                    filled: true,
+                    fillColor: const Color(0xFF0F172A),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: const BorderSide(color: Color(0xFF334155)),
+                    ),
+                    suffixIcon: _searchController.text.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear, size: 18, color: Colors.white54),
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() {});
+                            },
                           )
                         : null,
-                    label: Text(
-                      cat,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                        color: isSelected
-                            ? Colors.white
-                            : (isCustomTab ? Colors.amberAccent : Colors.white70),
-                      ),
-                    ),
-                    selected: isSelected,
-                    selectedColor: const Color(0xFF6366F1),
-                    backgroundColor: const Color(0xFF0F172A),
-                    side: BorderSide(
-                      color: isSelected
-                          ? const Color(0xFF818CF8)
-                          : (isCustomTab ? Colors.amberAccent.withOpacity(0.5) : const Color(0xFF334155)),
-                    ),
-                    onSelected: (val) {
-                      if (val) setState(() => _selectedCategory = cat);
+                  ),
+                ),
+                const SizedBox(height: 10),
+
+                // Horizontal Categories (Emoji-style + "My SVGs")
+                SizedBox(
+                  height: 36,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: categories.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 6),
+                    itemBuilder: (context, index) {
+                      final cat = categories[index];
+                      final isSelected = _selectedCategory == cat;
+                      final isCustomTab = cat == IconCatalog.catCustomSvg;
+
+                      return ChoiceChip(
+                        avatar: isCustomTab
+                            ? Icon(
+                                TablerIcons.sparkles,
+                                size: 14,
+                                color: isSelected ? Colors.white : Colors.amberAccent,
+                              )
+                            : null,
+                        label: Text(
+                          cat.tr(),
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                            color: isSelected
+                                ? Colors.white
+                                : (isCustomTab ? Colors.amberAccent : Colors.white70),
+                          ),
+                        ),
+                        selected: isSelected,
+                        selectedColor: const Color(0xFF6366F1),
+                        backgroundColor: const Color(0xFF0F172A),
+                        side: BorderSide(
+                          color: isSelected
+                              ? const Color(0xFF818CF8)
+                              : (isCustomTab ? Colors.amberAccent.withOpacity(0.5) : const Color(0xFF334155)),
+                        ),
+                        onSelected: (val) {
+                          if (val) setState(() => _selectedCategory = cat);
+                        },
+                      );
                     },
-                  );
-                },
-              ),
-            ),
-            const SizedBox(height: 12),
+                  ),
+                ),
+                const SizedBox(height: 12),
 
-            // Grid of icons
-            Expanded(
-              child: displayIcons.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            _selectedCategory == IconCatalog.catCustomSvg
-                                ? TablerIcons.file_upload
-                                : TablerIcons.search_off,
-                            color: Colors.white38,
-                            size: 40,
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            _selectedCategory == IconCatalog.catCustomSvg
-                                ? 'Ще немає доданих SVG іконок'
-                                : 'Нічого не знайдено',
-                            style: const TextStyle(color: Colors.white54, fontSize: 13),
-                          ),
-                          if (_selectedCategory == IconCatalog.catCustomSvg) ...[
-                            const SizedBox(height: 12),
-                            ElevatedButton.icon(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: widget.previewColor,
-                                foregroundColor: Colors.white,
+                // Grid of icons
+                Expanded(
+                  child: displayIcons.isEmpty
+                      ? Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                _selectedCategory == IconCatalog.catCustomSvg
+                                    ? TablerIcons.file_upload
+                                    : TablerIcons.search_off,
+                                color: Colors.white38,
+                                size: 40,
                               ),
-                              icon: const Icon(TablerIcons.clipboard_plus, size: 16),
-                              label: const Text('Вставити перший SVG з буфера'),
-                              onPressed: _handlePasteSvg,
-                            ),
-                          ],
-                        ],
-                      ),
-                    )
-                  : GridView.builder(
-                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 5,
-                        mainAxisSpacing: 8,
-                        crossAxisSpacing: 8,
-                        childAspectRatio: 0.95,
-                      ),
-                      itemCount: displayIcons.length,
-                      itemBuilder: (context, index) {
-                        final item = displayIcons[index];
-                        final isSelected = item.id == _selectedIconId;
-                        final isSvg = item.isSvg || IconCatalog.isCustomSvg(item.id);
-
-                        return Stack(
-                          children: [
-                            Positioned.fill(
-                              child: InkWell(
-                                onTap: () {
-                                  setState(() => _selectedIconId = item.id);
-                                  Navigator.pop(context, item.id);
-                                },
-                                borderRadius: BorderRadius.circular(10),
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 150),
-                                  decoration: BoxDecoration(
-                                    color: isSelected
-                                        ? widget.previewColor.withOpacity(0.2)
-                                        : const Color(0xFF0F172A),
-                                    borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(
-                                      color: isSelected
-                                          ? widget.previewColor
-                                          : const Color(0xFF334155),
-                                      width: isSelected ? 2 : 1,
-                                    ),
+                              const SizedBox(height: 8),
+                              Text(
+                                _selectedCategory == IconCatalog.catCustomSvg
+                                    ? 'no_svg_icons_yet'.tr()
+                                    : 'nothing_found'.tr(),
+                                style: const TextStyle(color: Colors.white54, fontSize: 13),
+                              ),
+                              if (_selectedCategory == IconCatalog.catCustomSvg) ...[
+                                const SizedBox(height: 12),
+                                ElevatedButton.icon(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: widget.previewColor,
+                                    foregroundColor: Colors.white,
                                   ),
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      AppIcon(
-                                        iconId: item.id,
-                                        size: 26,
-                                        color: isSelected ? widget.previewColor : Colors.white70,
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                                        child: Text(
-                                          item.name,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 10,
-                                            color: isSelected ? Colors.white : Colors.white54,
-                                          ),
+                                  icon: const Icon(TablerIcons.clipboard_plus, size: 16),
+                                  label: Text('paste_first_svg'.tr()),
+                                  onPressed: _handlePasteSvg,
+                                ),
+                              ],
+                            ],
+                          ),
+                        )
+                      : GridView.builder(
+                          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 5,
+                            mainAxisSpacing: 8,
+                            crossAxisSpacing: 8,
+                            childAspectRatio: 0.95,
+                          ),
+                          itemCount: displayIcons.length,
+                          itemBuilder: (context, index) {
+                            final item = displayIcons[index];
+                            final isSelected = item.id == _selectedIconId;
+                            final isSvg = item.isSvg || IconCatalog.isCustomSvg(item.id);
+
+                            return Stack(
+                              children: [
+                                Positioned.fill(
+                                  child: InkWell(
+                                    onTap: () {
+                                      setState(() => _selectedIconId = item.id);
+                                      Navigator.pop(context, item.id);
+                                    },
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: AnimatedContainer(
+                                      duration: const Duration(milliseconds: 150),
+                                      decoration: BoxDecoration(
+                                        color: isSelected
+                                            ? widget.previewColor.withOpacity(0.2)
+                                            : const Color(0xFF0F172A),
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                          color: isSelected
+                                              ? widget.previewColor
+                                              : const Color(0xFF334155),
+                                          width: isSelected ? 2 : 1,
                                         ),
                                       ),
-                                    ],
+                                      child: Column(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          AppIcon(
+                                            iconId: item.id,
+                                            size: 26,
+                                            color: isSelected ? widget.previewColor : Colors.white70,
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Padding(
+                                            padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                                            child: Text(
+                                              item.name,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 10,
+                                                color: isSelected ? Colors.white : Colors.white54,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ),
-                            if (isSvg)
-                              Positioned(
-                                top: 2,
-                                right: 2,
-                                child: InkWell(
-                                  onTap: () => _confirmDeleteSvg(item.id, item.name),
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: Container(
-                                    padding: const EdgeInsets.all(3),
-                                    decoration: BoxDecoration(
-                                      color: Colors.red.withOpacity(0.7),
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: const Icon(
-                                      Icons.close,
-                                      size: 10,
-                                      color: Colors.white,
+                                if (isSvg)
+                                  Positioned(
+                                    top: 2,
+                                    right: 2,
+                                    child: InkWell(
+                                      onTap: () => _confirmDeleteSvg(item.id, item.name),
+                                      borderRadius: BorderRadius.circular(10),
+                                      child: Container(
+                                        padding: const EdgeInsets.all(3),
+                                        decoration: BoxDecoration(
+                                          color: Colors.red.withOpacity(0.7),
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: const Icon(
+                                          Icons.close,
+                                          size: 10,
+                                          color: Colors.white,
+                                        ),
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ),
-                          ],
-                        );
-                      },
-                    ),
+                              ],
+                            );
+                          },
+                        ),
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Скасувати'),
-        ),
-        if (_selectedIconId != null)
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: widget.previewColor,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () => Navigator.pop(context, _selectedIconId),
-            child: const Text('Обрати'),
           ),
-      ],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text('cancel'.tr()),
+            ),
+            if (_selectedIconId != null)
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: widget.previewColor,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () => Navigator.pop(context, _selectedIconId),
+                child: Text('select'.tr()),
+              ),
+          ],
+        );
+      },
     );
   }
 }

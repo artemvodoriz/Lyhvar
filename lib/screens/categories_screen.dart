@@ -3,6 +3,7 @@ import '../models/category_model.dart';
 import '../services/budget_repository_interface.dart';
 import '../services/color_catalog.dart';
 import '../services/icon_catalog.dart';
+import '../services/localization_service.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/icon_picker_dialog.dart';
 
@@ -102,7 +103,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
 
           return AlertDialog(
             backgroundColor: const Color(0xFF1E293B),
-            title: const Center(child: Text('Редагувати категорію')),
+            title: Center(child: Text('edit_category'.tr())),
             content: SingleChildScrollView(
               child: Form(
                 key: formKey,
@@ -111,28 +112,28 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Поточна категорія: ${category.name}',
+                      '${'current_category_label'.tr()}: ${category.name}',
                       style: const TextStyle(color: Colors.white70, fontSize: 13),
                     ),
                     const SizedBox(height: 12),
-                    const Text(
-                      'Тип категорії:',
-                      style: TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
+                    Text(
+                      'category_type'.tr(),
+                      style: const TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 6),
                     SizedBox(
                       width: double.infinity,
                       child: SegmentedButton<bool>(
-                        segments: const [
+                        segments: [
                           ButtonSegment<bool>(
                             value: false,
-                            label: Text('Витрата'),
-                            icon: Icon(Icons.arrow_downward, color: Color(0xFFEF4444), size: 16),
+                            label: Text('expense'.tr()),
+                            icon: const Icon(Icons.arrow_downward, color: Color(0xFFEF4444), size: 16),
                           ),
                           ButtonSegment<bool>(
                             value: true,
-                            label: Text('Прибуток'),
-                            icon: Icon(Icons.arrow_upward, color: Color(0xFF10B981), size: 16),
+                            label: Text('income'.tr()),
+                            icon: const Icon(Icons.arrow_upward, color: Color(0xFF10B981), size: 16),
                           ),
                         ],
                         selected: {editIsIncome},
@@ -147,19 +148,19 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
                     TextFormField(
                       controller: nameController,
                       autofocus: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Назва категорії',
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText: 'category_name_label'.tr(),
+                        border: const OutlineInputBorder(),
                       ),
                       validator: (val) {
-                        if (val == null || val.trim().isEmpty) return 'Введіть назву';
+                        if (val == null || val.trim().isEmpty) return 'enter_name'.tr();
                         return null;
                       },
                     ),
                     const SizedBox(height: 16),
-                    const Text(
-                      'Іконка категорії:',
-                      style: TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
+                    Text(
+                      'category_icon'.tr(),
+                      style: const TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 8),
                     Row(
@@ -211,7 +212,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
                                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                 ),
                                 icon: Icon(Icons.apps_outlined, size: 14, color: typeColor),
-                                label: Text('Обрати іншу іконку', style: TextStyle(fontSize: 12, color: typeColor)),
+                                label: Text('choose_other_icon'.tr(), style: TextStyle(fontSize: 12, color: typeColor)),
                                 onPressed: () async {
                                   final picked = await showIconPickerDialog(
                                     context,
@@ -234,12 +235,12 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
                     CheckboxListTile(
                       value: clearSubcategories,
                       onChanged: (val) => setDialogState(() => clearSubcategories = val ?? false),
-                      title: const Text(
-                        'Очистити всі підкатегорії у старих записах',
-                        style: TextStyle(fontSize: 13, color: Colors.white),
+                      title: Text(
+                        'clear_all_subcats_old_records'.tr(),
+                        style: const TextStyle(fontSize: 13, color: Colors.white),
                       ),
                       subtitle: Text(
-                        'Поточні підкатегорії: ${category.subcategories.join(", ")}',
+                        'current_subcategories'.tr(params: {'subs': category.subcategories.join(', ')}),
                         style: const TextStyle(fontSize: 11, color: Colors.white54),
                       ),
                       contentPadding: EdgeInsets.zero,
@@ -255,14 +256,14 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: Colors.amber.withOpacity(0.3)),
                     ),
-                    child: const Row(
+                    child: Row(
                       children: [
-                        Icon(Icons.info_outline, color: Colors.amber, size: 20),
-                        SizedBox(width: 8),
+                        const Icon(Icons.info_outline, color: Colors.amber, size: 20),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Зміна назви автоматично оновиться в categories.json та у всіх файлах (.md).',
-                            style: TextStyle(fontSize: 12, color: Colors.amberAccent),
+                            'category_rename_info'.tr(),
+                            style: const TextStyle(fontSize: 12, color: Colors.amberAccent),
                           ),
                         ),
                       ],
@@ -275,7 +276,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Скасувати'),
+              child: Text('cancel'.tr()),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1)),
@@ -284,7 +285,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
                   Navigator.pop(ctx, true);
                 }
               },
-              child: const Text('Зберегти зміни', style: TextStyle(color: Colors.white)),
+              child: Text('save_changes'.tr(), style: const TextStyle(color: Colors.white)),
             ),
           ],
           );
@@ -301,7 +302,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
       try {
         if (nameChanged) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Оновлюю історію файлів...'), duration: Duration(seconds: 1)),
+            SnackBar(content: Text('updating_files_history'.tr()), duration: const Duration(seconds: 1)),
           );
           await widget.repository.refactorCategory(
             oldCategory: category.name,
@@ -339,9 +340,9 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              backgroundColor: Color(0xFF10B981),
-              content: Text('Категорію успішно оновлено.'),
+            SnackBar(
+              backgroundColor: const Color(0xFF10B981),
+              content: Text('category_updated'.tr()),
             ),
           );
         }
@@ -349,7 +350,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
         setState(() => _isLoading = false);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(backgroundColor: Colors.redAccent, content: Text('Помилка збереження: $e')),
+            SnackBar(backgroundColor: Colors.redAccent, content: Text('${'error_saving_category'.tr()}: $e')),
           );
         }
       }
@@ -369,7 +370,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
           backgroundColor: const Color(0xFF1E293B),
-          title: const Center(child: Text('Редагувати підкатегорію')),
+          title: Center(child: Text('edit_subcategory'.tr())),
           content: SingleChildScrollView(
             child: Form(
               key: formKey,
@@ -378,26 +379,26 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Категорія: ${category.name}',
+                    '${'category_prefix'.tr()}: ${category.name}',
                     style: const TextStyle(color: Colors.white70, fontSize: 13),
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: controller,
                     autofocus: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Назва підкатегорії',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: 'subcategory_name_label'.tr(),
+                      border: const OutlineInputBorder(),
                     ),
                     validator: (val) {
-                      if (val == null || val.trim().isEmpty) return 'Введіть назву';
+                      if (val == null || val.trim().isEmpty) return 'enter_name'.tr();
                       return null;
                     },
                   ),
                   const SizedBox(height: 16),
-                  const Text(
-                    'Іконка підкатегорії:',
-                    style: TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
+                  Text(
+                    'subcategory_icon_label'.tr(),
+                    style: const TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 8),
                   Row(
@@ -441,7 +442,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
                             Text(
                               selectedSubIcon != null
                                   ? (IconCatalog.find(selectedSubIcon)?.name ?? selectedSubIcon!)
-                                  : 'За замовчуванням',
+                                  : 'default_label'.tr(),
                               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white),
                             ),
                             const SizedBox(height: 2),
@@ -464,14 +465,14 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
                                       setDialogState(() => selectedSubIcon = picked);
                                     }
                                   },
-                                  child: Text('Обрати іконку', style: TextStyle(fontSize: 11, color: parentColor)),
+                                  child: Text('choose_icon'.tr(), style: TextStyle(fontSize: 11, color: parentColor)),
                                 ),
                                 if (selectedSubIcon != null) ...[
                                   const SizedBox(width: 6),
                                   TextButton(
                                     style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
                                     onPressed: () => setDialogState(() => selectedSubIcon = null),
-                                    child: const Text('Скинути', style: TextStyle(fontSize: 11, color: Colors.white54)),
+                                    child: Text('reset'.tr(), style: const TextStyle(fontSize: 11, color: Colors.white54)),
                                   ),
                                 ],
                               ],
@@ -482,9 +483,9 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
                     ],
                   ),
                   const SizedBox(height: 16),
-                  const Text(
-                    'Зміна назви автоматично оновиться у всіх .md файлах та списку категорій.',
-                    style: TextStyle(fontSize: 12, color: Colors.amberAccent),
+                  Text(
+                    'subcategory_rename_info'.tr(),
+                    style: const TextStyle(fontSize: 12, color: Colors.amberAccent),
                   ),
                 ],
               ),
@@ -493,7 +494,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Скасувати'),
+              child: Text('cancel'.tr()),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1)),
@@ -502,7 +503,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
                   Navigator.pop(ctx, true);
                 }
               },
-              child: const Text('Зберегти', style: TextStyle(color: Colors.white)),
+              child: Text('save'.tr(), style: const TextStyle(color: Colors.white)),
             ),
           ],
         ),
@@ -518,7 +519,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
       try {
         if (nameChanged) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Оновлюю історію...'), duration: Duration(seconds: 1)),
+            SnackBar(content: Text('updating_history'.tr()), duration: const Duration(seconds: 1)),
           );
           await widget.repository.refactorCategory(
             oldCategory: category.name,
@@ -552,9 +553,9 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              backgroundColor: Color(0xFF10B981),
-              content: Text('Підкатегорію успішно оновлено.'),
+            SnackBar(
+              backgroundColor: const Color(0xFF10B981),
+              content: Text('subcategory_updated'.tr()),
             ),
           );
         }
@@ -562,7 +563,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
         setState(() => _isLoading = false);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(backgroundColor: Colors.redAccent, content: Text('Помилка оновлення: $e')),
+            SnackBar(backgroundColor: Colors.redAccent, content: Text('${'error_updating_subcategory'.tr()}: $e')),
           );
         }
       }
@@ -582,7 +583,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
           backgroundColor: const Color(0xFF1E293B),
-          title: Center(child: Text('Додати підкатегорію до «${category.name}»')),
+          title: Center(child: Text('add_subcategory_to'.tr(params: {'category': category.name}))),
           content: SingleChildScrollView(
             child: Form(
               key: formKey,
@@ -601,24 +602,24 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
                         }
                       }
                     },
-                    decoration: const InputDecoration(
-                      labelText: 'Назва підкатегорії',
-                      hintText: 'наприклад: Електрика, Інтернет...',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: 'subcategory_name_label'.tr(),
+                      hintText: 'subcategory_hint'.tr(),
+                      border: const OutlineInputBorder(),
                     ),
                     validator: (val) {
                       final trimmed = val?.trim() ?? '';
-                      if (trimmed.isEmpty) return 'Введіть назву';
+                      if (trimmed.isEmpty) return 'enter_name'.tr();
                       if (category.subcategories.contains(trimmed)) {
-                        return 'Така підкатегорія вже існує';
+                        return 'subcategory_exists'.tr();
                       }
                       return null;
                     },
                   ),
                   const SizedBox(height: 16),
-                  const Text(
-                    'Іконка підкатегорії (необов\'язково):',
-                    style: TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
+                  Text(
+                    'subcategory_icon_optional'.tr(),
+                    style: const TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 8),
                   Row(
@@ -662,7 +663,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
                             Text(
                               selectedSubIcon != null
                                   ? (IconCatalog.find(selectedSubIcon)?.name ?? selectedSubIcon!)
-                                  : 'За замовчуванням',
+                                  : 'default_label'.tr(),
                               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white),
                             ),
                             const SizedBox(height: 2),
@@ -685,14 +686,14 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
                                       setDialogState(() => selectedSubIcon = picked);
                                     }
                                   },
-                                  child: Text('Обрати іконку', style: TextStyle(fontSize: 11, color: parentColor)),
+                                  child: Text('choose_icon'.tr(), style: TextStyle(fontSize: 11, color: parentColor)),
                                 ),
                                 if (selectedSubIcon != null) ...[
                                   const SizedBox(width: 6),
                                   TextButton(
                                     style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
                                     onPressed: () => setDialogState(() => selectedSubIcon = null),
-                                    child: const Text('Скинути', style: TextStyle(fontSize: 11, color: Colors.white54)),
+                                    child: Text('reset'.tr(), style: const TextStyle(fontSize: 11, color: Colors.white54)),
                                   ),
                                 ],
                               ],
@@ -709,7 +710,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Скасувати'),
+              child: Text('cancel'.tr()),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1)),
@@ -718,7 +719,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
                   Navigator.pop(ctx, true);
                 }
               },
-              child: const Text('Додати', style: TextStyle(color: Colors.white)),
+              child: Text('add'.tr(), style: const TextStyle(color: Colors.white)),
             ),
           ],
         ),
@@ -739,7 +740,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             backgroundColor: const Color(0xFF10B981),
-            content: Text('Підкатегорію «$newSub» додано до «${category.name}».'),
+            content: Text('subcategory_added'.tr(params: {'sub': newSub, 'cat': category.name})),
           ),
         );
       }
@@ -751,20 +752,20 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF1E293B),
-        title: const Center(child: Text('Видалити категорію?')),
+        title: Center(child: Text('delete_category_confirm'.tr())),
         content: Text(
-          'Ви дійсно бажаєте видалити категорію «${category.name}» зі списку?\n\nВона перестане відображатися для нових записів. Існуючі транзакції у файлах історії збережуться без змін.',
+          'delete_category_confirm_full'.tr(params: {'name': category.name}),
           style: const TextStyle(color: Colors.white70, fontSize: 13),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Скасувати'),
+            child: Text('cancel'.tr()),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Видалити', style: TextStyle(color: Colors.white)),
+            child: Text('delete'.tr(), style: const TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -777,7 +778,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             backgroundColor: const Color(0xFFEF4444),
-            content: Text('Категорію «${category.name}» видалено зі списку.'),
+            content: Text('category_deleted'.tr(params: {'name': category.name})),
           ),
         );
       }
@@ -792,26 +793,26 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
           backgroundColor: const Color(0xFF1E293B),
-          title: const Center(child: Text('Видалити підкатегорію?')),
+          title: Center(child: Text('delete_subcategory_confirm'.tr())),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Видалити підкатегорію «$subcategory» з категорії «${category.name}»?',
+                'delete_subcategory_question'.tr(params: {'sub': subcategory, 'cat': category.name}),
                 style: const TextStyle(color: Colors.white70, fontSize: 14),
               ),
               const SizedBox(height: 16),
               CheckboxListTile(
                 value: deleteFromHistory,
                 onChanged: (val) => setDialogState(() => deleteFromHistory = val ?? true),
-                title: const Text(
-                  'Очистити цю підкатегорію також у всіх записах файлів (.md)',
-                  style: TextStyle(fontSize: 13, color: Colors.white),
+                title: Text(
+                  'clear_subcat_in_files'.tr(),
+                  style: const TextStyle(fontSize: 13, color: Colors.white),
                 ),
-                subtitle: const Text(
-                  'Якщо вимкнено, підкатегорія видалиться лише зі списку вибору для нових записів.',
-                  style: TextStyle(fontSize: 11, color: Colors.white54),
+                subtitle: Text(
+                  'clear_subcat_in_files_desc'.tr(),
+                  style: const TextStyle(fontSize: 11, color: Colors.white54),
                 ),
                 contentPadding: EdgeInsets.zero,
                 controlAffinity: ListTileControlAffinity.leading,
@@ -822,12 +823,12 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Скасувати'),
+              child: Text('cancel'.tr()),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Видалити', style: TextStyle(color: Colors.white)),
+              child: Text('delete'.tr(), style: const TextStyle(color: Colors.white)),
             ),
           ],
         ),
@@ -847,8 +848,8 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
             backgroundColor: const Color(0xFFEF4444),
             content: Text(
               deleteFromHistory
-                  ? 'Підкатегорію «$subcategory» видалено зі списку та історії .md файлів.'
-                  : 'Підкатегорію «$subcategory» видалено зі списку.',
+                  ? 'subcat_deleted_history'.tr(params: {'sub': subcategory})
+                  : 'subcat_deleted_list'.tr(params: {'sub': subcategory}),
             ),
           ),
         );
@@ -872,30 +873,34 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
 
           return AlertDialog(
             backgroundColor: const Color(0xFF1E293B),
-            title: Center(child: Text(selectedIsIncome ? 'Нова категорія прибутку' : 'Нова категорія витрат')),
+            title: Center(
+              child: Text(
+                selectedIsIncome ? 'new_income_category'.tr() : 'new_expense_category'.tr(),
+              ),
+            ),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Тип категорії:',
-                    style: TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
+                  Text(
+                    'category_type'.tr(),
+                    style: const TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 6),
                   SizedBox(
                     width: double.infinity,
                     child: SegmentedButton<bool>(
-                      segments: const [
+                      segments: [
                         ButtonSegment<bool>(
                           value: false,
-                          label: Text('Витрата'),
-                          icon: Icon(Icons.arrow_downward, color: Color(0xFFEF4444), size: 16),
+                          label: Text('expense'.tr()),
+                          icon: const Icon(Icons.arrow_downward, color: Color(0xFFEF4444), size: 16),
                         ),
                         ButtonSegment<bool>(
                           value: true,
-                          label: Text('Прибуток'),
-                          icon: Icon(Icons.arrow_upward, color: Color(0xFF10B981), size: 16),
+                          label: Text('income'.tr()),
+                          icon: const Icon(Icons.arrow_upward, color: Color(0xFF10B981), size: 16),
                         ),
                       ],
                       selected: {selectedIsIncome},
@@ -924,15 +929,15 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
                       }
                     },
                     decoration: InputDecoration(
-                      labelText: 'Назва категорії',
-                      hintText: selectedIsIncome ? 'наприклад: ЗП, Інвестиції...' : 'наприклад: Продукти, Комуналка...',
+                      labelText: 'category_name_label'.tr(),
+                      hintText: selectedIsIncome ? 'income_hint'.tr() : 'expense_hint'.tr(),
                       border: const OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 16),
-                  const Text(
-                    'Іконка категорії:',
-                    style: TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
+                  Text(
+                    'category_icon'.tr(),
+                    style: const TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 8),
                   Row(
@@ -984,7 +989,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                               ),
                               icon: Icon(Icons.apps_outlined, size: 14, color: currentColor),
-                              label: Text('Обрати іншу іконку', style: TextStyle(fontSize: 12, color: currentColor)),
+                              label: Text('choose_other_icon'.tr(), style: TextStyle(fontSize: 12, color: currentColor)),
                               onPressed: () async {
                                 final picked = await showIconPickerDialog(
                                   context,
@@ -1007,10 +1012,10 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
                   const SizedBox(height: 8),
                   TextField(
                     controller: subcatController,
-                    decoration: const InputDecoration(
-                      labelText: 'Підкатегорія (необов\'язково)',
-                      hintText: 'наприклад: Супермаркет, Ринок...',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: 'subcategory_optional'.tr(),
+                      hintText: 'subcategory_hint'.tr(),
+                      border: const OutlineInputBorder(),
                     ),
                   ),
                 ],
@@ -1019,7 +1024,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('Скасувати'),
+                child: Text('cancel'.tr()),
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
@@ -1048,7 +1053,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
                     }
                   }
                 },
-                child: const Text('Створити', style: TextStyle(color: Colors.white)),
+                child: Text('create'.tr(), style: const TextStyle(color: Colors.white)),
               ),
             ],
           );
@@ -1123,7 +1128,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
               children: [
                 const Icon(Icons.arrow_downward, size: 15, color: Color(0xFFEF4444)),
                 const SizedBox(width: 8),
-                Text('Витрати ($expenseCount)'),
+                Text('${'expenses'.tr()} ($expenseCount)'),
               ],
             ),
           ),
@@ -1134,7 +1139,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
               children: [
                 const Icon(Icons.arrow_upward, size: 15, color: Color(0xFF10B981)),
                 const SizedBox(width: 8),
-                Text('Прибутки ($incomeCount)'),
+                Text('${'incomes'.tr()} ($incomeCount)'),
               ],
             ),
           ),
@@ -1151,7 +1156,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
           child: TextField(
             onChanged: (val) => setState(() => _searchQuery = val),
             decoration: InputDecoration(
-              hintText: _isIncomeTab ? 'Пошук категорій прибутку...' : 'Пошук категорій витрат...',
+              hintText: _isIncomeTab ? 'search_categories_income'.tr() : 'search_categories_expense'.tr(),
               prefixIcon: const Icon(Icons.search),
               filled: true,
               fillColor: const Color(0xFF1E293B),
@@ -1164,15 +1169,15 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
           ),
         ),
         if (!isSearching && _currentTabCategories.isNotEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 2.0),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 2.0),
             child: Row(
               children: [
-                Icon(Icons.info_outline, size: 14, color: Colors.white54),
-                SizedBox(width: 6),
+                const Icon(Icons.info_outline, size: 14, color: Colors.white54),
+                const SizedBox(width: 6),
                 Text(
-                  'Тягніть за ручку ⋮⋮ для зміни порядку категорій',
-                  style: TextStyle(fontSize: 12, color: Colors.white54),
+                  'drag_reorder_categories'.tr(),
+                  style: const TextStyle(fontSize: 12, color: Colors.white54),
                 ),
               ],
             ),
@@ -1184,7 +1189,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
               : _filteredCategories.isEmpty
                   ? Center(
                       child: Text(
-                        _isIncomeTab ? 'Категорій прибутків не знайдено' : 'Категорій витрат не знайдено',
+                        _isIncomeTab ? 'no_income_categories_found'.tr() : 'no_expense_categories_found'.tr(),
                         style: const TextStyle(color: Colors.white54),
                       ),
                     )
@@ -1215,94 +1220,99 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
 
   @override
   Widget build(BuildContext context) {
-    final isSearching = _searchQuery.trim().isNotEmpty;
-    final expenseCount = _categories.where((c) => !c.isIncome).length;
-    final incomeCount = _categories.where((c) => c.isIncome).length;
+    return ListenableBuilder(
+      listenable: LocalizationService.instance,
+      builder: (context, _) {
+        final isSearching = _searchQuery.trim().isNotEmpty;
+        final expenseCount = _categories.where((c) => !c.isIncome).length;
+        final incomeCount = _categories.where((c) => c.isIncome).length;
 
-    if (widget.isEmbedded) {
-      return Material(
-        color: Colors.transparent,
-        child: Column(
-          children: [
-            _buildTabBarWidget(expenseCount, incomeCount),
-            Expanded(child: _buildBody(isSearching)),
-          ],
-        ),
-      );
-    }
+        if (widget.isEmbedded) {
+          return Material(
+            color: Colors.transparent,
+            child: Column(
+              children: [
+                _buildTabBarWidget(expenseCount, incomeCount),
+                Expanded(child: _buildBody(isSearching)),
+              ],
+            ),
+          );
+        }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Категорії'),
-        centerTitle: true,
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(50),
-          child: _buildTabBarWidget(expenseCount, incomeCount),
-        ),
-      ),
-      body: _buildBody(isSearching),
-      bottomNavigationBar: SafeArea(
-        child: Container(
-          height: 76,
-          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
-          decoration: const BoxDecoration(
-            color: Color(0xFF0F172A),
+        return Scaffold(
+          appBar: AppBar(
+            title: Text('menu_categories'.tr()),
+            centerTitle: true,
+            bottom: PreferredSize(
+              preferredSize: const Size.fromHeight(50),
+              child: _buildTabBarWidget(expenseCount, incomeCount),
+            ),
           ),
-          child: SizedBox(
-            width: double.infinity,
-            height: 56,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 250),
-              curve: Curves.easeInOutCubic,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(28),
-                color: _isIncomeTab ? const Color(0xFF10B981) : const Color(0xFFEF4444),
-                boxShadow: const [
-                  BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2)),
-                ],
+          body: _buildBody(isSearching),
+          bottomNavigationBar: SafeArea(
+            child: Container(
+              height: 76,
+              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
+              decoration: const BoxDecoration(
+                color: Color(0xFF0F172A),
               ),
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.transparent,
-                  shadowColor: Colors.transparent,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-                  elevation: 0,
-                ),
-                onPressed: () => _showAddCategoryDialog(isIncomeDefault: _isIncomeTab),
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 220),
-                  switchInCurve: Curves.easeOutCubic,
-                  switchOutCurve: Curves.easeInCubic,
-                  transitionBuilder: (child, animation) =>
-                      FadeTransition(opacity: animation, child: child),
-                  child: Row(
-                    key: ValueKey(_isIncomeTab),
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        _isIncomeTab ? Icons.add_circle_outline : Icons.remove_circle_outline,
-                        size: 22,
-                        color: Colors.white,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        _isIncomeTab ? 'Створити прибуток' : 'Створити витрату',
-                        style: const TextStyle(
-                          fontSize: 17.5,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.3,
-                          color: Colors.white,
-                        ),
-                      ),
+              child: SizedBox(
+                width: double.infinity,
+                height: 56,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  curve: Curves.easeInOutCubic,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(28),
+                    color: _isIncomeTab ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                    boxShadow: const [
+                      BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2)),
                     ],
+                  ),
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.transparent,
+                      shadowColor: Colors.transparent,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+                      elevation: 0,
+                    ),
+                    onPressed: () => _showAddCategoryDialog(isIncomeDefault: _isIncomeTab),
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 220),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      transitionBuilder: (child, animation) =>
+                          FadeTransition(opacity: animation, child: child),
+                      child: Row(
+                        key: ValueKey(_isIncomeTab),
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            _isIncomeTab ? Icons.add_circle_outline : Icons.remove_circle_outline,
+                            size: 22,
+                            color: Colors.white,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            _isIncomeTab ? 'create_income_category'.tr() : 'create_expense_category'.tr(),
+                            style: const TextStyle(
+                              fontSize: 17.5,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 0.3,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -1343,17 +1353,17 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
                 ),
                 IconButton(
                   icon: const Icon(Icons.add_circle_outline, size: 18, color: Color(0xFF818CF8)),
-                  tooltip: 'Додати підкатегорію',
+                  tooltip: 'add_subcategory'.tr(),
                   onPressed: () => _showAddSubcategoryDialog(cat),
                 ),
                 IconButton(
                   icon: const Icon(Icons.edit_outlined, size: 18, color: Colors.white70),
-                  tooltip: 'Редагувати категорію (назву, іконку, колір)',
+                  tooltip: 'edit_category_tooltip'.tr(),
                   onPressed: () => _showEditCategoryDialog(cat),
                 ),
                 IconButton(
                   icon: const Icon(Icons.delete_outline, size: 18, color: Colors.redAccent),
-                  tooltip: 'Видалити категорію зі списку',
+                  tooltip: 'delete_category_tooltip'.tr(),
                   onPressed: () => _confirmDeleteCategory(cat),
                 ),
                 if (isReorderable) ...[
@@ -1397,7 +1407,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
                       backgroundColor: subColor.withOpacity(0.2),
                       side: BorderSide(color: subColor.withOpacity(0.6), width: 1),
                       deleteIcon: const Icon(Icons.close, size: 14, color: Colors.white54),
-                      tooltip: 'Натисніть, щоб змінити назву чи іконку',
+                      tooltip: 'tap_to_edit_subcat'.tr(),
                       onPressed: () => _showEditSubcategoryDialog(cat, subItem),
                       onDeleted: () => _confirmDeleteSubcategory(cat, subItem.name),
                       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,

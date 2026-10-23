@@ -29,6 +29,7 @@ class TransactionInputPanel extends StatelessWidget {
   final VoidCallback onDelete;
   final VoidCallback onClear;
   final VoidCallback onSubmit;
+  final bool showSubmitButton;
 
   const TransactionInputPanel({
     super.key,
@@ -52,6 +53,7 @@ class TransactionInputPanel extends StatelessWidget {
     required this.onDelete,
     required this.onClear,
     required this.onSubmit,
+    this.showSubmitButton = true,
   });
 
   /// Submit button is active as long as an amount > 0 is typed.
@@ -541,46 +543,48 @@ class TransactionInputPanel extends StatelessWidget {
                       onClear: onClear,
                     ),
 
-                    const SizedBox(height: 10),
+                    if (showSubmitButton) ...[
+                      const SizedBox(height: 10),
 
-                    // Submit Button (Enabled immediately as amount is entered)
-                    SizedBox(
-                      width: double.infinity,
-                      height: 56,
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: isExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981),
-                          foregroundColor: Colors.white,
-                          disabledBackgroundColor: const Color(0xFF334155),
-                          disabledForegroundColor: Colors.white38,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-                          elevation: _canSubmit ? 3 : 0,
-                        ),
-                        onPressed: _canSubmit ? onSubmit : null,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              isExpense ? Icons.remove_circle_outline : Icons.add_circle_outline,
-                              size: 22,
-                              color: _canSubmit ? Colors.white : Colors.white38,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              isEditing
-                                  ? 'Зберегти зміни'
-                                  : (isExpense ? 'Записати витрату' : 'Записати прибуток'),
-                              style: TextStyle(
-                                fontSize: 17.5,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 0.3,
+                      // Submit Button (Enabled immediately as amount is entered)
+                      SizedBox(
+                        width: double.infinity,
+                        height: 56,
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: isExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981),
+                            foregroundColor: Colors.white,
+                            disabledBackgroundColor: const Color(0xFF334155),
+                            disabledForegroundColor: Colors.white38,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+                            elevation: _canSubmit ? 3 : 0,
+                          ),
+                          onPressed: _canSubmit ? onSubmit : null,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                isExpense ? Icons.remove_circle_outline : Icons.add_circle_outline,
+                                size: 22,
                                 color: _canSubmit ? Colors.white : Colors.white38,
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 8),
+                              Text(
+                                isEditing
+                                    ? 'Зберегти зміни'
+                                    : (isExpense ? 'Записати витрату' : 'Записати прибуток'),
+                                style: TextStyle(
+                                  fontSize: 17.5,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: 0.3,
+                                  color: _canSubmit ? Colors.white : Colors.white38,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),

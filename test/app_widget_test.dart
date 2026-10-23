@@ -423,6 +423,139 @@ void main() {
     // Verify Monthly Expense Breakdown section
     expect(find.text('Структура витрат'), findsOneWidget);
   });
+
+  testWidgets('Bottom action button stays in strictly static position between Home and Add/Transfer modes', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = MockBudgetRepository();
+    await tester.pumpWidget(LyhvarApp(repository: repo));
+    await tester.pumpAndSettle();
+
+    // 1. Home mode: bottom bar has 3 buttons in order: Expense (left, 50%), Income (middle, 25%), Transfer (right, 25%)
+    final homeExpenseBtnFinder = find.widgetWithIcon(ElevatedButton, Icons.remove_circle_outline);
+    final homeIncomeBtnFinder = find.widgetWithIcon(ElevatedButton, Icons.add_circle_outline);
+    final homeTransferBtnFinder = find.widgetWithIcon(ElevatedButton, Icons.sync_alt);
+
+    expect(homeExpenseBtnFinder, findsOneWidget);
+    expect(homeIncomeBtnFinder, findsOneWidget);
+    expect(homeTransferBtnFinder, findsOneWidget);
+
+    final homeBtnRect = tester.getRect(homeExpenseBtnFinder);
+    final incRect = tester.getRect(homeIncomeBtnFinder);
+    final trRect = tester.getRect(homeTransferBtnFinder);
+
+    // Order: Expense (left) < Income (middle) < Transfer (right)
+    expect(homeBtnRect.left < incRect.left, isTrue);
+    expect(incRect.left < trRect.left, isTrue);
+
+    // Expense button takes half width (~2x of Income or Transfer)
+    expect(homeBtnRect.width > incRect.width, isTrue);
+    expect(incRect.width, closeTo(trRect.width, 1.0));
+
+    // 2. Tap Add Expense -> Shell transitions to addExpense
+    await tester.tap(homeExpenseBtnFinder);
+    await tester.pumpAndSettle();
+
+    // Verify "Записати витрату" button is at the EXACT same vertical position and height
+    final addExpenseBtnFinder = find.widgetWithText(ElevatedButton, 'Записати витрату');
+    expect(addExpenseBtnFinder, findsOneWidget);
+    final addBtnRect = tester.getRect(addExpenseBtnFinder);
+    expect(addBtnRect.top, equals(homeBtnRect.top));
+    expect(addBtnRect.bottom, equals(homeBtnRect.bottom));
+    expect(addBtnRect.height, equals(homeBtnRect.height));
+
+    // 3. Cancel back to Home
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+
+    // 4. Tap Add Transfer -> Shell transitions to transferStep1
+    await tester.tap(homeTransferBtnFinder);
+    await tester.pumpAndSettle();
+
+    // Verify "Далі - Обрати рахунок отримувач" button is at the EXACT same vertical position and height
+    final step1BtnFinder = find.widgetWithText(ElevatedButton, 'Далі - Обрати рахунок отримувач');
+    expect(step1BtnFinder, findsOneWidget);
+    final step1BtnRect = tester.getRect(step1BtnFinder);
+    expect(step1BtnRect.top, equals(homeBtnRect.top));
+    expect(step1BtnRect.bottom, equals(homeBtnRect.bottom));
+    expect(step1BtnRect.height, equals(homeBtnRect.height));
+  });
+
+  testWidgets('Bottom bar button expansion choreography: staggered corner radius, delayed text reveal, no text on collapsing buttons', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = MockBudgetRepository();
+    await tester.pumpWidget(LyhvarApp(repository: repo));
+    await tester.pumpAndSettle();
+
+    // In Home mode:
+    // No buttons should have text labels
+    expect(find.text('Записати витрату'), findsNothing);
+    expect(find.text('Записати прибуток'), findsNothing);
+    expect(find.text('Далі - Обрати рахунок отримувач'), findsNothing);
+
+    final homeIncomeBtn = find.widgetWithIcon(ElevatedButton, Icons.add_circle_outline);
+    expect(homeIncomeBtn, findsOneWidget);
+
+    // Tap the green Income button
+    await tester.tap(homeIncomeBtn);
+    // Pump 50ms (initial expansion phase)
+    await tester.pump(const Duration(milliseconds: 50));
+
+    // Neither the expanding Income button nor the collapsing buttons should show text yet!
+    expect(find.text('Записати прибуток'), findsNothing);
+    expect(find.text('Записати витрату'), findsNothing);
+    expect(find.text('Далі - Обрати рахунок отримувач'), findsNothing);
+
+    // Active Income button does NOT become gray immediately upon tap (retains green blend)
+    final midIncomeBtn = tester.widget<ElevatedButton>(homeIncomeBtn);
+    final midIncomeBg = midIncomeBtn.style?.backgroundColor?.resolve({});
+    expect(midIncomeBg, isNotNull);
+    expect(midIncomeBg, isNot(equals(const Color(0xFF334155))));
+
+    // Inactive collapsing buttons must NEVER lose their vibrant colors
+    final midExpenseBtn = tester.widget<ElevatedButton>(find.widgetWithIcon(ElevatedButton, Icons.remove_circle_outline));
+    expect(midExpenseBtn.style?.backgroundColor?.resolve({}), equals(const Color(0xFFEF4444)));
+
+    final midTransferBtn = tester.widget<ElevatedButton>(find.widgetWithIcon(ElevatedButton, Icons.sync_alt));
+    expect(midTransferBtn.style?.backgroundColor?.resolve({}), equals(const Color(0xFF2563EB)));
+
+    // Income button shape: corner radius is still docked 8px during initial expansion
+    final midShape = midIncomeBtn.style?.shape?.resolve({}) as RoundedRectangleBorder;
+    final midBorderRadius = midShape.borderRadius as BorderRadius;
+    expect(midBorderRadius.topLeft.x, closeTo(8.0, 0.5));
+
+    // Finish the animation to 100%
+    await tester.pumpAndSettle();
+
+    // Now Income button is fully expanded and shows text label 'Записати прибуток'
+    expect(find.widgetWithText(ElevatedButton, 'Записати прибуток'), findsOneWidget);
+    // Collapsing buttons must NEVER show text
+    expect(find.text('Записати витрату'), findsNothing);
+    expect(find.text('Далі - Обрати рахунок отримувач'), findsNothing);
+
+    // Income button shape has fully rounded to 28px
+    final fullBtn = tester.widget<ElevatedButton>(find.widgetWithText(ElevatedButton, 'Записати прибуток'));
+    final fullShape = fullBtn.style?.shape?.resolve({}) as RoundedRectangleBorder;
+    final fullBorderRadius = fullShape.borderRadius as BorderRadius;
+    expect(fullBorderRadius.topLeft.x, closeTo(28.0, 0.5));
+
+    // Cancel back to Home
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+
+    // Returning to home: texts are gone, buttons back in home mode
+    expect(find.text('Записати прибуток'), findsNothing);
+    expect(find.widgetWithIcon(ElevatedButton, Icons.remove_circle_outline), findsOneWidget);
+    expect(find.widgetWithIcon(ElevatedButton, Icons.add_circle_outline), findsOneWidget);
+    expect(find.widgetWithIcon(ElevatedButton, Icons.sync_alt), findsOneWidget);
+  });
 }
 
 class MockBudgetRepositoryWithSubcategory extends MockBudgetRepository {

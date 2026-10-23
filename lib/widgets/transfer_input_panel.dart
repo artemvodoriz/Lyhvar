@@ -29,6 +29,7 @@ class TransferInputPanel extends StatelessWidget {
   final VoidCallback onClear;
   final VoidCallback? onNext;
   final VoidCallback? onSubmit;
+  final bool showActionButton;
 
   const TransferInputPanel({
     super.key,
@@ -53,6 +54,7 @@ class TransferInputPanel extends StatelessWidget {
     required this.onClear,
     this.onNext,
     this.onSubmit,
+    this.showActionButton = true,
   });
 
   /// Next button in Step 1 is active as long as an amount > 0 is entered.
@@ -270,47 +272,49 @@ class TransferInputPanel extends StatelessWidget {
           onClear: onClear,
         ),
 
-        const SizedBox(height: 8),
+        if (showActionButton) ...[
+          const SizedBox(height: 8),
 
-        // Next Button (Step 1 -> Step 2)
-        SizedBox(
-          width: double.infinity,
-          height: 56,
-          child: ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF2563EB),
-              foregroundColor: Colors.white,
-              disabledBackgroundColor: const Color(0xFF334155),
-              disabledForegroundColor: Colors.white38,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-              elevation: _canProceedToStep2 ? 3 : 0,
-            ),
-            onPressed: _canProceedToStep2 ? onNext : null,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Flexible(
-                  child: Text(
-                    'Далі - Обрати рахунок отримувач',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 16.5,
-                      fontWeight: FontWeight.bold,
-                      color: _canProceedToStep2 ? Colors.white : Colors.white38,
+          // Next Button (Step 1 -> Step 2)
+          SizedBox(
+            width: double.infinity,
+            height: 56,
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF2563EB),
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: const Color(0xFF334155),
+                disabledForegroundColor: Colors.white38,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+                elevation: _canProceedToStep2 ? 3 : 0,
+              ),
+              onPressed: _canProceedToStep2 ? onNext : null,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: Text(
+                      'Далі - Обрати рахунок отримувач',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.bold,
+                        color: _canProceedToStep2 ? Colors.white : Colors.white38,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Icon(
-                  Icons.arrow_forward,
-                  size: 20,
-                  color: _canProceedToStep2 ? Colors.white : Colors.white38,
-                ),
-              ],
+                  const SizedBox(width: 8),
+                  Icon(
+                    Icons.arrow_forward,
+                    size: 20,
+                    color: _canProceedToStep2 ? Colors.white : Colors.white38,
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
+        ],
       ],
     );
   }
@@ -617,39 +621,41 @@ class TransferInputPanel extends StatelessWidget {
           onClear: onClear,
         ),
 
-        const SizedBox(height: 8),
+        if (showActionButton) ...[
+          const SizedBox(height: 8),
 
-        // Submit Button (Step 2)
-        SizedBox(
-          width: double.infinity,
-          height: 56,
-          child: ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF2563EB),
-              foregroundColor: Colors.white,
-              disabledBackgroundColor: const Color(0xFF334155),
-              disabledForegroundColor: Colors.white38,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-              elevation: _canSaveTransfer ? 3 : 0,
-            ),
-            onPressed: _canSaveTransfer ? onSubmit : null,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.sync_alt, size: 20),
-                const SizedBox(width: 8),
-                Text(
-                  isEditing ? 'Зберегти зміни' : 'Записати трансфер',
-                  style: TextStyle(
-                    fontSize: 16.5,
-                    fontWeight: FontWeight.bold,
-                    color: _canSaveTransfer ? Colors.white : Colors.white38,
+          // Submit Button (Step 2)
+          SizedBox(
+            width: double.infinity,
+            height: 56,
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF2563EB),
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: const Color(0xFF334155),
+                disabledForegroundColor: Colors.white38,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+                elevation: _canSaveTransfer ? 3 : 0,
+              ),
+              onPressed: _canSaveTransfer ? onSubmit : null,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.sync_alt, size: 20),
+                  const SizedBox(width: 8),
+                  Text(
+                    isEditing ? 'Зберегти зміни' : 'Записати трансфер',
+                    style: TextStyle(
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.bold,
+                      color: _canSaveTransfer ? Colors.white : Colors.white38,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
+        ],
       ],
     );
   }

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io' show Directory;
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/account_model.dart';
@@ -1823,6 +1824,22 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     );
   }
 
+  void _onTransferStep1Next() {
+    if (_fromAccount.isEmpty) {
+      _triggerMissingHighlight(account: true);
+      return;
+    }
+    setState(() {
+      if (_toAccount == _fromAccount) {
+        _toAccount = '';
+      }
+      if (_toAmountString.isEmpty) {
+        _toAmountString = _fromAmountString;
+      }
+      _shellMode = AppShellMode.transferStep2;
+    });
+  }
+
   // Bottom views depending on active shell mode
   Widget _buildCurrentBottomView(MonthlyBudget? budget) {
     switch (_shellMode) {
@@ -1854,6 +1871,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           onDelete: _onTxNumpadDelete,
           onClear: _onTxNumpadClear,
           onSubmit: _saveTransaction,
+          showSubmitButton: false,
         );
 
       case AppShellMode.transferStep1:
@@ -1877,21 +1895,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           onKeyPress: _onTransferNumpadPress,
           onDelete: _onTransferNumpadDelete,
           onClear: _onTransferNumpadClear,
-          onNext: () {
-            if (_fromAccount.isEmpty) {
-              _triggerMissingHighlight(account: true);
-              return;
-            }
-            setState(() {
-              if (_toAccount == _fromAccount) {
-                _toAccount = '';
-              }
-              if (_toAmountString.isEmpty) {
-                _toAmountString = _fromAmountString;
-              }
-              _shellMode = AppShellMode.transferStep2;
-            });
-          },
+          onNext: _onTransferStep1Next,
+          showActionButton: false,
         );
 
       case AppShellMode.transferStep2:
@@ -1917,6 +1922,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           onDelete: _onTransferNumpadDelete,
           onClear: _onTransferNumpadClear,
           onSubmit: _saveTransfer,
+          showActionButton: false,
         );
     }
   }
@@ -2739,97 +2745,608 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       ),
                     ],
                   ),
-        bottomNavigationBar: _shellMode == AppShellMode.home
-            ? SafeArea(
+        bottomNavigationBar: (_isLoading || _initErrorMessage != null || budget == null)
+            ? null
+            : SafeArea(
                 child: Container(
                   height: 76,
                   padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 10.0),
                   decoration: const BoxDecoration(
                     color: Color(0xFF0F172A),
                   ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Add Expense button (Left, Red - 50% width)
-                      Expanded(
-                        flex: 2,
-                        child: Tooltip(
-                          message: 'Додати витрату',
-                          child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFFEF4444),
-                              foregroundColor: Colors.white,
-                              padding: EdgeInsets.zero,
-                              shape: const RoundedRectangleBorder(
-                                borderRadius: BorderRadius.only(
-                                  topLeft: Radius.circular(28),
-                                  bottomLeft: Radius.circular(28),
-                                  topRight: Radius.circular(8),
-                                  bottomRight: Radius.circular(8),
-                                ),
-                              ),
-                              elevation: 3,
-                            ),
-                            onPressed: () => _startAddTransaction(isExpense: true),
-                            child: const Icon(Icons.remove_circle_outline, size: 28, color: Colors.white),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
+                  child: _buildPersistentBottomBar(),
+                ),
+              ),
+      ),
+    );
+  }
 
-                      // Add Income button (Middle, Green - 25% width)
-                      Expanded(
-                        flex: 1,
-                        child: Tooltip(
-                          message: 'Додати прибуток',
-                          child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF10B981),
-                              foregroundColor: Colors.white,
-                              padding: EdgeInsets.zero,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              elevation: 3,
-                            ),
-                            onPressed: () => _startAddTransaction(isExpense: false),
-                            child: const Icon(Icons.add_circle_outline, size: 28, color: Colors.white),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
+  /// Persistent bottom action bar with fluid expanding and contracting button animation across all shell modes.
+  Widget _buildPersistentBottomBar() {
+    final parsedTx = double.tryParse(_txAmountString);
+    final canSubmitTx = parsedTx != null && parsedTx > 0;
+    final isEditingTx = _editingTx != null;
 
-                      // Add Transfer button (Right, Blue - 25% width)
-                      Expanded(
-                        flex: 1,
-                        child: Tooltip(
-                          message: 'Додати трансфер',
-                          child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF2563EB),
-                              foregroundColor: Colors.white,
-                              padding: EdgeInsets.zero,
-                              shape: const RoundedRectangleBorder(
-                                borderRadius: BorderRadius.only(
-                                  topLeft: Radius.circular(8),
-                                  bottomLeft: Radius.circular(8),
-                                  topRight: Radius.circular(28),
-                                  bottomRight: Radius.circular(28),
-                                ),
-                              ),
-                              elevation: 3,
-                            ),
-                            onPressed: _startAddTransfer,
-                            child: const Icon(Icons.sync_alt, size: 28, color: Colors.white),
-                          ),
-                        ),
-                      ),
-                    ],
+    final parsedFrom = double.tryParse(_fromAmountString);
+    final canProceedTransfer = parsedFrom != null && parsedFrom > 0;
+
+    final parsedTo = double.tryParse(_toAmountString);
+    final canSaveTransfer = parsedTo != null && parsedTo > 0;
+    final isEditingTransfer = _editingTransfer != null;
+
+    return _PersistentAnimatedBottomBar(
+      shellMode: _shellMode,
+      txIsExpense: _txIsExpense,
+      canSubmitTx: canSubmitTx,
+      isEditingTx: isEditingTx,
+      onAddExpense: () => _startAddTransaction(isExpense: true),
+      onSaveExpense: canSubmitTx ? _saveTransaction : null,
+      onAddIncome: () => _startAddTransaction(isExpense: false),
+      onSaveIncome: canSubmitTx ? _saveTransaction : null,
+      onAddTransfer: _startAddTransfer,
+      canProceedTransfer: canProceedTransfer,
+      onTransferStep1Next: canProceedTransfer ? _onTransferStep1Next : null,
+      canSaveTransfer: canSaveTransfer,
+      isEditingTransfer: isEditingTransfer,
+      onSaveTransfer: canSaveTransfer ? _saveTransfer : null,
+    );
+  }
+}
+
+enum _BarTarget {
+  home,
+  expense,
+  income,
+  transfer,
+}
+
+class _PersistentAnimatedBottomBar extends StatefulWidget {
+  final AppShellMode shellMode;
+  final bool txIsExpense;
+  final bool canSubmitTx;
+  final bool isEditingTx;
+  final VoidCallback onAddExpense;
+  final VoidCallback? onSaveExpense;
+  final VoidCallback onAddIncome;
+  final VoidCallback? onSaveIncome;
+  final VoidCallback onAddTransfer;
+  final bool canProceedTransfer;
+  final VoidCallback? onTransferStep1Next;
+  final bool canSaveTransfer;
+  final bool isEditingTransfer;
+  final VoidCallback? onSaveTransfer;
+
+  const _PersistentAnimatedBottomBar({
+    Key? key,
+    required this.shellMode,
+    required this.txIsExpense,
+    required this.canSubmitTx,
+    required this.isEditingTx,
+    required this.onAddExpense,
+    required this.onSaveExpense,
+    required this.onAddIncome,
+    required this.onSaveIncome,
+    required this.onAddTransfer,
+    required this.canProceedTransfer,
+    required this.onTransferStep1Next,
+    required this.canSaveTransfer,
+    required this.isEditingTransfer,
+    required this.onSaveTransfer,
+  }) : super(key: key);
+
+  @override
+  State<_PersistentAnimatedBottomBar> createState() => _PersistentAnimatedBottomBarState();
+}
+
+class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomBar>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  _BarTarget _currentTarget = _BarTarget.home;
+  _BarTarget _animatingTarget = _BarTarget.home;
+
+  static _BarTarget _resolveTarget(AppShellMode mode, bool txIsExpense) {
+    switch (mode) {
+      case AppShellMode.home:
+        return _BarTarget.home;
+      case AppShellMode.addExpense:
+        return _BarTarget.expense;
+      case AppShellMode.addIncome:
+        return _BarTarget.income;
+      case AppShellMode.editTransaction:
+        return txIsExpense ? _BarTarget.expense : _BarTarget.income;
+      case AppShellMode.transferStep1:
+      case AppShellMode.transferStep2:
+        return _BarTarget.transfer;
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _currentTarget = _resolveTarget(widget.shellMode, widget.txIsExpense);
+    _animatingTarget = _currentTarget;
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 320),
+    );
+    if (_currentTarget != _BarTarget.home) {
+      _controller.value = 1.0;
+    }
+    _controller.addListener(() {
+      setState(() {});
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _PersistentAnimatedBottomBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final newTarget = _resolveTarget(widget.shellMode, widget.txIsExpense);
+    if (newTarget != _currentTarget) {
+      final oldTarget = _currentTarget;
+      _currentTarget = newTarget;
+
+      if (oldTarget == _BarTarget.home && newTarget != _BarTarget.home) {
+        _animatingTarget = newTarget;
+        _controller.forward(from: 0.0);
+      } else if (oldTarget != _BarTarget.home && newTarget == _BarTarget.home) {
+        _animatingTarget = oldTarget;
+        _controller.reverse().then((_) {
+          if (mounted && _currentTarget == _BarTarget.home) {
+            setState(() {
+              _animatingTarget = _BarTarget.home;
+            });
+          }
+        });
+      } else if (newTarget != _BarTarget.home && oldTarget != _BarTarget.home) {
+        _animatingTarget = newTarget;
+        _controller.value = 1.0;
+        setState(() {});
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Widget _buildButtonContent({
+    required bool isActive,
+    required double textProgress,
+    required IconData icon,
+    required String label,
+    required Color iconColor,
+    required Color textColor,
+    IconData? trailingIcon,
+    bool crossfadeStep1 = false,
+  }) {
+    if (!isActive || textProgress <= 0.0) {
+      return Icon(
+        icon,
+        size: isActive ? 22 : 28,
+        color: iconColor,
+      );
+    }
+
+    if (crossfadeStep1) {
+      return Stack(
+        alignment: Alignment.center,
+        children: [
+          Opacity(
+            opacity: (1.0 - textProgress).clamp(0.0, 1.0),
+            child: Icon(icon, size: 22, color: iconColor),
+          ),
+          Opacity(
+            opacity: textProgress.clamp(0.0, 1.0),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 16.0,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 0.2,
+                      color: textColor,
+                    ),
                   ),
                 ),
-              )
-            : null,
-      ),
+                if (trailingIcon != null) ...[
+                  const SizedBox(width: 8),
+                  Icon(trailingIcon, size: 20, color: textColor),
+                ],
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 22, color: iconColor),
+        SizedBox(width: 8.0 * textProgress),
+        ClipRect(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            widthFactor: textProgress,
+            child: Opacity(
+              opacity: textProgress,
+              child: Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.clip,
+                style: TextStyle(
+                  fontSize: 17.5,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 0.3,
+                  color: textColor,
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (trailingIcon != null) ...[
+          SizedBox(width: 8.0 * textProgress),
+          Opacity(
+            opacity: textProgress,
+            child: Icon(trailingIcon, size: 20, color: textColor),
+          ),
+        ],
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final totalW = constraints.maxWidth;
+        const gapSize = 8.0;
+        final availableW = totalW - (gapSize * 2);
+
+        final homeExpenseW = availableW * 0.5;
+        final homeIncomeW = availableW * 0.25;
+        final homeTransferW = availableW * 0.25;
+
+        final t = _controller.value;
+
+        // 1. Width progress: 0.0 -> 0.75
+        double widthProgress;
+        if (t <= 0.0) {
+          widthProgress = 0.0;
+        } else if (t >= 0.75) {
+          widthProgress = 1.0;
+        } else {
+          widthProgress = Curves.easeInOutCubic.transform(t / 0.75);
+        }
+
+        // 2. Corner radius progress: 0.65 -> 1.0 (smoothly rounds into pill only near end of expansion)
+        double radiusProgress;
+        if (t <= 0.65) {
+          radiusProgress = 0.0;
+        } else if (t >= 1.0) {
+          radiusProgress = 1.0;
+        } else {
+          radiusProgress = Curves.easeOutCubic.transform((t - 0.65) / 0.35);
+        }
+
+        // 3. Text label progress: 0.75 -> 1.0 (text reveals ONLY after button has expanded)
+        double textProgress;
+        if (t <= 0.75) {
+          textProgress = 0.0;
+        } else if (t >= 1.0) {
+          textProgress = 1.0;
+        } else {
+          textProgress = Curves.easeOut.transform((t - 0.75) / 0.25);
+        }
+
+        // 4. Color transition progress for active button: smoothly blends during expansion
+        double colorProgress;
+        if (t <= 0.0) {
+          colorProgress = 0.0;
+        } else if (t >= 0.85) {
+          colorProgress = 1.0;
+        } else {
+          colorProgress = Curves.easeInOut.transform(t / 0.85);
+        }
+
+        // 5. Inactive buttons opacity (fades out smoothly)
+        final inactiveOpacity = (1.0 - (t / 0.5)).clamp(0.0, 1.0);
+
+        // Compute current widths and gaps based on _animatingTarget
+        double expenseW;
+        double incomeW;
+        double transferW;
+        double gap1;
+        double gap2;
+
+        switch (_animatingTarget) {
+          case _BarTarget.home:
+            expenseW = homeExpenseW;
+            incomeW = homeIncomeW;
+            transferW = homeTransferW;
+            gap1 = gapSize;
+            gap2 = gapSize;
+            break;
+          case _BarTarget.expense:
+            expenseW = ui.lerpDouble(homeExpenseW, totalW, widthProgress)!;
+            incomeW = ui.lerpDouble(homeIncomeW, 0.0, widthProgress)!;
+            transferW = ui.lerpDouble(homeTransferW, 0.0, widthProgress)!;
+            gap1 = ui.lerpDouble(gapSize, 0.0, widthProgress)!;
+            gap2 = ui.lerpDouble(gapSize, 0.0, widthProgress)!;
+            break;
+          case _BarTarget.income:
+            expenseW = ui.lerpDouble(homeExpenseW, 0.0, widthProgress)!;
+            incomeW = ui.lerpDouble(homeIncomeW, totalW, widthProgress)!;
+            transferW = ui.lerpDouble(homeTransferW, 0.0, widthProgress)!;
+            gap1 = ui.lerpDouble(gapSize, 0.0, widthProgress)!;
+            gap2 = ui.lerpDouble(gapSize, 0.0, widthProgress)!;
+            break;
+          case _BarTarget.transfer:
+            expenseW = ui.lerpDouble(homeExpenseW, 0.0, widthProgress)!;
+            incomeW = ui.lerpDouble(homeIncomeW, 0.0, widthProgress)!;
+            transferW = ui.lerpDouble(homeTransferW, totalW, widthProgress)!;
+            gap1 = ui.lerpDouble(gapSize, 0.0, widthProgress)!;
+            gap2 = ui.lerpDouble(gapSize, 0.0, widthProgress)!;
+            break;
+        }
+
+        // Border radii: morphs from docked composite bar shape to full-pill (28)
+        const expenseDockedRadius = BorderRadius.only(
+          topLeft: Radius.circular(28),
+          bottomLeft: Radius.circular(28),
+          topRight: Radius.circular(8),
+          bottomRight: Radius.circular(8),
+        );
+        final incomeDockedRadius = BorderRadius.circular(8);
+        const transferDockedRadius = BorderRadius.only(
+          topLeft: Radius.circular(8),
+          bottomLeft: Radius.circular(8),
+          topRight: Radius.circular(28),
+          bottomRight: Radius.circular(28),
+        );
+        final fullPillRadius = BorderRadius.circular(28);
+
+        final expenseRadius = _animatingTarget == _BarTarget.expense
+            ? BorderRadius.lerp(expenseDockedRadius, fullPillRadius, radiusProgress)!
+            : expenseDockedRadius;
+
+        final incomeRadius = _animatingTarget == _BarTarget.income
+            ? BorderRadius.lerp(incomeDockedRadius, fullPillRadius, radiusProgress)!
+            : incomeDockedRadius;
+
+        final transferRadius = _animatingTarget == _BarTarget.transfer
+            ? BorderRadius.lerp(transferDockedRadius, fullPillRadius, radiusProgress)!
+            : transferDockedRadius;
+
+        final isHome = _currentTarget == _BarTarget.home && _animatingTarget == _BarTarget.home;
+        final isExpenseActive = _animatingTarget == _BarTarget.expense;
+        final isIncomeActive = _animatingTarget == _BarTarget.income;
+        final isTransferActive = _animatingTarget == _BarTarget.transfer;
+
+        const expenseBaseColor = Color(0xFFEF4444);
+        const incomeBaseColor = Color(0xFF10B981);
+        const transferBaseColor = Color(0xFF2563EB);
+        const disabledColor = Color(0xFF334155);
+
+        // Dynamic colors & elevation for each button:
+        // Inactive buttons always retain their full base color.
+        // Active button smoothly interpolates its color during expansion if disabled.
+        final expenseTargetBg = widget.canSubmitTx ? expenseBaseColor : disabledColor;
+        final expenseTargetFg = widget.canSubmitTx ? Colors.white : Colors.white38;
+        final expenseBgColor = isExpenseActive
+            ? Color.lerp(expenseBaseColor, expenseTargetBg, colorProgress)!
+            : expenseBaseColor;
+        final expenseFgColor = isExpenseActive
+            ? Color.lerp(Colors.white, expenseTargetFg, colorProgress)!
+            : Colors.white;
+        final expenseElevation = isExpenseActive
+            ? ui.lerpDouble(3.0, (widget.canSubmitTx ? 3.0 : 0.0), colorProgress)!
+            : 3.0;
+
+        final incomeTargetBg = widget.canSubmitTx ? incomeBaseColor : disabledColor;
+        final incomeTargetFg = widget.canSubmitTx ? Colors.white : Colors.white38;
+        final incomeBgColor = isIncomeActive
+            ? Color.lerp(incomeBaseColor, incomeTargetBg, colorProgress)!
+            : incomeBaseColor;
+        final incomeFgColor = isIncomeActive
+            ? Color.lerp(Colors.white, incomeTargetFg, colorProgress)!
+            : Colors.white;
+        final incomeElevation = isIncomeActive
+            ? ui.lerpDouble(3.0, (widget.canSubmitTx ? 3.0 : 0.0), colorProgress)!
+            : 3.0;
+
+        final isStep1 = widget.shellMode == AppShellMode.transferStep1;
+        final isStep2 = widget.shellMode == AppShellMode.transferStep2;
+        final canProceedTransfer = isStep1 ? widget.canProceedTransfer : widget.canSaveTransfer;
+        final transferLabel = isStep1
+            ? 'Далі - Обрати рахунок отримувач'
+            : (widget.isEditingTransfer ? 'Зберегти зміни' : 'Записати трансфер');
+
+        final transferTargetBg = canProceedTransfer ? transferBaseColor : disabledColor;
+        final transferTargetFg = canProceedTransfer ? Colors.white : Colors.white38;
+        final transferBgColor = isTransferActive
+            ? Color.lerp(transferBaseColor, transferTargetBg, colorProgress)!
+            : transferBaseColor;
+        final transferFgColor = isTransferActive
+            ? Color.lerp(Colors.white, transferTargetFg, colorProgress)!
+            : Colors.white;
+        final transferElevation = isTransferActive
+            ? ui.lerpDouble(3.0, (canProceedTransfer ? 3.0 : 0.0), colorProgress)!
+            : 3.0;
+
+        return Row(
+          key: const ValueKey('persistent_bottom_bar_row'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // 1. EXPENSE BUTTON
+            SizedBox(
+              width: expenseW,
+              child: expenseW < 1.0
+                  ? const SizedBox.shrink()
+                  : Opacity(
+                      opacity: isExpenseActive ? 1.0 : inactiveOpacity,
+                      child: IgnorePointer(
+                        ignoring: !isHome && !isExpenseActive,
+                        child: Tooltip(
+                          message: isHome ? 'Додати витрату' : '',
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              minimumSize: Size.zero,
+                              padding: EdgeInsets.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              backgroundColor: expenseBgColor,
+                              foregroundColor: expenseFgColor,
+                              disabledBackgroundColor: expenseBgColor,
+                              disabledForegroundColor: expenseFgColor,
+                              shape: RoundedRectangleBorder(borderRadius: expenseRadius),
+                              elevation: expenseElevation,
+                            ),
+                            onPressed: isHome
+                                ? widget.onAddExpense
+                                : (isExpenseActive ? widget.onSaveExpense : null),
+                            child: ClipRect(
+                              child: OverflowBox(
+                                minWidth: 0,
+                                maxWidth: totalW,
+                                minHeight: 56,
+                                maxHeight: 56,
+                                alignment: Alignment.center,
+                                child: _buildButtonContent(
+                                  isActive: isExpenseActive,
+                                  textProgress: textProgress,
+                                  icon: Icons.remove_circle_outline,
+                                  label: widget.isEditingTx ? 'Зберегти зміни' : 'Записати витрату',
+                                  iconColor: expenseFgColor,
+                                  textColor: expenseFgColor,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+            ),
+
+            // GAP 1
+            SizedBox(width: gap1),
+
+            // 2. INCOME BUTTON
+            SizedBox(
+              width: incomeW,
+              child: incomeW < 1.0
+                  ? const SizedBox.shrink()
+                  : Opacity(
+                      opacity: isIncomeActive ? 1.0 : inactiveOpacity,
+                      child: IgnorePointer(
+                        ignoring: !isHome && !isIncomeActive,
+                        child: Tooltip(
+                          message: isHome ? 'Додати прибуток' : '',
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              minimumSize: Size.zero,
+                              padding: EdgeInsets.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              backgroundColor: incomeBgColor,
+                              foregroundColor: incomeFgColor,
+                              disabledBackgroundColor: incomeBgColor,
+                              disabledForegroundColor: incomeFgColor,
+                              shape: RoundedRectangleBorder(borderRadius: incomeRadius),
+                              elevation: incomeElevation,
+                            ),
+                            onPressed: isHome
+                                ? widget.onAddIncome
+                                : (isIncomeActive ? widget.onSaveIncome : null),
+                            child: ClipRect(
+                              child: OverflowBox(
+                                minWidth: 0,
+                                maxWidth: totalW,
+                                minHeight: 56,
+                                maxHeight: 56,
+                                alignment: Alignment.center,
+                                child: _buildButtonContent(
+                                  isActive: isIncomeActive,
+                                  textProgress: textProgress,
+                                  icon: Icons.add_circle_outline,
+                                  label: widget.isEditingTx ? 'Зберегти зміни' : 'Записати прибуток',
+                                  iconColor: incomeFgColor,
+                                  textColor: incomeFgColor,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+            ),
+
+            // GAP 2
+            SizedBox(width: gap2),
+
+            // 3. TRANSFER BUTTON
+            SizedBox(
+              width: transferW,
+              child: transferW < 1.0
+                  ? const SizedBox.shrink()
+                  : Opacity(
+                      opacity: isTransferActive ? 1.0 : inactiveOpacity,
+                      child: IgnorePointer(
+                        ignoring: !isHome && !isTransferActive,
+                        child: Tooltip(
+                          message: isHome ? 'Додати трансфер' : '',
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              minimumSize: Size.zero,
+                              padding: EdgeInsets.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              backgroundColor: transferBgColor,
+                              foregroundColor: transferFgColor,
+                              disabledBackgroundColor: transferBgColor,
+                              disabledForegroundColor: transferFgColor,
+                              shape: RoundedRectangleBorder(borderRadius: transferRadius),
+                              elevation: transferElevation,
+                            ),
+                            onPressed: isHome
+                                ? widget.onAddTransfer
+                                : (isTransferActive
+                                    ? (isStep1 ? widget.onTransferStep1Next : widget.onSaveTransfer)
+                                    : null),
+                            child: ClipRect(
+                              child: OverflowBox(
+                                minWidth: 0,
+                                maxWidth: totalW,
+                                minHeight: 56,
+                                maxHeight: 56,
+                                alignment: Alignment.center,
+                                child: _buildButtonContent(
+                                  isActive: isTransferActive,
+                                  textProgress: textProgress,
+                                  icon: Icons.sync_alt,
+                                  label: transferLabel,
+                                  iconColor: transferFgColor,
+                                  textColor: transferFgColor,
+                                  trailingIcon: isStep1 ? Icons.arrow_forward : null,
+                                  crossfadeStep1: isStep1,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

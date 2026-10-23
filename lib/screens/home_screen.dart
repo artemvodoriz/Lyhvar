@@ -10,6 +10,8 @@ import '../models/transaction_item.dart';
 import '../models/transfer_item.dart';
 import '../services/budget_repository_interface.dart';
 import '../services/icon_catalog.dart';
+import '../services/color_catalog.dart';
+import '../widgets/icon_picker_dialog.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/transaction_input_panel.dart';
 import '../widgets/transfer_input_panel.dart';
@@ -1103,215 +1105,778 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     );
   }
 
-  void _showTxCategoryPicker() {
-    final availableCategories = _userCategories.where((c) => c.isIncome == !_txIsExpense).toList();
+  Future<void> _reloadCategoriesOnly() async {
+    try {
+      final categories = await widget.repository.loadCategories();
+      final customIcons = await widget.repository.loadCustomIcons();
+      IconCatalog.registerCustomIcons(customIcons);
+      if (mounted) {
+        setState(() {
+          _userCategories = categories;
+        });
+      }
+    } catch (_) {}
+  }
 
-    showModalBottomSheet(
+  Future<CategoryModel?> _showCreateCategoryDialog({required bool isIncome}) async {
+    final catController = TextEditingController();
+    final subcatController = TextEditingController();
+    bool selectedIsIncome = isIncome;
+    String selectedIcon = isIncome ? 'arrow-up' : 'arrow-down';
+    String? selectedSubIcon;
+    final formKey = GlobalKey<FormState>();
+
+    catController.addListener(() {
+      final text = catController.text.trim();
+      if (text.isNotEmpty) {
+        final suggested = IconCatalog.suggestIconForName(text);
+        if (suggested != null && (selectedIcon == 'arrow-up' || selectedIcon == 'arrow-down')) {
+          selectedIcon = suggested;
+        }
+      }
+    });
+
+    final bool? confirmed = await showDialog<bool>(
       context: context,
-      backgroundColor: const Color(0xFF1E293B),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 14),
-                    decoration: BoxDecoration(
-                      color: Colors.white24,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
+      builder: (dialogCtx) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            final currentColor = selectedIsIncome ? const Color(0xFF10B981) : const Color(0xFFEF4444);
+            return AlertDialog(
+              backgroundColor: const Color(0xFF1E293B),
+              title: Center(
+                child: Text(
+                  selectedIsIncome ? 'Нова категорія прибутку' : 'Нова категорія витрат',
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
                 ),
-                Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Center(
-                      child: Text(
-                        _txIsExpense ? 'Оберіть категорію витрат' : 'Оберіть категорію прибутку',
-                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white),
-                      ),
-                    ),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: IconButton(icon: const Icon(Icons.close, color: Colors.white70), onPressed: () => Navigator.pop(ctx)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                if (availableCategories.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 24.0),
-                    child: Center(
-                      child: Text(
-                        _txIsExpense ? 'Немає категорій витрат' : 'Немає категорій прибутків',
-                        style: const TextStyle(color: Colors.white54, fontSize: 14),
-                      ),
-                    ),
-                  )
-                else
-                  Flexible(
-                    child: GridView.builder(
-                      shrinkWrap: true,
-                      itemCount: availableCategories.length,
-                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 4,
-                        crossAxisSpacing: 8,
-                        mainAxisSpacing: 8,
-                        childAspectRatio: 1.0,
-                      ),
-                      itemBuilder: (context, index) {
-                        final cat = availableCategories[index];
-                        final isSelected = _txCategory == cat.name;
-                      final catColor = _txIsExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981);
-                      final catIconId = cat.icon != null && cat.icon!.isNotEmpty
-                          ? cat.icon!
-                          : (_txIsExpense ? 'arrow-down' : 'arrow-up');
-
-                      return InkWell(
-                        onTap: () {
-                          setState(() {
-                            _txCategory = cat.name;
-                            _txSubcategory = '';
+              ),
+              content: SingleChildScrollView(
+                child: Form(
+                  key: formKey,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SegmentedButton<bool>(
+                        segments: const [
+                          ButtonSegment<bool>(value: false, label: Text('Витрата')),
+                          ButtonSegment<bool>(value: true, label: Text('Прибуток')),
+                        ],
+                        selected: {selectedIsIncome},
+                        onSelectionChanged: (val) {
+                          setDialogState(() {
+                            selectedIsIncome = val.first;
+                            if (selectedIcon == 'arrow-up' || selectedIcon == 'arrow-down') {
+                              selectedIcon = selectedIsIncome ? 'arrow-up' : 'arrow-down';
+                            }
                           });
-                          Navigator.pop(ctx);
-                          if (cat.subcategories.isNotEmpty) {
-                            _showTxSubcategoryPicker(cat);
-                          }
                         },
-                        borderRadius: BorderRadius.circular(10),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: isSelected ? catColor.withOpacity(0.25) : const Color(0xFF0F172A),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: isSelected ? catColor : catColor.withOpacity(0.3),
-                              width: isSelected ? 1.5 : 1,
-                            ),
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              AppIcon(iconId: catIconId, size: 22, color: catColor),
-                              const SizedBox(height: 4),
-                              Text(
-                                cat.name,
-                                textAlign: TextAlign.center,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                  fontSize: 11.0,
-                                  color: isSelected ? Colors.white : Colors.white70,
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: catController,
+                        autofocus: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Назва категорії *',
+                          hintText: 'наприклад: Продукти, Зарплата...',
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (value) {
+                          if (value == null || value.trim().isEmpty) {
+                            return 'Введіть назву категорії';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Іконка категорії:',
+                        style: TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          InkWell(
+                            onTap: () async {
+                              final picked = await showIconPickerDialog(
+                                context,
+                                selectedIconName: selectedIcon,
+                                previewColor: currentColor,
+                                repository: widget.repository,
+                              );
+                              if (picked != null) {
+                                setDialogState(() => selectedIcon = picked);
+                              }
+                            },
+                            borderRadius: BorderRadius.circular(24),
+                            child: Container(
+                              width: 48,
+                              height: 48,
+                              decoration: BoxDecoration(
+                                color: currentColor.withOpacity(0.18),
+                                shape: BoxShape.circle,
+                                border: Border.all(color: currentColor, width: 2),
+                              ),
+                              child: Center(
+                                child: AppIcon(
+                                  iconId: selectedIcon,
+                                  color: currentColor,
+                                  size: 26,
                                 ),
                               ),
-                            ],
+                            ),
                           ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  IconCatalog.find(selectedIcon)?.name ?? selectedIcon,
+                                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
+                                ),
+                                const SizedBox(height: 2),
+                                OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(
+                                    visualDensity: VisualDensity.compact,
+                                    side: BorderSide(color: currentColor.withOpacity(0.6), width: 0.8),
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  ),
+                                  icon: Icon(Icons.apps_outlined, size: 14, color: currentColor),
+                                  label: Text('Обрати іншу іконку', style: TextStyle(fontSize: 12, color: currentColor)),
+                                  onPressed: () async {
+                                    final picked = await showIconPickerDialog(
+                                      context,
+                                      selectedIconName: selectedIcon,
+                                      previewColor: currentColor,
+                                      repository: widget.repository,
+                                    );
+                                    if (picked != null) {
+                                      setDialogState(() => selectedIcon = picked);
+                                    }
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      const Divider(color: Colors.white24),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: subcatController,
+                        decoration: const InputDecoration(
+                          labelText: 'Підкатегорія (необов\'язково)',
+                          hintText: 'наприклад: Супермаркет, Ринок...',
+                          border: OutlineInputBorder(),
                         ),
-                      );
-                    },
+                      ),
+                    ],
                   ),
                 ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogCtx, false),
+                  child: const Text('Скасувати'),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(backgroundColor: currentColor),
+                  onPressed: () {
+                    if (formKey.currentState?.validate() ?? false) {
+                      Navigator.pop(dialogCtx, true);
+                    }
+                  },
+                  child: const Text('Додати', style: TextStyle(color: Colors.white)),
+                ),
               ],
-            ),
-          ),
+            );
+          },
         );
       },
     );
+
+    if (confirmed == true && mounted) {
+      final cat = catController.text.trim();
+      final sub = subcatController.text.trim();
+      final standardHex = ColorCatalog.hexForCategory(isIncome: selectedIsIncome);
+      await widget.repository.registerCategory(
+        category: cat,
+        subcategory: sub.isNotEmpty ? sub : null,
+        icon: selectedIcon,
+        color: standardHex,
+        isIncome: selectedIsIncome,
+        subcategoryIcon: sub.isNotEmpty ? selectedSubIcon : null,
+        subcategoryColor: sub.isNotEmpty ? standardHex : null,
+      );
+      await _reloadCategoriesOnly();
+      if (_userCategories.any((c) => c.name == cat)) {
+        return _userCategories.firstWhere((c) => c.name == cat);
+      }
+    }
+    return null;
   }
 
-  void _showTxSubcategoryPicker(CategoryModel cat) {
+  Future<CategoryModel?> _showCreateSubcategoryDialog({required CategoryModel category}) async {
+    final controller = TextEditingController();
+    String? selectedSubIcon;
+    final formKey = GlobalKey<FormState>();
+    final parentColor = category.isIncome ? const Color(0xFF10B981) : const Color(0xFFEF4444);
+
+    controller.addListener(() {
+      final text = controller.text.trim();
+      if (text.isNotEmpty) {
+        final suggested = IconCatalog.suggestIconForName(text);
+        if (suggested != null && selectedSubIcon == null) {
+          selectedSubIcon = suggested;
+        }
+      }
+    });
+
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              backgroundColor: const Color(0xFF1E293B),
+              title: const Center(
+                child: Text(
+                  'Нова підкатегорія',
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
+                ),
+              ),
+              content: SingleChildScrollView(
+                child: Form(
+                  key: formKey,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Категорія: ${category.name}',
+                        style: TextStyle(fontSize: 13, color: parentColor, fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: controller,
+                        autofocus: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Назва підкатегорії *',
+                          hintText: 'наприклад: Продукти, Комуналка...',
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (value) {
+                          if (value == null || value.trim().isEmpty) {
+                            return 'Введіть назву підкатегорії';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Іконка підкатегорії:',
+                        style: TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          InkWell(
+                            onTap: () async {
+                              final picked = await showIconPickerDialog(
+                                context,
+                                selectedIconName: selectedSubIcon,
+                                previewColor: parentColor,
+                                repository: widget.repository,
+                              );
+                              if (picked != null) {
+                                setDialogState(() => selectedSubIcon = picked);
+                              }
+                            },
+                            borderRadius: BorderRadius.circular(22),
+                            child: Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: parentColor.withOpacity(0.2),
+                                shape: BoxShape.circle,
+                                border: Border.all(color: parentColor, width: 2),
+                              ),
+                              child: Center(
+                                child: AppIcon(
+                                  iconId: selectedSubIcon,
+                                  color: parentColor,
+                                  size: 22,
+                                  fallback: Icons.subdirectory_arrow_right,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  selectedSubIcon != null
+                                      ? (IconCatalog.find(selectedSubIcon)?.name ?? selectedSubIcon!)
+                                      : 'За замовчуванням',
+                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white),
+                                ),
+                                const SizedBox(height: 2),
+                                Row(
+                                  children: [
+                                    OutlinedButton(
+                                      style: OutlinedButton.styleFrom(
+                                        visualDensity: VisualDensity.compact,
+                                        side: BorderSide(color: parentColor.withOpacity(0.6), width: 0.8),
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                      ),
+                                      onPressed: () async {
+                                        final picked = await showIconPickerDialog(
+                                          context,
+                                          selectedIconName: selectedSubIcon,
+                                          previewColor: parentColor,
+                                          repository: widget.repository,
+                                        );
+                                        if (picked != null) {
+                                          setDialogState(() => selectedSubIcon = picked);
+                                        }
+                                      },
+                                      child: Text('Обрати іконку', style: TextStyle(fontSize: 11, color: parentColor)),
+                                    ),
+                                    if (selectedSubIcon != null) ...[
+                                      const SizedBox(width: 6),
+                                      TextButton(
+                                        style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                                        onPressed: () => setDialogState(() => selectedSubIcon = null),
+                                        child: const Text('Скинути', style: TextStyle(fontSize: 11, color: Colors.white54)),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogCtx, false),
+                  child: const Text('Скасувати'),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(backgroundColor: parentColor),
+                  onPressed: () {
+                    if (formKey.currentState?.validate() ?? false) {
+                      Navigator.pop(dialogCtx, true);
+                    }
+                  },
+                  child: const Text('Додати', style: TextStyle(color: Colors.white)),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    if (confirmed == true && mounted) {
+      final newSub = controller.text.trim();
+      await widget.repository.registerCategory(
+        category: category.name,
+        subcategory: newSub,
+        subcategoryIcon: selectedSubIcon,
+        subcategoryColor: ColorCatalog.hexForCategory(isIncome: category.isIncome),
+        isIncome: category.isIncome,
+      );
+      await _reloadCategoriesOnly();
+      if (_userCategories.any((c) => c.name == category.name)) {
+        return _userCategories.firstWhere((c) => c.name == category.name);
+      }
+    }
+    return null;
+  }
+
+  void _showTxCategoryPicker({CategoryModel? initialCategory}) {
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: const Color(0xFF1E293B),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 14),
-                    decoration: BoxDecoration(
-                      color: Colors.white24,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Center(
-                      child: Text('Підкатегорія: ${cat.name}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white)),
-                    ),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: IconButton(icon: const Icon(Icons.close, color: Colors.white70), onPressed: () => Navigator.pop(ctx)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                ListTile(
-                  leading: const Icon(Icons.clear, color: Colors.white54),
-                  title: const Text('(Без підкатегорії)', style: TextStyle(color: Colors.white70)),
-                  onTap: () {
-                    setState(() => _txSubcategory = '');
-                    Navigator.pop(ctx);
-                  },
-                ),
-                const Divider(height: 1, color: Colors.white12),
-                Flexible(
-                  child: ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: cat.subcategoryItems.length,
-                    itemBuilder: (context, index) {
-                      final sub = cat.subcategoryItems[index];
-                      final isSelected = _txSubcategory == sub.name;
-                      final subColor = _txIsExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981);
+        CategoryModel? selectedCategoryForSub = initialCategory;
 
-                      return ListTile(
-                        leading: sub.icon != null && sub.icon!.isNotEmpty
-                            ? AppIcon(iconId: sub.icon!, size: 18, color: subColor)
-                            : const Icon(Icons.circle, size: 10, color: Colors.white54),
-                        title: Text(
-                          sub.name,
-                          style: TextStyle(
-                            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                            color: isSelected ? Colors.white : Colors.white70,
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            final availableCategories = _userCategories.where((c) => c.isIncome == !_txIsExpense).toList();
+            final themeColor = _txIsExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981);
+
+            return PopScope(
+              canPop: selectedCategoryForSub == null,
+              onPopInvokedWithResult: (didPop, result) {
+                if (!didPop && selectedCategoryForSub != null) {
+                  setSheetState(() {
+                    selectedCategoryForSub = null;
+                  });
+                }
+              },
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.of(context).size.height * 0.85,
+                ),
+                child: SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16.0),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Center(
+                          child: Container(
+                            width: 36,
+                            height: 4,
+                            margin: const EdgeInsets.only(bottom: 14),
+                            decoration: BoxDecoration(
+                              color: Colors.white24,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
                           ),
                         ),
-                        trailing: isSelected ? const Icon(Icons.check, color: Color(0xFF10B981)) : null,
-                        onTap: () {
-                          setState(() => _txSubcategory = sub.name);
-                          Navigator.pop(ctx);
-                        },
-                      );
-                    },
+                        Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            if (selectedCategoryForSub != null)
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: IconButton(
+                                  key: const ValueKey('subcategory_picker_back_button'),
+                                  icon: const Icon(Icons.arrow_back, color: Colors.white70),
+                                  onPressed: () {
+                                    setSheetState(() {
+                                      selectedCategoryForSub = null;
+                                    });
+                                  },
+                                ),
+                              ),
+                            Center(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 48.0),
+                                child: Text(
+                                  selectedCategoryForSub == null
+                                      ? (_txIsExpense ? 'Оберіть категорію витрат' : 'Оберіть категорію прибутку')
+                                      : 'Підкатегорія: ${selectedCategoryForSub!.name}',
+                                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white),
+                                  textAlign: TextAlign.center,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: IconButton(
+                                icon: const Icon(Icons.close, color: Colors.white70),
+                                onPressed: () => Navigator.pop(ctx),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        if (selectedCategoryForSub == null)
+                          Flexible(
+                            child: GridView.builder(
+                              shrinkWrap: true,
+                              itemCount: availableCategories.length + 1,
+                              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 4,
+                                crossAxisSpacing: 8,
+                                mainAxisSpacing: 8,
+                                childAspectRatio: 1.0,
+                              ),
+                              itemBuilder: (context, index) {
+                                if (index == availableCategories.length) {
+                                  return InkWell(
+                                    key: const ValueKey('add_category_grid_tile'),
+                                    onTap: () async {
+                                      final newCat = await _showCreateCategoryDialog(isIncome: !_txIsExpense);
+                                      if (newCat != null) {
+                                        setSheetState(() {});
+                                      }
+                                    },
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF0F172A),
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                          color: themeColor.withOpacity(0.5),
+                                          width: 1,
+                                        ),
+                                      ),
+                                      child: Column(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          Icon(Icons.add_rounded, size: 24, color: themeColor),
+                                          const SizedBox(height: 4),
+                                          const Text(
+                                            'Додати\nкатегорію',
+                                            textAlign: TextAlign.center,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: 10.5,
+                                              color: Colors.white70,
+                                              height: 1.1,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                }
+
+                                final cat = availableCategories[index];
+                                final isSelected = _txCategory == cat.name;
+                                final catIconId = cat.icon != null && cat.icon!.isNotEmpty
+                                    ? cat.icon!
+                                    : (_txIsExpense ? 'arrow-down' : 'arrow-up');
+
+                                return InkWell(
+                                  onTap: () {
+                                    if (cat.subcategories.isNotEmpty) {
+                                      setSheetState(() {
+                                        selectedCategoryForSub = cat;
+                                      });
+                                    } else {
+                                      setState(() {
+                                        _txCategory = cat.name;
+                                        _txSubcategory = '';
+                                      });
+                                      Navigator.pop(ctx);
+                                    }
+                                  },
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      color: isSelected ? themeColor.withOpacity(0.25) : const Color(0xFF0F172A),
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(
+                                        color: isSelected ? themeColor : themeColor.withOpacity(0.3),
+                                        width: isSelected ? 1.5 : 1,
+                                      ),
+                                    ),
+                                    child: Stack(
+                                      children: [
+                                        Center(
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                                            child: Column(
+                                              mainAxisAlignment: MainAxisAlignment.center,
+                                              children: [
+                                                AppIcon(iconId: catIconId, size: 22, color: themeColor),
+                                                const SizedBox(height: 4),
+                                                Text(
+                                                  cat.name,
+                                                  textAlign: TextAlign.center,
+                                                  maxLines: 2,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                                    fontSize: 11.0,
+                                                    color: isSelected ? Colors.white : Colors.white70,
+                                                    height: 1.1,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                        if (cat.subcategories.isNotEmpty)
+                                          Positioned(
+                                            right: 0,
+                                            bottom: -2,
+                                            child: Icon(
+                                              Icons.keyboard_arrow_down_rounded,
+                                              key: ValueKey('category_has_subcategories_${cat.name}'),
+                                              size: 26,
+                                              color: isSelected ? themeColor : themeColor.withOpacity(0.3),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          )
+                        else ...[
+                          Flexible(
+                            child: GridView.builder(
+                              shrinkWrap: true,
+                              itemCount: selectedCategoryForSub!.subcategoryItems.length + 2,
+                              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 4,
+                                crossAxisSpacing: 8,
+                                mainAxisSpacing: 8,
+                                childAspectRatio: 1.0,
+                              ),
+                              itemBuilder: (context, index) {
+                                if (index == 0) {
+                                  final isSelected = _txCategory == selectedCategoryForSub!.name && _txSubcategory.isEmpty;
+                                  return InkWell(
+                                    onTap: () {
+                                      setState(() {
+                                        _txCategory = selectedCategoryForSub!.name;
+                                        _txSubcategory = '';
+                                      });
+                                      Navigator.pop(ctx);
+                                    },
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        color: isSelected ? themeColor.withOpacity(0.25) : const Color(0xFF0F172A),
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                          color: isSelected ? themeColor : Colors.white24,
+                                          width: isSelected ? 1.5 : 1,
+                                        ),
+                                      ),
+                                      child: Column(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          Icon(Icons.remove_circle_outline, size: 22, color: isSelected ? themeColor : Colors.white60),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            '(Без підкат.)',
+                                            textAlign: TextAlign.center,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                              fontSize: 10.5,
+                                              color: isSelected ? Colors.white : Colors.white70,
+                                              height: 1.1,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                }
+
+                                if (index == selectedCategoryForSub!.subcategoryItems.length + 1) {
+                                  return InkWell(
+                                    key: const ValueKey('add_subcategory_grid_tile'),
+                                    onTap: () async {
+                                      final updatedCat = await _showCreateSubcategoryDialog(category: selectedCategoryForSub!);
+                                      if (updatedCat != null) {
+                                        setSheetState(() {
+                                          selectedCategoryForSub = updatedCat;
+                                        });
+                                      }
+                                    },
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF0F172A),
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                          color: themeColor.withOpacity(0.5),
+                                          width: 1,
+                                        ),
+                                      ),
+                                      child: Column(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          Icon(Icons.add_rounded, size: 24, color: themeColor),
+                                          const SizedBox(height: 4),
+                                          const Text(
+                                            'Додати\nпідкатегорію',
+                                            textAlign: TextAlign.center,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: 10.0,
+                                              color: Colors.white70,
+                                              height: 1.1,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                }
+
+                                final sub = selectedCategoryForSub!.subcategoryItems[index - 1];
+                                final isSelected = _txCategory == selectedCategoryForSub!.name && _txSubcategory == sub.name;
+                                final subIconId = sub.icon != null && sub.icon!.isNotEmpty
+                                    ? sub.icon!
+                                    : (selectedCategoryForSub!.icon ?? (_txIsExpense ? 'arrow-down' : 'arrow-up'));
+
+                                return InkWell(
+                                  onTap: () {
+                                    setState(() {
+                                      _txCategory = selectedCategoryForSub!.name;
+                                      _txSubcategory = sub.name;
+                                    });
+                                    Navigator.pop(ctx);
+                                  },
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      color: isSelected ? themeColor.withOpacity(0.25) : const Color(0xFF0F172A),
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(
+                                        color: isSelected ? themeColor : themeColor.withOpacity(0.3),
+                                        width: isSelected ? 1.5 : 1,
+                                      ),
+                                    ),
+                                    child: Column(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        AppIcon(iconId: subIconId, size: 22, color: themeColor),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          sub.name,
+                                          textAlign: TextAlign.center,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                            fontSize: 11.0,
+                                            color: isSelected ? Colors.white : Colors.white70,
+                                            height: 1.1,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 ),
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         );
       },
     );
   }
+
 
   void _showTxNoteDialog() {
     showDialog(

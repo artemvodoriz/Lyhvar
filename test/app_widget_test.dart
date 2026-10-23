@@ -854,6 +854,109 @@ void main() {
     final fullTxAppBar = tester.widget<AppBar>(find.byType(AppBar));
     expect(fullTxAppBar.centerTitle, isTrue);
   });
+
+  testWidgets('Transaction category picker supports Add Category, square subcategory tiles, Add Subcategory, and top-left back navigation', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = MockBudgetRepositoryForCategoryPicker();
+    await tester.pumpWidget(LyhvarApp(repository: repo));
+    await tester.pumpAndSettle();
+
+    // 1. Enter Add Expense mode
+    final addExpenseBtn = find.widgetWithIcon(ElevatedButton, Icons.remove_circle_outline);
+    await tester.tap(addExpenseBtn);
+    await tester.pumpAndSettle();
+
+    // 2. Open Category Picker
+    await tester.tap(find.text('Оберіть категорію'));
+    await tester.pumpAndSettle();
+
+    // Verify category header and "Додати категорію" tile
+    expect(find.text('Оберіть категорію витрат'), findsOneWidget);
+    expect(find.text('Покупки'), findsOneWidget);
+    expect(find.text('Кафе'), findsOneWidget);
+    expect(find.byKey(const ValueKey('add_category_grid_tile')), findsOneWidget);
+
+    // Verify subcategory indicator is present on "Покупки" but not on "Кафе"
+    expect(find.byKey(const ValueKey('category_has_subcategories_Покупки')), findsOneWidget);
+    expect(find.byKey(const ValueKey('category_has_subcategories_Кафе')), findsNothing);
+
+    // 3. Tap on "Покупки" (which has subcategories)
+    await tester.tap(find.text('Покупки'));
+    await tester.pumpAndSettle();
+
+    // Verify Subcategories view is shown as square tiles
+    expect(find.text('Підкатегорія: Покупки'), findsOneWidget);
+    expect(find.byKey(const ValueKey('subcategory_picker_back_button')), findsOneWidget);
+    expect(find.text('(Без підкат.)'), findsOneWidget);
+    expect(find.text('Amazon'), findsOneWidget);
+    expect(find.byKey(const ValueKey('add_subcategory_grid_tile')), findsOneWidget);
+
+    // 4. Tap the top-left back arrow to return to categories view
+    await tester.tap(find.byKey(const ValueKey('subcategory_picker_back_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Оберіть категорію витрат'), findsOneWidget);
+    expect(find.text('Покупки'), findsOneWidget);
+
+    // 5. Tap "Додати категорію" tile
+    await tester.tap(find.byKey(const ValueKey('add_category_grid_tile')));
+    await tester.pumpAndSettle();
+
+    // Standard category creation dialog is open
+    expect(find.text('Нова категорія витрат'), findsOneWidget);
+
+    // Fill in category name
+    await tester.enterText(find.widgetWithText(TextFormField, 'Назва категорії *'), 'Спорт');
+    await tester.pumpAndSettle();
+
+    // Tap "Додати" in dialog
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Додати'));
+    await tester.pumpAndSettle();
+
+    // Dialog is closed, and Category Picker sheet displays 'Спорт'!
+    expect(find.text('Нова категорія витрат'), findsNothing);
+    expect(find.text('Оберіть категорію витрат'), findsOneWidget);
+    expect(find.text('Спорт'), findsOneWidget);
+
+    // 6. Tap "Покупки" again to go to subcategories
+    await tester.tap(find.text('Покупки'));
+    await tester.pumpAndSettle();
+
+    // 7. Tap "Додати підкатегорію" tile
+    await tester.tap(find.byKey(const ValueKey('add_subcategory_grid_tile')));
+    await tester.pumpAndSettle();
+
+    // Standard subcategory creation dialog is open
+    expect(find.text('Нова підкатегорія'), findsOneWidget);
+    expect(find.text('Категорія: Покупки'), findsOneWidget);
+
+    // Fill in subcategory name
+    await tester.enterText(find.widgetWithText(TextFormField, 'Назва підкатегорії *'), 'Одяг');
+    await tester.pumpAndSettle();
+
+    // Tap "Додати" in dialog
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Додати'));
+    await tester.pumpAndSettle();
+
+    // Dialog closed, subcategory grid displays 'Одяг'
+    expect(find.text('Нова підкатегорія'), findsNothing);
+    expect(find.text('Підкатегорія: Покупки'), findsOneWidget);
+    expect(find.text('Одяг'), findsOneWidget);
+
+    // 8. Select 'Одяг' -> bottom sheet closes and transaction panel shows selected category & subcategory
+    await tester.tap(find.text('Одяг'));
+    await tester.pumpAndSettle();
+
+    // Bottom sheet is closed
+    expect(find.text('Підкатегорія: Покупки'), findsNothing);
+    // Transaction input panel shows Category 'Покупки' and Subcategory 'Одяг'
+    expect(find.text('Покупки'), findsOneWidget);
+    expect(find.text('Одяг'), findsOneWidget);
+  });
 }
 
 class MockBudgetRepositoryWithSubcategory extends MockBudgetRepository {
@@ -958,6 +1061,54 @@ class MockBudgetRepositoryWithManyAccounts extends MockBudgetRepository {
       transfers: [],
       transactions: [],
     );
+  }
+}
+
+class MockBudgetRepositoryForCategoryPicker extends MockBudgetRepository {
+  List<CategoryModel> categoriesList = [
+    CategoryModel(
+      name: 'Покупки',
+      icon: 'shopping-cart',
+      color: '#3B82F6',
+      subcategories: [
+        SubcategoryModel(name: 'Amazon', icon: 'brand-amazon', color: '#F59E0B'),
+      ],
+    ),
+    CategoryModel(name: 'Кафе', isIncome: false),
+    CategoryModel(name: 'ЗП', isIncome: true),
+  ];
+
+  @override
+  Future<List<CategoryModel>> loadCategories() async => List.from(categoriesList);
+
+  @override
+  Future<void> registerCategory({
+    required String category,
+    String? subcategory,
+    String? icon,
+    String? color,
+    String? subcategoryIcon,
+    String? subcategoryColor,
+    bool isIncome = false,
+  }) async {
+    final idx = categoriesList.indexWhere((c) => c.name == category);
+    if (idx >= 0) {
+      if (subcategory != null && !categoriesList[idx].subcategories.contains(subcategory)) {
+        final currentSubs = List<dynamic>.from(categoriesList[idx].subcategoryItems);
+        currentSubs.add(SubcategoryModel(name: subcategory, icon: subcategoryIcon, color: subcategoryColor));
+        categoriesList[idx] = categoriesList[idx].copyWith(subcategories: currentSubs);
+      }
+    } else {
+      categoriesList.add(CategoryModel(
+        name: category,
+        isIncome: isIncome,
+        icon: icon,
+        color: color,
+        subcategories: subcategory != null
+            ? [SubcategoryModel(name: subcategory, icon: subcategoryIcon, color: subcategoryColor)]
+            : [],
+      ));
+    }
   }
 }
 

@@ -1259,54 +1259,78 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
               child: SizedBox(
                 width: double.infinity,
                 height: 56,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 250),
-                  curve: Curves.easeInOutCubic,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(28),
-                    color: _isIncomeTab ? const Color(0xFF10B981) : const Color(0xFFEF4444),
-                    boxShadow: const [
-                      BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2)),
-                    ],
-                  ),
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.transparent,
-                      shadowColor: Colors.transparent,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-                      elevation: 0,
-                    ),
-                    onPressed: () => _showAddCategoryDialog(isIncomeDefault: _isIncomeTab),
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 220),
-                      switchInCurve: Curves.easeOutCubic,
-                      switchOutCurve: Curves.easeInCubic,
-                      transitionBuilder: (child, animation) =>
-                          FadeTransition(opacity: animation, child: child),
-                      child: Row(
-                        key: ValueKey(_isIncomeTab),
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            _isIncomeTab ? Icons.add_circle_outline : Icons.remove_circle_outline,
-                            size: 22,
-                            color: Colors.white,
+                child: Builder(
+                  builder: (context) {
+                    final currentColor = _isIncomeTab ? const Color(0xFF10B981) : const Color(0xFFEF4444);
+
+                    return AnimatedContainer(
+                      duration: const Duration(milliseconds: 250),
+                      curve: Curves.easeInOutCubic,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(28),
+                        color: const Color(0xFF090D16),
+                        border: Border.all(color: currentColor, width: 1.5),
+                        boxShadow: [
+                          BoxShadow(
+                            color: currentColor.withOpacity(0.35),
+                            blurRadius: 10,
+                            spreadRadius: 0.5,
                           ),
-                          const SizedBox(width: 8),
-                          Text(
-                            _isIncomeTab ? 'create_income_category'.tr() : 'create_expense_category'.tr(),
-                            style: const TextStyle(
-                              fontSize: 17.5,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 0.3,
-                              color: Colors.white,
-                            ),
+                          const BoxShadow(
+                            color: Colors.black45,
+                            blurRadius: 6,
+                            offset: Offset(0, 2),
                           ),
                         ],
                       ),
-                    ),
-                  ),
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.transparent,
+                          shadowColor: Colors.transparent,
+                          foregroundColor: currentColor,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+                          elevation: 0,
+                        ),
+                        onPressed: () => _showAddCategoryDialog(isIncomeDefault: _isIncomeTab),
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 220),
+                          switchInCurve: Curves.easeOutCubic,
+                          switchOutCurve: Curves.easeInCubic,
+                          transitionBuilder: (child, animation) =>
+                              FadeTransition(opacity: animation, child: child),
+                          child: Row(
+                            key: ValueKey(_isIncomeTab),
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                _isIncomeTab ? Icons.add_circle_outline : Icons.remove_circle_outline,
+                                size: 22,
+                                color: currentColor,
+                                shadows: [
+                                  Shadow(color: currentColor.withOpacity(0.85), blurRadius: 4.0),
+                                  Shadow(color: currentColor.withOpacity(0.35), blurRadius: 10.0),
+                                ],
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                _isIncomeTab ? 'create_income_category'.tr() : 'create_expense_category'.tr(),
+                                style: TextStyle(
+                                  fontSize: 17.5,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: 0.3,
+                                  color: currentColor,
+                                  shadows: [
+                                    Shadow(color: currentColor.withOpacity(0.70), blurRadius: 4.0),
+                                    Shadow(color: currentColor.withOpacity(0.25), blurRadius: 8.0),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ),
             ),

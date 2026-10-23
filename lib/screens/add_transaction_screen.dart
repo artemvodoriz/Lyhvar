@@ -1482,40 +1482,81 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
                                     final amountVal = double.tryParse(_amountString);
                                     final bool canSubmit = amountVal != null && amountVal > 0;
 
+                                    final buttonColor = _isExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981);
+                                    final activeColor = canSubmit ? buttonColor : const Color(0xFF64748B);
+                                    final borderColor = canSubmit ? buttonColor : const Color(0xFF334155);
+
                                     return SizedBox(
                                       width: double.infinity,
                                       height: 56,
-                                      child: ElevatedButton(
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: _isExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981),
-                                          foregroundColor: Colors.white,
-                                          disabledBackgroundColor: const Color(0xFF334155),
-                                          disabledForegroundColor: Colors.white38,
-                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-                                          elevation: canSubmit ? 3 : 0,
-                                        ),
-                                        onPressed: canSubmit ? _saveTransaction : null,
-                                        child: Row(
-                                          mainAxisAlignment: MainAxisAlignment.center,
-                                          children: [
-                                            Icon(
-                                              _isExpense ? Icons.remove_circle_outline : Icons.add_circle_outline,
-                                              size: 22,
-                                              color: canSubmit ? Colors.white : Colors.white38,
-                                            ),
-                                            const SizedBox(width: 8),
-                                            Text(
-                                              _isEditing
-                                                  ? 'Зберегти зміни'
-                                                  : (_isExpense ? 'Записати витрату' : 'Записати прибуток'),
-                                              style: TextStyle(
-                                                fontSize: 17.5,
-                                                fontWeight: FontWeight.bold,
-                                                letterSpacing: 0.3,
-                                                color: canSubmit ? Colors.white : Colors.white38,
+                                      child: DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(28),
+                                          boxShadow: [
+                                            if (canSubmit)
+                                              BoxShadow(
+                                                color: buttonColor.withOpacity(0.35),
+                                                blurRadius: 10,
+                                                spreadRadius: 0.5,
                                               ),
+                                            const BoxShadow(
+                                              color: Colors.black45,
+                                              blurRadius: 6,
+                                              offset: Offset(0, 2),
                                             ),
                                           ],
+                                        ),
+                                        child: ElevatedButton(
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: const Color(0xFF090D16),
+                                            foregroundColor: activeColor,
+                                            disabledBackgroundColor: const Color(0xFF090D16),
+                                            disabledForegroundColor: activeColor,
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius: BorderRadius.circular(28),
+                                              side: BorderSide(
+                                                color: borderColor,
+                                                width: 1.5,
+                                              ),
+                                            ),
+                                            elevation: 0,
+                                            shadowColor: Colors.transparent,
+                                          ),
+                                          onPressed: canSubmit ? _saveTransaction : null,
+                                          child: Row(
+                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            children: [
+                                              Icon(
+                                                _isExpense ? Icons.remove_circle_outline : Icons.add_circle_outline,
+                                                size: 22,
+                                                color: activeColor,
+                                                shadows: canSubmit
+                                                    ? [
+                                                        Shadow(color: buttonColor.withOpacity(0.85), blurRadius: 4.0),
+                                                        Shadow(color: buttonColor.withOpacity(0.35), blurRadius: 10.0),
+                                                      ]
+                                                    : null,
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Text(
+                                                _isEditing
+                                                    ? 'Зберегти зміни'
+                                                    : (_isExpense ? 'Записати витрату' : 'Записати прибуток'),
+                                                style: TextStyle(
+                                                  fontSize: 17.5,
+                                                  fontWeight: FontWeight.bold,
+                                                  letterSpacing: 0.3,
+                                                  color: activeColor,
+                                                  shadows: canSubmit
+                                                      ? [
+                                                          Shadow(color: buttonColor.withOpacity(0.70), blurRadius: 4.0),
+                                                          Shadow(color: buttonColor.withOpacity(0.25), blurRadius: 8.0),
+                                                        ]
+                                                      : null,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
                                         ),
                                       ),
                                     );

@@ -2886,7 +2886,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   maxHeight: 64.0,
                   child: ListView.builder(
                     controller: _feedScrollController,
-                    padding: const EdgeInsets.fromLTRB(16.0, 8.0, 16.0, 12.0),
+                    padding: const EdgeInsets.fromLTRB(16.0, 18.0, 16.0, 14.0),
                     itemCount: feedItems.length,
                     itemBuilder: (context, index) {
                       final item = feedItems[index];
@@ -2923,7 +2923,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               maxHeight: 64.0,
               child: ListView.builder(
                 controller: _fullFeedScrollController,
-                padding: const EdgeInsets.fromLTRB(16.0, 12.0, 16.0, 16.0),
+                padding: const EdgeInsets.fromLTRB(16.0, 18.0, 16.0, 16.0),
                 itemCount: feedItems.length,
                 itemBuilder: (context, index) {
                   final item = feedItems[index];
@@ -4125,15 +4125,43 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
     required String label,
     required Color iconColor,
     required Color textColor,
+    bool hasGlow = true,
     IconData? trailingIcon,
     bool crossfadeStep1 = false,
     bool animateContentChanges = false,
   }) {
+    final iconShadows = hasGlow
+        ? [
+            Shadow(
+              color: iconColor.withOpacity(0.85),
+              blurRadius: 4.0,
+            ),
+            Shadow(
+              color: iconColor.withOpacity(0.35),
+              blurRadius: 10.0,
+            ),
+          ]
+        : null;
+
+    final textShadows = hasGlow
+        ? [
+            Shadow(
+              color: textColor.withOpacity(0.70),
+              blurRadius: 4.0,
+            ),
+            Shadow(
+              color: textColor.withOpacity(0.25),
+              blurRadius: 8.0,
+            ),
+          ]
+        : null;
+
     if (!isActive || textProgress <= 0.0) {
       return Icon(
         icon,
         size: isActive ? 22 : 28,
         color: iconColor,
+        shadows: iconShadows,
       );
     }
 
@@ -4143,7 +4171,7 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
         children: [
           Opacity(
             opacity: (1.0 - textProgress).clamp(0.0, 1.0),
-            child: Icon(icon, size: 22, color: iconColor),
+            child: Icon(icon, size: 22, color: iconColor, shadows: iconShadows),
           ),
           Opacity(
             opacity: textProgress.clamp(0.0, 1.0),
@@ -4161,12 +4189,13 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
                       fontWeight: FontWeight.bold,
                       letterSpacing: 0.2,
                       color: textColor,
+                      shadows: textShadows,
                     ),
                   ),
                 ),
                 if (trailingIcon != null) ...[
                   const SizedBox(width: 8),
-                  Icon(trailingIcon, size: 20, color: textColor),
+                  Icon(trailingIcon, size: 20, color: textColor, shadows: iconShadows),
                 ],
               ],
             ),
@@ -4180,7 +4209,7 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
       mainAxisAlignment: MainAxisAlignment.center,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 22, color: iconColor),
+        Icon(icon, size: 22, color: iconColor, shadows: iconShadows),
         SizedBox(width: 8.0 * textProgress),
         ClipRect(
           child: Align(
@@ -4198,6 +4227,7 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
                   fontWeight: FontWeight.bold,
                   letterSpacing: 0.3,
                   color: textColor,
+                  shadows: textShadows,
                 ),
               ),
             ),
@@ -4207,7 +4237,7 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
           SizedBox(width: 8.0 * textProgress),
           Opacity(
             opacity: textProgress,
-            child: Icon(trailingIcon, size: 20, color: textColor),
+            child: Icon(trailingIcon, size: 20, color: textColor, shadows: iconShadows),
           ),
         ],
       ],
@@ -4365,55 +4395,52 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
         const incomeBaseColor = Color(0xFF10B981);
         const transferBaseColor = Color(0xFF2563EB);
         const disabledColor = Color(0xFF334155);
+        const buttonDarkBg = Color(0xFF090D16);
 
-        // Dynamic colors & elevation for each button:
-        // Inactive buttons always retain their full base color.
-        // Active button smoothly interpolates its color during expansion if disabled.
-        final Color expenseTargetBg;
+        // Dynamic contour border colors & glow for each button:
+        // Inactive buttons always retain their full base contour color.
+        // Active button smoothly interpolates its contour color during expansion if disabled.
+        final Color expenseTargetBorder;
         final Color expenseTargetFg;
-        final double expenseElevation;
 
         if (isAccountsActive) {
-          expenseTargetBg = const Color(0xFFF97316);
-          expenseTargetFg = Colors.white;
-          expenseElevation = 3.0;
+          expenseTargetBorder = const Color(0xFFF97316);
+          expenseTargetFg = const Color(0xFFF97316);
         } else if (isCategoriesActive) {
           final categoryTabProgress = Curves.easeInOutCubic.transform(_categoryTabController.value);
-          expenseTargetBg = Color.lerp(
+          expenseTargetBorder = Color.lerp(
             const Color(0xFFEF4444),
             const Color(0xFF10B981),
             categoryTabProgress,
           )!;
-          expenseTargetFg = Colors.white;
-          expenseElevation = 3.0;
+          expenseTargetFg = expenseTargetBorder;
         } else if (isExpenseActive) {
-          expenseTargetBg = widget.canSubmitTx ? expenseBaseColor : disabledColor;
-          expenseTargetFg = widget.canSubmitTx ? Colors.white : Colors.white38;
-          expenseElevation = ui.lerpDouble(3.0, (widget.canSubmitTx ? 3.0 : 0.0), colorProgress)!;
+          expenseTargetBorder = widget.canSubmitTx ? expenseBaseColor : disabledColor;
+          expenseTargetFg = widget.canSubmitTx ? expenseBaseColor : const Color(0xFF64748B);
         } else {
-          expenseTargetBg = expenseBaseColor;
-          expenseTargetFg = Colors.white;
-          expenseElevation = 3.0;
+          expenseTargetBorder = expenseBaseColor;
+          expenseTargetFg = expenseBaseColor;
         }
 
-        final expenseBgColor = isLeftActive
-            ? Color.lerp(expenseBaseColor, expenseTargetBg, colorProgress)!
+        final expenseBorderColor = isLeftActive
+            ? Color.lerp(expenseBaseColor, expenseTargetBorder, colorProgress)!
             : expenseBaseColor;
         final expenseFgColor = isLeftActive
-            ? Color.lerp(Colors.white, expenseTargetFg, colorProgress)!
-            : Colors.white;
+            ? Color.lerp(expenseBaseColor, expenseTargetFg, colorProgress)!
+            : expenseBaseColor;
+        final expenseHasGlow = isLeftActive
+            ? (widget.canSubmitTx || isAccountsActive || isCategoriesActive)
+            : true;
 
-        final incomeTargetBg = widget.canSubmitTx ? incomeBaseColor : disabledColor;
-        final incomeTargetFg = widget.canSubmitTx ? Colors.white : Colors.white38;
-        final incomeBgColor = isIncomeActive
-            ? Color.lerp(incomeBaseColor, incomeTargetBg, colorProgress)!
+        final incomeTargetBorder = widget.canSubmitTx ? incomeBaseColor : disabledColor;
+        final incomeTargetFg = widget.canSubmitTx ? incomeBaseColor : const Color(0xFF64748B);
+        final incomeBorderColor = isIncomeActive
+            ? Color.lerp(incomeBaseColor, incomeTargetBorder, colorProgress)!
             : incomeBaseColor;
         final incomeFgColor = isIncomeActive
-            ? Color.lerp(Colors.white, incomeTargetFg, colorProgress)!
-            : Colors.white;
-        final incomeElevation = isIncomeActive
-            ? ui.lerpDouble(3.0, (widget.canSubmitTx ? 3.0 : 0.0), colorProgress)!
-            : 3.0;
+            ? Color.lerp(incomeBaseColor, incomeTargetFg, colorProgress)!
+            : incomeBaseColor;
+        final incomeHasGlow = isIncomeActive ? widget.canSubmitTx : true;
 
         final isStep1 = widget.shellMode == AppShellMode.transferStep1;
         final isStep2 = widget.shellMode == AppShellMode.transferStep2;
@@ -4422,17 +4449,15 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
             ? 'transfer_step1_next'.tr()
             : (widget.isEditingTransfer ? 'save_changes'.tr() : 'record_transfer'.tr());
 
-        final transferTargetBg = canProceedTransfer ? transferBaseColor : disabledColor;
-        final transferTargetFg = canProceedTransfer ? Colors.white : Colors.white38;
-        final transferBgColor = isTransferActive
-            ? Color.lerp(transferBaseColor, transferTargetBg, colorProgress)!
+        final transferTargetBorder = canProceedTransfer ? transferBaseColor : disabledColor;
+        final transferTargetFg = canProceedTransfer ? transferBaseColor : const Color(0xFF64748B);
+        final transferBorderColor = isTransferActive
+            ? Color.lerp(transferBaseColor, transferTargetBorder, colorProgress)!
             : transferBaseColor;
         final transferFgColor = isTransferActive
-            ? Color.lerp(Colors.white, transferTargetFg, colorProgress)!
-            : Colors.white;
-        final transferElevation = isTransferActive
-            ? ui.lerpDouble(3.0, (canProceedTransfer ? 3.0 : 0.0), colorProgress)!
-            : 3.0;
+            ? Color.lerp(transferBaseColor, transferTargetFg, colorProgress)!
+            : transferBaseColor;
+        final transferHasGlow = isTransferActive ? canProceedTransfer : true;
 
         final IconData leftIcon;
         final String leftLabel;
@@ -4478,34 +4503,61 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
                         ignoring: !isHome && !isLeftActive,
                         child: Tooltip(
                           message: isHome ? 'add_expense_tooltip'.tr() : '',
-                          child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              minimumSize: Size.zero,
-                              padding: EdgeInsets.zero,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              backgroundColor: expenseBgColor,
-                              foregroundColor: expenseFgColor,
-                              disabledBackgroundColor: expenseBgColor,
-                              disabledForegroundColor: expenseFgColor,
-                              shape: RoundedRectangleBorder(borderRadius: expenseRadius),
-                              elevation: expenseElevation,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              borderRadius: expenseRadius,
+                              boxShadow: [
+                                if (expenseHasGlow) ...[
+                                  BoxShadow(
+                                    color: expenseBorderColor.withOpacity(0.35),
+                                    blurRadius: 10,
+                                    spreadRadius: 0.5,
+                                  ),
+                                ],
+                                const BoxShadow(
+                                  color: Colors.black45,
+                                  blurRadius: 6,
+                                  offset: Offset(0, 2),
+                                ),
+                              ],
                             ),
-                            onPressed: leftOnPressed,
-                            child: ClipRect(
-                              child: OverflowBox(
-                                minWidth: 0,
-                                maxWidth: totalW,
-                                minHeight: 56,
-                                maxHeight: 56,
-                                alignment: Alignment.center,
-                                child: _buildButtonContent(
-                                  isActive: isLeftActive,
-                                  textProgress: textProgress,
-                                  icon: leftIcon,
-                                  label: leftLabel,
-                                  iconColor: expenseFgColor,
-                                  textColor: expenseFgColor,
-                                  animateContentChanges: isCategoriesActive,
+                            child: ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                minimumSize: Size.zero,
+                                padding: EdgeInsets.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                backgroundColor: buttonDarkBg,
+                                foregroundColor: expenseFgColor,
+                                disabledBackgroundColor: buttonDarkBg,
+                                disabledForegroundColor: expenseFgColor,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: expenseRadius,
+                                  side: BorderSide(
+                                    color: expenseBorderColor,
+                                    width: 1.5,
+                                  ),
+                                ),
+                                elevation: 0,
+                                shadowColor: Colors.transparent,
+                              ),
+                              onPressed: leftOnPressed,
+                              child: ClipRect(
+                                child: OverflowBox(
+                                  minWidth: 0,
+                                  maxWidth: totalW,
+                                  minHeight: 56,
+                                  maxHeight: 56,
+                                  alignment: Alignment.center,
+                                  child: _buildButtonContent(
+                                    isActive: isLeftActive,
+                                    textProgress: textProgress,
+                                    icon: leftIcon,
+                                    label: leftLabel,
+                                    iconColor: expenseFgColor,
+                                    textColor: expenseFgColor,
+                                    hasGlow: expenseHasGlow,
+                                    animateContentChanges: isCategoriesActive,
+                                  ),
                                 ),
                               ),
                             ),
@@ -4529,35 +4581,62 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
                         ignoring: !isHome && !isIncomeActive,
                         child: Tooltip(
                           message: isHome ? 'add_income_tooltip'.tr() : '',
-                          child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              minimumSize: Size.zero,
-                              padding: EdgeInsets.zero,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              backgroundColor: incomeBgColor,
-                              foregroundColor: incomeFgColor,
-                              disabledBackgroundColor: incomeBgColor,
-                              disabledForegroundColor: incomeFgColor,
-                              shape: RoundedRectangleBorder(borderRadius: incomeRadius),
-                              elevation: incomeElevation,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              borderRadius: incomeRadius,
+                              boxShadow: [
+                                if (incomeHasGlow) ...[
+                                  BoxShadow(
+                                    color: incomeBorderColor.withOpacity(0.35),
+                                    blurRadius: 10,
+                                    spreadRadius: 0.5,
+                                  ),
+                                ],
+                                const BoxShadow(
+                                  color: Colors.black45,
+                                  blurRadius: 6,
+                                  offset: Offset(0, 2),
+                                ),
+                              ],
                             ),
-                            onPressed: isHome
-                                ? widget.onAddIncome
-                                : (isIncomeActive ? widget.onSaveIncome : null),
-                            child: ClipRect(
-                              child: OverflowBox(
-                                minWidth: 0,
-                                maxWidth: totalW,
-                                minHeight: 56,
-                                maxHeight: 56,
-                                alignment: Alignment.center,
-                                child: _buildButtonContent(
-                                  isActive: isIncomeActive,
-                                  textProgress: textProgress,
-                                  icon: Icons.add_circle_outline,
-                                  label: widget.isEditingTx ? 'save_changes'.tr() : 'record_income'.tr(),
-                                  iconColor: incomeFgColor,
-                                  textColor: incomeFgColor,
+                            child: ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                minimumSize: Size.zero,
+                                padding: EdgeInsets.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                backgroundColor: buttonDarkBg,
+                                foregroundColor: incomeFgColor,
+                                disabledBackgroundColor: buttonDarkBg,
+                                disabledForegroundColor: incomeFgColor,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: incomeRadius,
+                                  side: BorderSide(
+                                    color: incomeBorderColor,
+                                    width: 1.5,
+                                  ),
+                                ),
+                                elevation: 0,
+                                shadowColor: Colors.transparent,
+                              ),
+                              onPressed: isHome
+                                  ? widget.onAddIncome
+                                  : (isIncomeActive ? widget.onSaveIncome : null),
+                              child: ClipRect(
+                                child: OverflowBox(
+                                  minWidth: 0,
+                                  maxWidth: totalW,
+                                  minHeight: 56,
+                                  maxHeight: 56,
+                                  alignment: Alignment.center,
+                                  child: _buildButtonContent(
+                                    isActive: isIncomeActive,
+                                    textProgress: textProgress,
+                                    icon: Icons.add_circle_outline,
+                                    label: widget.isEditingTx ? 'save_changes'.tr() : 'record_income'.tr(),
+                                    iconColor: incomeFgColor,
+                                    textColor: incomeFgColor,
+                                    hasGlow: incomeHasGlow,
+                                  ),
                                 ),
                               ),
                             ),
@@ -4581,39 +4660,66 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
                         ignoring: !isHome && !isTransferActive,
                         child: Tooltip(
                           message: isHome ? 'add_transfer_tooltip'.tr() : '',
-                          child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              minimumSize: Size.zero,
-                              padding: EdgeInsets.zero,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              backgroundColor: transferBgColor,
-                              foregroundColor: transferFgColor,
-                              disabledBackgroundColor: transferBgColor,
-                              disabledForegroundColor: transferFgColor,
-                              shape: RoundedRectangleBorder(borderRadius: transferRadius),
-                              elevation: transferElevation,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              borderRadius: transferRadius,
+                              boxShadow: [
+                                if (transferHasGlow) ...[
+                                  BoxShadow(
+                                    color: transferBorderColor.withOpacity(0.35),
+                                    blurRadius: 10,
+                                    spreadRadius: 0.5,
+                                  ),
+                                ],
+                                const BoxShadow(
+                                  color: Colors.black45,
+                                  blurRadius: 6,
+                                  offset: Offset(0, 2),
+                                ),
+                              ],
                             ),
-                            onPressed: isHome
-                                ? widget.onAddTransfer
-                                : (isTransferActive
-                                    ? (isStep1 ? widget.onTransferStep1Next : widget.onSaveTransfer)
-                                    : null),
-                            child: ClipRect(
-                              child: OverflowBox(
-                                minWidth: 0,
-                                maxWidth: totalW,
-                                minHeight: 56,
-                                maxHeight: 56,
-                                alignment: Alignment.center,
-                                child: _buildButtonContent(
-                                  isActive: isTransferActive,
-                                  textProgress: textProgress,
-                                  icon: Icons.sync_alt,
-                                  label: transferLabel,
-                                  iconColor: transferFgColor,
-                                  textColor: transferFgColor,
-                                  trailingIcon: isStep1 ? Icons.arrow_forward : null,
-                                  crossfadeStep1: isStep1,
+                            child: ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                minimumSize: Size.zero,
+                                padding: EdgeInsets.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                backgroundColor: buttonDarkBg,
+                                foregroundColor: transferFgColor,
+                                disabledBackgroundColor: buttonDarkBg,
+                                disabledForegroundColor: transferFgColor,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: transferRadius,
+                                  side: BorderSide(
+                                    color: transferBorderColor,
+                                    width: 1.5,
+                                  ),
+                                ),
+                                elevation: 0,
+                                shadowColor: Colors.transparent,
+                              ),
+                              onPressed: isHome
+                                  ? widget.onAddTransfer
+                                  : (isTransferActive
+                                      ? (isStep1 ? widget.onTransferStep1Next : widget.onSaveTransfer)
+                                      : null),
+                              child: ClipRect(
+                                child: OverflowBox(
+                                  minWidth: 0,
+                                  maxWidth: totalW,
+                                  minHeight: 56,
+                                  maxHeight: 56,
+                                  alignment: Alignment.center,
+                                  child: _buildButtonContent(
+                                    isActive: isTransferActive,
+                                    textProgress: textProgress,
+                                    icon: Icons.sync_alt,
+                                    label: transferLabel,
+                                    iconColor: transferFgColor,
+                                    textColor: transferFgColor,
+                                    hasGlow: transferHasGlow,
+                                    trailingIcon: isStep1 ? Icons.arrow_forward : null,
+                                    crossfadeStep1: isStep1,
+                                  ),
                                 ),
                               ),
                             ),

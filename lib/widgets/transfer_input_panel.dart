@@ -288,43 +288,88 @@ class TransferInputPanel extends StatelessWidget {
           const SizedBox(height: 8),
 
           // Next Button (Step 1 -> Step 2)
-          SizedBox(
-            width: double.infinity,
-            height: 56,
-            child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2563EB),
-                foregroundColor: Colors.white,
-                disabledBackgroundColor: const Color(0xFF334155),
-                disabledForegroundColor: Colors.white38,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-                elevation: _canProceedToStep2 ? 3 : 0,
-              ),
-              onPressed: _canProceedToStep2 ? onNext : null,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Flexible(
-                    child: Text(
-                      'transfer_step1_next'.tr(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 16.5,
-                        fontWeight: FontWeight.bold,
-                        color: _canProceedToStep2 ? Colors.white : Colors.white38,
+          Builder(
+            builder: (context) {
+              const buttonColor = Color(0xFF2563EB);
+              final activeColor = _canProceedToStep2 ? buttonColor : const Color(0xFF64748B);
+              final borderColor = _canProceedToStep2 ? buttonColor : const Color(0xFF334155);
+
+              return SizedBox(
+                width: double.infinity,
+                height: 56,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(28),
+                    boxShadow: [
+                      if (_canProceedToStep2)
+                        BoxShadow(
+                          color: buttonColor.withOpacity(0.35),
+                          blurRadius: 10,
+                          spreadRadius: 0.5,
+                        ),
+                      const BoxShadow(
+                        color: Colors.black45,
+                        blurRadius: 6,
+                        offset: Offset(0, 2),
                       ),
+                    ],
+                  ),
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF090D16),
+                      foregroundColor: activeColor,
+                      disabledBackgroundColor: const Color(0xFF090D16),
+                      disabledForegroundColor: activeColor,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(28),
+                        side: BorderSide(
+                          color: borderColor,
+                          width: 1.5,
+                        ),
+                      ),
+                      elevation: 0,
+                      shadowColor: Colors.transparent,
+                    ),
+                    onPressed: _canProceedToStep2 ? onNext : null,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            'transfer_step1_next'.tr(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.bold,
+                              color: activeColor,
+                              shadows: _canProceedToStep2
+                                  ? [
+                                      Shadow(color: buttonColor.withOpacity(0.70), blurRadius: 4.0),
+                                      Shadow(color: buttonColor.withOpacity(0.25), blurRadius: 8.0),
+                                    ]
+                                  : null,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Icon(
+                          Icons.arrow_forward,
+                          size: 20,
+                          color: activeColor,
+                          shadows: _canProceedToStep2
+                              ? [
+                                  Shadow(color: buttonColor.withOpacity(0.85), blurRadius: 4.0),
+                                  Shadow(color: buttonColor.withOpacity(0.35), blurRadius: 10.0),
+                                ]
+                              : null,
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Icon(
-                    Icons.arrow_forward,
-                    size: 20,
-                    color: _canProceedToStep2 ? Colors.white : Colors.white38,
-                  ),
-                ],
-              ),
-            ),
+                ),
+              );
+            },
           ),
         ],
       ],
@@ -637,35 +682,84 @@ class TransferInputPanel extends StatelessWidget {
           const SizedBox(height: 8),
 
           // Submit Button (Step 2)
-          SizedBox(
-            width: double.infinity,
-            height: 56,
-            child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2563EB),
-                foregroundColor: Colors.white,
-                disabledBackgroundColor: const Color(0xFF334155),
-                disabledForegroundColor: Colors.white38,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-                elevation: _canSaveTransfer ? 3 : 0,
-              ),
-              onPressed: _canSaveTransfer ? onSubmit : null,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.sync_alt, size: 20),
-                  const SizedBox(width: 8),
-                  Text(
-                    isEditing ? 'save_changes'.tr() : 'record_transfer'.tr(),
-                    style: TextStyle(
-                      fontSize: 16.5,
-                      fontWeight: FontWeight.bold,
-                      color: _canSaveTransfer ? Colors.white : Colors.white38,
+          Builder(
+            builder: (context) {
+              const buttonColor = Color(0xFF2563EB);
+              final activeColor = _canSaveTransfer ? buttonColor : const Color(0xFF64748B);
+              final borderColor = _canSaveTransfer ? buttonColor : const Color(0xFF334155);
+
+              return SizedBox(
+                width: double.infinity,
+                height: 56,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(28),
+                    boxShadow: [
+                      if (_canSaveTransfer)
+                        BoxShadow(
+                          color: buttonColor.withOpacity(0.35),
+                          blurRadius: 10,
+                          spreadRadius: 0.5,
+                        ),
+                      const BoxShadow(
+                        color: Colors.black45,
+                        blurRadius: 6,
+                        offset: Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF090D16),
+                      foregroundColor: activeColor,
+                      disabledBackgroundColor: const Color(0xFF090D16),
+                      disabledForegroundColor: activeColor,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(28),
+                        side: BorderSide(
+                          color: borderColor,
+                          width: 1.5,
+                        ),
+                      ),
+                      elevation: 0,
+                      shadowColor: Colors.transparent,
+                    ),
+                    onPressed: _canSaveTransfer ? onSubmit : null,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.sync_alt,
+                          size: 20,
+                          color: activeColor,
+                          shadows: _canSaveTransfer
+                              ? [
+                                  Shadow(color: buttonColor.withOpacity(0.85), blurRadius: 4.0),
+                                  Shadow(color: buttonColor.withOpacity(0.35), blurRadius: 10.0),
+                                ]
+                              : null,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          isEditing ? 'save_changes'.tr() : 'record_transfer'.tr(),
+                          style: TextStyle(
+                            fontSize: 16.5,
+                            fontWeight: FontWeight.bold,
+                            color: activeColor,
+                            shadows: _canSaveTransfer
+                                ? [
+                                    Shadow(color: buttonColor.withOpacity(0.70), blurRadius: 4.0),
+                                    Shadow(color: buttonColor.withOpacity(0.25), blurRadius: 8.0),
+                                  ]
+                                : null,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
-              ),
-            ),
+                ),
+              );
+            },
           ),
         ],
       ],

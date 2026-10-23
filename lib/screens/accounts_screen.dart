@@ -878,33 +878,62 @@ class AccountsScreenState extends State<AccountsScreen> {
               child: SizedBox(
                 width: double.infinity,
                 height: 56,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFF97316),
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-                    elevation: 3,
-                  ),
-                  onPressed: _showAddAccountDialog,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(
-                        Icons.add_circle_outline,
-                        size: 22,
-                        color: Colors.white,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(28),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFFF97316).withOpacity(0.35),
+                        blurRadius: 10,
+                        spreadRadius: 0.5,
                       ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'add_account'.tr(),
-                        style: const TextStyle(
-                          fontSize: 17.5,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.3,
-                          color: Colors.white,
-                        ),
+                      const BoxShadow(
+                        color: Colors.black45,
+                        blurRadius: 6,
+                        offset: Offset(0, 2),
                       ),
                     ],
+                  ),
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF090D16),
+                      foregroundColor: const Color(0xFFF97316),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(28),
+                        side: const BorderSide(color: Color(0xFFF97316), width: 1.5),
+                      ),
+                      elevation: 0,
+                      shadowColor: Colors.transparent,
+                    ),
+                    onPressed: _showAddAccountDialog,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.add_circle_outline,
+                          size: 22,
+                          color: const Color(0xFFF97316),
+                          shadows: [
+                            Shadow(color: const Color(0xFFF97316).withOpacity(0.85), blurRadius: 4.0),
+                            Shadow(color: const Color(0xFFF97316).withOpacity(0.35), blurRadius: 10.0),
+                          ],
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'add_account'.tr(),
+                          style: TextStyle(
+                            fontSize: 17.5,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 0.3,
+                            color: const Color(0xFFF97316),
+                            shadows: [
+                              Shadow(color: const Color(0xFFF97316).withOpacity(0.70), blurRadius: 4.0),
+                              Shadow(color: const Color(0xFFF97316).withOpacity(0.25), blurRadius: 8.0),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

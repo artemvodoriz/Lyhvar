@@ -7,6 +7,7 @@ import '../services/localization_service.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/icon_picker_dialog.dart';
 import '../widgets/metal_background.dart';
+import '../widgets/confirm_delete_dialog.dart';
 
 /// Screen for managing categories, subcategories, custom icons, color palettes, and refactoring history.
 class CategoriesScreen extends StatefulWidget {
@@ -129,12 +130,12 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
                           ButtonSegment<bool>(
                             value: false,
                             label: Text('expense'.tr()),
-                            icon: const Icon(Icons.arrow_downward, color: Color(0xFFEF4444), size: 16),
+                            icon: const Icon(Icons.south_east, color: Color(0xFFEF4444), size: 16),
                           ),
                           ButtonSegment<bool>(
                             value: true,
                             label: Text('income'.tr()),
-                            icon: const Icon(Icons.arrow_upward, color: Color(0xFF10B981), size: 16),
+                            icon: const Icon(Icons.north_east, color: Color(0xFF10B981), size: 16),
                           ),
                         ],
                         selected: {editIsIncome},
@@ -749,27 +750,9 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
   }
 
   Future<void> _confirmDeleteCategory(CategoryModel category) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1E293B),
-        title: Center(child: Text('delete_category_confirm'.tr())),
-        content: Text(
-          'delete_category_confirm_full'.tr(params: {'name': category.name}),
-          style: const TextStyle(color: Colors.white70, fontSize: 13),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text('cancel'.tr()),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text('delete'.tr(), style: const TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
+    final confirmed = await ConfirmDeleteDialog.show(
+      context,
+      title: 'delete_category_confirm'.tr(),
     );
 
     if (confirmed == true && mounted) {
@@ -787,71 +770,23 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
   }
 
   Future<void> _confirmDeleteSubcategory(CategoryModel category, String subcategory) async {
-    bool deleteFromHistory = true;
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          backgroundColor: const Color(0xFF1E293B),
-          title: Center(child: Text('delete_subcategory_confirm'.tr())),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'delete_subcategory_question'.tr(params: {'sub': subcategory, 'cat': category.name}),
-                style: const TextStyle(color: Colors.white70, fontSize: 14),
-              ),
-              const SizedBox(height: 16),
-              CheckboxListTile(
-                value: deleteFromHistory,
-                onChanged: (val) => setDialogState(() => deleteFromHistory = val ?? true),
-                title: Text(
-                  'clear_subcat_in_files'.tr(),
-                  style: const TextStyle(fontSize: 13, color: Colors.white),
-                ),
-                subtitle: Text(
-                  'clear_subcat_in_files_desc'.tr(),
-                  style: const TextStyle(fontSize: 11, color: Colors.white54),
-                ),
-                contentPadding: EdgeInsets.zero,
-                controlAffinity: ListTileControlAffinity.leading,
-                activeColor: const Color(0xFF6366F1),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text('cancel'.tr()),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text('delete'.tr(), style: const TextStyle(color: Colors.white)),
-            ),
-          ],
-        ),
-      ),
+    final confirmed = await ConfirmDeleteDialog.show(
+      context,
+      title: 'delete_subcategory_confirm'.tr(),
     );
 
     if (confirmed == true && mounted) {
       await widget.repository.deleteCategory(
         category: category.name,
         subcategory: subcategory,
-        deleteFromHistory: deleteFromHistory,
+        deleteFromHistory: false,
       );
       await _loadCategories();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             backgroundColor: const Color(0xFFEF4444),
-            content: Text(
-              deleteFromHistory
-                  ? 'subcat_deleted_history'.tr(params: {'sub': subcategory})
-                  : 'subcat_deleted_list'.tr(params: {'sub': subcategory}),
-            ),
+            content: Text('subcat_deleted_list'.tr(params: {'sub': subcategory})),
           ),
         );
       }
@@ -896,12 +831,12 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
                         ButtonSegment<bool>(
                           value: false,
                           label: Text('expense'.tr()),
-                          icon: const Icon(Icons.arrow_downward, color: Color(0xFFEF4444), size: 16),
+                          icon: const Icon(Icons.south_east, color: Color(0xFFEF4444), size: 16),
                         ),
                         ButtonSegment<bool>(
                           value: true,
                           label: Text('income'.tr()),
-                          icon: const Icon(Icons.arrow_upward, color: Color(0xFF10B981), size: 16),
+                          icon: const Icon(Icons.north_east, color: Color(0xFF10B981), size: 16),
                         ),
                       ],
                       selected: {selectedIsIncome},
@@ -1127,7 +1062,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.arrow_downward, size: 15, color: Color(0xFFEF4444)),
+                const Icon(Icons.south_east, size: 15, color: Color(0xFFEF4444)),
                 const SizedBox(width: 8),
                 Text('${'expenses'.tr()} ($expenseCount)'),
               ],
@@ -1138,7 +1073,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.arrow_upward, size: 15, color: Color(0xFF10B981)),
+                const Icon(Icons.north_east, size: 15, color: Color(0xFF10B981)),
                 const SizedBox(width: 8),
                 Text('${'incomes'.tr()} ($incomeCount)'),
               ],
@@ -1209,6 +1144,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
                           itemCount: _currentTabCategories.length,
                           onReorder: _onReorder,
                           buildDefaultDragHandles: false,
+                          proxyDecorator: _proxyDecorator,
                           itemBuilder: (context, index) {
                             final cat = _currentTabCategories[index];
                             return _buildCategoryCard(cat, index, isReorderable: true);
@@ -1303,7 +1239,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Icon(
-                                _isIncomeTab ? Icons.add_circle_outline : Icons.remove_circle_outline,
+                                _isIncomeTab ? Icons.north_east : Icons.south_east,
                                 size: 22,
                                 color: currentColor,
                                 shadows: [
@@ -1341,6 +1277,15 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
     );
   }
 
+  Widget _proxyDecorator(Widget child, int index, Animation<double> animation) {
+    return Material(
+      color: Colors.transparent,
+      elevation: 0,
+      shadowColor: Colors.transparent,
+      child: child,
+    );
+  }
+
   Widget _buildCategoryCard(CategoryModel cat, int index, {required bool isReorderable}) {
     final catColor = _getCategoryColor(cat);
     final catIconId = _getCategoryIconId(cat);
@@ -1348,6 +1293,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
     return Card(
       key: ValueKey(cat.name),
       margin: const EdgeInsets.only(bottom: 8),
+      elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(color: catColor.withOpacity(0.35), width: 1),

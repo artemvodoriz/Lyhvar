@@ -15,7 +15,10 @@ import '../widgets/icon_picker_dialog.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/transaction_input_panel.dart';
 import '../widgets/transfer_input_panel.dart';
+import '../widgets/transfer_icon.dart';
+import '../widgets/lyhvar_logo.dart';
 import '../widgets/metal_background.dart';
+import '../widgets/confirm_delete_dialog.dart';
 import '../widgets/vfd_display.dart';
 import 'accounts_screen.dart';
 import 'categories_screen.dart';
@@ -767,51 +770,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   Future<void> _deleteCurrentTransaction() async {
     if (_editingTx == null || _editingTxIndex == null) return;
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1E293B),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-        actionsAlignment: MainAxisAlignment.center,
-        title: Center(
-          child: Text(
-            'delete_tx_confirm'.tr(),
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
-          ),
-        ),
-        actions: [
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF334155),
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              minimumSize: const Size(110, 42),
-            ),
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(
-              'cancel'.tr(),
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFEF4444),
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              minimumSize: const Size(110, 42),
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(
-              'delete'.tr(),
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-            ),
-          ),
-        ],
-      ),
+    final confirm = await ConfirmDeleteDialog.show(
+      context,
+      title: 'delete_tx_confirm'.tr(),
     );
     if (confirm == true) {
       final targetMonthId = '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}';
@@ -947,51 +908,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   Future<void> _deleteCurrentTransfer() async {
     if (_editingTransfer == null || _editingTransferIndex == null) return;
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1E293B),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-        actionsAlignment: MainAxisAlignment.center,
-        title: Center(
-          child: Text(
-            'delete_transfer_confirm'.tr(),
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
-          ),
-        ),
-        actions: [
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF334155),
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              minimumSize: const Size(110, 42),
-            ),
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(
-              'cancel'.tr(),
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFEF4444),
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              minimumSize: const Size(110, 42),
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(
-              'delete'.tr(),
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-            ),
-          ),
-        ],
-      ),
+    final confirm = await ConfirmDeleteDialog.show(
+      context,
+      title: 'delete_transfer_confirm'.tr(),
     );
     if (confirm == true) {
       final targetMonthId = '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}';
@@ -1176,7 +1095,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     itemBuilder: (context, index) {
                       final acc = _userAccounts[index];
                       final isSelected = _txAccount == acc.name;
-                      const accColor = Color(0xFFFB923C);
+                      const accColor = Color(0xFF38BDF8);
                       final accIconId = acc.icon != null && acc.icon!.isNotEmpty
                           ? acc.icon!
                           : IconCatalog.suggestIconForName(acc.name);
@@ -1285,8 +1204,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     children: [
                       SegmentedButton<bool>(
                         segments: [
-                          ButtonSegment<bool>(value: false, label: Text('expense'.tr())),
-                          ButtonSegment<bool>(value: true, label: Text('income_single'.tr())),
+                          ButtonSegment<bool>(
+                            value: false,
+                            label: Text('expense'.tr()),
+                            icon: const Icon(Icons.south_east, color: Color(0xFFEF4444), size: 16),
+                          ),
+                          ButtonSegment<bool>(
+                            value: true,
+                            label: Text('income_single'.tr()),
+                            icon: const Icon(Icons.north_east, color: Color(0xFF10B981), size: 16),
+                          ),
                         ],
                         selected: {selectedIsIncome},
                         onSelectionChanged: (val) {
@@ -2111,7 +2038,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     itemBuilder: (context, index) {
                       final acc = availableAccounts[index];
                       final isSelected = isFrom ? (_fromAccount == acc.name) : (_toAccount == acc.name);
-                      const accColor = Color(0xFFFB923C);
+                      const accColor = Color(0xFF38BDF8);
                       final accIconId = acc.icon != null && acc.icon!.isNotEmpty
                           ? acc.icon!
                           : IconCatalog.suggestIconForName(acc.name);
@@ -2230,7 +2157,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   ListTile(
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     tileColor: _transferType == t ? const Color(0xFF3B82F6).withOpacity(0.2) : null,
-                    leading: const Icon(Icons.sync_alt, color: Color(0xFF60A5FA)),
+                    leading: const TransferIcon(size: 22, color: Color(0xFF60A5FA)),
                     title: Text(typeMap[t] ?? t, style: TextStyle(fontWeight: _transferType == t ? FontWeight.bold : FontWeight.normal, color: Colors.white)),
                     trailing: _transferType == t ? const Icon(Icons.check, color: Color(0xFF60A5FA)) : null,
                     onTap: () {
@@ -2873,7 +2800,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       ),
                       itemBuilder: (context, index) {
                         final acc = displayedAccounts[index];
-                        const accColor = Color(0xFFFB923C);
+                        const accColor = Color(0xFF38BDF8);
                         final accIconId = acc.icon != null && acc.icon!.isNotEmpty
                             ? acc.icon!
                             : IconCatalog.suggestIconForName(acc.name);
@@ -2904,7 +2831,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                 crossAxisAlignment: CrossAxisAlignment.center,
                                 children: [
                                   Opacity(
-                                    opacity: 0.50,
+                                    opacity: 0.85,
                                     child: AppIcon(
                                       iconId: accIconId,
                                       size: 24,
@@ -2940,6 +2867,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                               fontWeight: FontWeight.bold,
                                               color: accColor,
                                               height: 1.15,
+                                              shadows: [
+                                                Shadow(color: Color(0x9938BDF8), blurRadius: 4.0),
+                                                Shadow(color: Color(0x4038BDF8), blurRadius: 8.0),
+                                              ],
                                             ),
                                           ),
                                         ),
@@ -2981,7 +2912,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFFFB923C),
+                            color: Color(0xFF38BDF8),
                             letterSpacing: 0.3,
                           ),
                         ),
@@ -3001,7 +2932,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                         child: Icon(
                           _isAccountsExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
-                          color: const Color(0xFFFB923C),
+                          color: const Color(0xFF38BDF8),
                           size: 26,
                         ),
                       ),
@@ -3091,19 +3022,19 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       ),
       _FilterTabItem(
         key: 'expense',
-        icon: Icons.remove_circle_outline,
+        icon: Icons.south_east,
         color: const Color(0xFFEF4444),
         tooltip: 'expenses'.tr(),
       ),
       _FilterTabItem(
         key: 'income',
-        icon: Icons.add_circle_outline,
+        icon: Icons.north_east,
         color: const Color(0xFF10B981),
         tooltip: 'income'.tr(),
       ),
       _FilterTabItem(
         key: 'transfer',
-        icon: Icons.sync_alt,
+        icon: Icons.swap_horiz,
         color: const Color(0xFF3B82F6),
         tooltip: 'transfers'.tr(),
       ),
@@ -3167,13 +3098,20 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                               child: SizedBox(
                                 height: tabHeight,
                                 child: Center(
-                                  child: Icon(
-                                    tabs[i].icon,
-                                    size: 20,
-                                    color: i == selectedIndex
-                                        ? tabs[i].color
-                                        : tabs[i].color.withOpacity(0.35),
-                                  ),
+                                  child: tabs[i].key == 'transfer'
+                                      ? TransferIcon(
+                                          size: 20,
+                                          color: i == selectedIndex
+                                              ? tabs[i].color
+                                              : tabs[i].color.withOpacity(0.35),
+                                        )
+                                      : Icon(
+                                          tabs[i].icon,
+                                          size: 20,
+                                          color: i == selectedIndex
+                                              ? tabs[i].color
+                                              : tabs[i].color.withOpacity(0.35),
+                                        ),
                                 ),
                               ),
                             ),
@@ -3309,10 +3247,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         ? account.icon!
         : IconCatalog.suggestIconForName(tx.account);
 
-    final String titleText = hasSubcategory
-        ? '${tx.category} - ${tx.subcategory}'
-        : tx.category;
-
     return Card(
       margin: const EdgeInsets.only(bottom: 6),
       child: ListTile(
@@ -3334,9 +3268,33 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         title: Row(
           children: [
             Expanded(
-              child: Text(
-                titleText,
-                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+              child: Text.rich(
+                TextSpan(
+                  style: const TextStyle(fontSize: 14, color: Colors.white),
+                  children: [
+                    TextSpan(
+                      text: tx.category,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    if (hasSubcategory) ...[
+                      const TextSpan(
+                        text: ' - ',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w300,
+                          color: Colors.white54,
+                        ),
+                      ),
+                      TextSpan(
+                        text: tx.subcategory,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w300,
+                          color: Colors.white70,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
@@ -3404,12 +3362,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       orElse: () => AccountModel(name: tr.toAccount, currency: tr.currency),
     );
 
-    const fromColor = Color(0xFFFB923C);
+    const fromColor = Color(0xFF38BDF8);
     final fromIconId = fromAcc.icon != null && fromAcc.icon!.isNotEmpty
         ? fromAcc.icon!
         : IconCatalog.suggestIconForName(fromAcc.name);
 
-    const toColor = Color(0xFFFB923C);
+    const toColor = Color(0xFF38BDF8);
     final toIconId = toAcc.icon != null && toAcc.icon!.isNotEmpty
         ? toAcc.icon!
         : IconCatalog.suggestIconForName(toAcc.name);
@@ -3431,10 +3389,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           width: 36,
           height: 36,
           child: Center(
-            child: Icon(
-              Icons.sync_alt,
+            child: TransferIcon(
+              size: 24,
               color: Color(0xFF60A5FA),
-              size: 28,
             ),
           ),
         ),
@@ -3520,7 +3477,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           title: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.account_balance_wallet_outlined, color: Color(0xFF6366F1)),
+              const LyhvarLogo(size: 24),
               const SizedBox(width: 10),
               Text('app_name'.tr(), style: const TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.5)),
             ],
@@ -3631,7 +3588,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           final accIconId = accModel?.icon != null && accModel!.icon!.isNotEmpty
               ? accModel.icon!
               : IconCatalog.suggestIconForName(_selectedAccountFilter!);
-          const accColor = Color(0xFFFB923C);
+          const accColor = Color(0xFF38BDF8);
 
           titleWidget = Row(
             mainAxisSize: MainAxisSize.min,
@@ -3662,17 +3619,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
           switch (_selectedFilter) {
             case 'expense':
-              tabIcon = Icons.remove_circle_outline;
+              tabIcon = Icons.south_east;
               tabColor = const Color(0xFFEF4444);
               tabTitle = 'expenses'.tr();
               break;
             case 'income':
-              tabIcon = Icons.add_circle_outline;
+              tabIcon = Icons.north_east;
               tabColor = const Color(0xFF10B981);
               tabTitle = 'income'.tr();
               break;
             case 'transfer':
-              tabIcon = Icons.sync_alt;
+              tabIcon = Icons.swap_horiz;
               tabColor = const Color(0xFF3B82F6);
               tabTitle = 'transfers'.tr();
               break;
@@ -3687,7 +3644,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           titleWidget = Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(tabIcon, color: tabColor, size: 20),
+              if (_selectedFilter == 'transfer')
+                TransferIcon(size: 20, color: tabColor)
+              else
+                Icon(tabIcon, color: tabColor, size: 20),
               const SizedBox(width: 8),
               Text(tabTitle, style: const TextStyle(fontWeight: FontWeight.bold)),
               if (_currentBudget != null) ...[
@@ -3801,19 +3761,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     decoration: BoxDecoration(
                       color: const Color(0xFF1E293B),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFF6366F1).withOpacity(0.4), width: 1.5),
+                      border: Border.all(color: const Color(0xFF10B981).withOpacity(0.4), width: 1.5),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF6366F1).withOpacity(0.2),
+                          color: const Color(0xFF10B981).withOpacity(0.2),
                           blurRadius: 10,
                           offset: const Offset(0, 2),
                         ),
                       ],
                     ),
-                    child: const Icon(
-                      Icons.account_balance_wallet_outlined,
-                      color: Color(0xFF6366F1),
-                      size: 24,
+                    child: const Center(
+                      child: LyhvarLogo(size: 26),
                     ),
                   ),
                   const SizedBox(width: 14),
@@ -3867,7 +3825,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   ),
                   _buildDrawerItem(
                     icon: Icons.account_balance_outlined,
-                    iconColor: const Color(0xFFF97316),
+                    iconColor: const Color(0xFF38BDF8),
                     title: 'menu_accounts'.tr(),
                     onTap: () {
                       Navigator.pop(context);
@@ -4330,6 +4288,7 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
     IconData? trailingIcon,
     bool crossfadeStep1 = false,
     bool animateContentChanges = false,
+    Widget Function(double size, Color color, List<Shadow>? shadows)? customIconBuilder,
   }) {
     final iconShadows = hasGlow
         ? [
@@ -4357,13 +4316,15 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
           ]
         : null;
 
+    Widget renderIcon(double size) {
+      if (customIconBuilder != null) {
+        return customIconBuilder(size, iconColor, iconShadows);
+      }
+      return Icon(icon, size: size, color: iconColor, shadows: iconShadows);
+    }
+
     if (!isActive || textProgress <= 0.0) {
-      return Icon(
-        icon,
-        size: isActive ? 22 : 28,
-        color: iconColor,
-        shadows: iconShadows,
-      );
+      return renderIcon(isActive ? 22 : 28);
     }
 
     if (crossfadeStep1) {
@@ -4372,7 +4333,7 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
         children: [
           Opacity(
             opacity: (1.0 - textProgress).clamp(0.0, 1.0),
-            child: Icon(icon, size: 22, color: iconColor, shadows: iconShadows),
+            child: renderIcon(22),
           ),
           Opacity(
             opacity: textProgress.clamp(0.0, 1.0),
@@ -4410,7 +4371,7 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
       mainAxisAlignment: MainAxisAlignment.center,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 22, color: iconColor, shadows: iconShadows),
+        renderIcon(22),
         SizedBox(width: 8.0 * textProgress),
         ClipRect(
           child: Align(
@@ -4605,8 +4566,8 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
         final Color expenseTargetFg;
 
         if (isAccountsActive) {
-          expenseTargetBorder = const Color(0xFFF97316);
-          expenseTargetFg = const Color(0xFFF97316);
+          expenseTargetBorder = const Color(0xFF38BDF8);
+          expenseTargetFg = const Color(0xFF38BDF8);
         } else if (isCategoriesActive) {
           final categoryTabProgress = Curves.easeInOutCubic.transform(_categoryTabController.value);
           expenseTargetBorder = Color.lerp(
@@ -4668,11 +4629,11 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
           leftLabel = 'add_account'.tr();
         } else if (isCategoriesActive) {
           leftIcon = widget.categoriesIsIncome
-              ? Icons.add_circle_outline
-              : Icons.remove_circle_outline;
+              ? Icons.north_east
+              : Icons.south_east;
           leftLabel = widget.categoriesIsIncome ? 'create_income_category'.tr() : 'create_expense_category'.tr();
         } else {
-          leftIcon = Icons.remove_circle_outline;
+          leftIcon = Icons.south_east;
           leftLabel = widget.isEditingTx ? 'save_changes'.tr() : 'record_expense'.tr();
         }
 
@@ -4832,7 +4793,7 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
                                   child: _buildButtonContent(
                                     isActive: isIncomeActive,
                                     textProgress: textProgress,
-                                    icon: Icons.add_circle_outline,
+                                    icon: Icons.north_east,
                                     label: widget.isEditingTx ? 'save_changes'.tr() : 'record_income'.tr(),
                                     iconColor: incomeFgColor,
                                     textColor: incomeFgColor,
@@ -4913,13 +4874,18 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
                                   child: _buildButtonContent(
                                     isActive: isTransferActive,
                                     textProgress: textProgress,
-                                    icon: Icons.sync_alt,
+                                    icon: Icons.swap_horiz,
                                     label: transferLabel,
                                     iconColor: transferFgColor,
                                     textColor: transferFgColor,
                                     hasGlow: transferHasGlow,
                                     trailingIcon: isStep1 ? Icons.arrow_forward : null,
                                     crossfadeStep1: isStep1,
+                                    customIconBuilder: (size, color, shadows) => TransferIcon(
+                                      size: size,
+                                      color: color,
+                                      shadows: shadows,
+                                    ),
                                   ),
                                 ),
                               ),

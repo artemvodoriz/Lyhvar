@@ -133,7 +133,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Now projected balance should be 500.00 € with south_east arrow
-    expect(find.byIcon(Icons.south_east), findsOneWidget);
+    expect(find.byIcon(Icons.south_east), findsWidgets);
     expect(find.text('500.00 €'), findsOneWidget);
 
     // Enter 50 via numpad
@@ -179,7 +179,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Income should display north_east arrow
-    expect(find.byIcon(Icons.north_east), findsOneWidget);
+    expect(find.byIcon(Icons.north_east), findsWidgets);
     expect(find.text('500.00 €'), findsOneWidget);
 
     // Enter 100 via numpad

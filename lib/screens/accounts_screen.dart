@@ -9,6 +9,7 @@ import '../widgets/app_icon.dart';
 import '../widgets/color_picker_widget.dart';
 import '../widgets/icon_picker_dialog.dart';
 import '../widgets/metal_background.dart';
+import '../widgets/confirm_delete_dialog.dart';
 
 /// Screen for managing financial accounts: creating, renaming, reordering, and deleting.
 class AccountsScreen extends StatefulWidget {
@@ -604,45 +605,9 @@ class AccountsScreenState extends State<AccountsScreen> {
   }
 
   Future<void> _confirmDeleteAccount(AccountModel account) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1E293B),
-        title: Center(child: Text('delete_account_confirm'.tr())),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'delete_account_question'.tr(params: {'name': account.name}),
-              style: const TextStyle(color: Colors.white, fontSize: 14),
-            ),
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: Colors.blueGrey.withOpacity(0.2),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                'delete_account_desc'.tr(),
-                style: const TextStyle(fontSize: 12, color: Colors.white70),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text('cancel'.tr()),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text('delete'.tr(), style: const TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
+    final confirmed = await ConfirmDeleteDialog.show(
+      context,
+      title: 'delete_account_confirm'.tr(),
     );
 
     if (confirmed == true && mounted) {
@@ -670,6 +635,15 @@ class AccountsScreenState extends State<AccountsScreen> {
     await widget.repository.saveAccounts(_accounts);
   }
 
+  Widget _proxyDecorator(Widget child, int index, Animation<double> animation) {
+    return Material(
+      color: Colors.transparent,
+      elevation: 0,
+      shadowColor: Colors.transparent,
+      child: child,
+    );
+  }
+
   Widget _buildAccountCard(AccountModel account, int index, {required bool isReorderable}) {
     final accColor = _getAccountColor(account);
     final accIconId = _getAccountIconId(account);
@@ -677,6 +651,7 @@ class AccountsScreenState extends State<AccountsScreen> {
     return Card(
       key: ValueKey(account.name),
       margin: const EdgeInsets.only(bottom: 8),
+      elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(color: accColor.withOpacity(0.35), width: 1),
@@ -839,6 +814,7 @@ class AccountsScreenState extends State<AccountsScreen> {
                           itemCount: _accounts.length,
                           onReorder: _onReorder,
                           buildDefaultDragHandles: false,
+                          proxyDecorator: _proxyDecorator,
                           itemBuilder: (context, index) {
                             final acc = _accounts[index];
                             return _buildAccountCard(acc, index, isReorderable: true);
@@ -883,7 +859,7 @@ class AccountsScreenState extends State<AccountsScreen> {
                     borderRadius: BorderRadius.circular(28),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFFF97316).withOpacity(0.35),
+                        color: const Color(0xFF38BDF8).withOpacity(0.35),
                         blurRadius: 10,
                         spreadRadius: 0.5,
                       ),
@@ -897,10 +873,10 @@ class AccountsScreenState extends State<AccountsScreen> {
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF090D16),
-                      foregroundColor: const Color(0xFFF97316),
+                      foregroundColor: const Color(0xFF38BDF8),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(28),
-                        side: const BorderSide(color: Color(0xFFF97316), width: 1.5),
+                        side: const BorderSide(color: Color(0xFF38BDF8), width: 1.5),
                       ),
                       elevation: 0,
                       shadowColor: Colors.transparent,
@@ -912,10 +888,10 @@ class AccountsScreenState extends State<AccountsScreen> {
                         Icon(
                           Icons.add_circle_outline,
                           size: 22,
-                          color: const Color(0xFFF97316),
+                          color: const Color(0xFF38BDF8),
                           shadows: [
-                            Shadow(color: const Color(0xFFF97316).withOpacity(0.85), blurRadius: 4.0),
-                            Shadow(color: const Color(0xFFF97316).withOpacity(0.35), blurRadius: 10.0),
+                            Shadow(color: const Color(0xFF38BDF8).withOpacity(0.85), blurRadius: 4.0),
+                            Shadow(color: const Color(0xFF38BDF8).withOpacity(0.35), blurRadius: 10.0),
                           ],
                         ),
                         const SizedBox(width: 8),
@@ -925,10 +901,10 @@ class AccountsScreenState extends State<AccountsScreen> {
                             fontSize: 17.5,
                             fontWeight: FontWeight.bold,
                             letterSpacing: 0.3,
-                            color: const Color(0xFFF97316),
+                            color: const Color(0xFF38BDF8),
                             shadows: [
-                              Shadow(color: const Color(0xFFF97316).withOpacity(0.70), blurRadius: 4.0),
-                              Shadow(color: const Color(0xFFF97316).withOpacity(0.25), blurRadius: 8.0),
+                              Shadow(color: const Color(0xFF38BDF8).withOpacity(0.70), blurRadius: 4.0),
+                              Shadow(color: const Color(0xFF38BDF8).withOpacity(0.25), blurRadius: 8.0),
                             ],
                           ),
                         ),

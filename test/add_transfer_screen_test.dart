@@ -126,7 +126,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // In Step 2, destination projected balance is 1000 + 300 = 1300.00 € with north_east arrow
-    expect(find.byIcon(Icons.north_east), findsOneWidget);
+    expect(find.byIcon(Icons.north_east), findsWidgets);
     expect(find.text('1300.00 €'), findsOneWidget);
 
     // 3. Test back navigation: Tapping back arrow in AppBar returns to Step 1

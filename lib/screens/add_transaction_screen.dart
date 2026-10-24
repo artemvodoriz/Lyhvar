@@ -10,6 +10,7 @@ import '../services/icon_catalog.dart';
 import '../services/localization_service.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/metal_background.dart';
+import '../widgets/confirm_delete_dialog.dart';
 import '../widgets/numpad_widget.dart';
 import '../widgets/vfd_display.dart';
 
@@ -238,7 +239,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
   }
 
   Color _getAccountColor(String accountName) {
-    return const Color(0xFFFB923C);
+    return const Color(0xFF38BDF8);
   }
 
   String _getCategoryIconId(String categoryName) {
@@ -753,51 +754,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
   }
 
   Future<void> _confirmDeleteTransaction() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1E293B),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-        actionsAlignment: MainAxisAlignment.center,
-        title: Center(
-          child: Text(
-            'delete_tx_confirm'.tr(),
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
-          ),
-        ),
-        actions: [
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF334155),
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              minimumSize: const Size(110, 42),
-            ),
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(
-              'cancel'.tr(),
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFEF4444),
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              minimumSize: const Size(110, 42),
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(
-              'delete'.tr(),
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-            ),
-          ),
-        ],
-      ),
+    final confirmed = await ConfirmDeleteDialog.show(
+      context,
+      title: 'delete_tx_confirm'.tr(),
     );
 
     if (confirmed == true && mounted) {
@@ -1583,7 +1542,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
                                             mainAxisAlignment: MainAxisAlignment.center,
                                             children: [
                                               Icon(
-                                                _isExpense ? Icons.remove_circle_outline : Icons.add_circle_outline,
+                                                _isExpense ? Icons.south_east : Icons.north_east,
                                                 size: 22,
                                                 color: activeColor,
                                                 shadows: canSubmit

@@ -8,8 +8,8 @@ class ColorCatalog {
   static const Color expenseColor = Color(0xFFEF4444);
   static const Color incomeColor = Color(0xFF10B981);
   static const Color transferColor = Color(0xFF3B82F6);
-  static const Color accountColor = Color(0xFFF97316);
-  static const Color accountAccentColor = Color(0xFFFB923C);
+  static const Color accountColor = Color(0xFF38BDF8);
+  static const Color accountAccentColor = Color(0xFF38BDF8);
 
   static const String expenseHex = AppColors.expenseHex;
   static const String incomeHex = AppColors.incomeHex;

@@ -65,7 +65,7 @@ class TransactionInputPanel extends StatelessWidget {
   }
 
   Color _getAccountColor(String name) {
-    return const Color(0xFFFB923C);
+    return const Color(0xFF38BDF8);
   }
 
   String _getAccountIconId(String name) {
@@ -595,7 +595,7 @@ class TransactionInputPanel extends StatelessWidget {
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     Icon(
-                                      isExpense ? Icons.remove_circle_outline : Icons.add_circle_outline,
+                                      isExpense ? Icons.south_east : Icons.north_east,
                                       size: 22,
                                       color: activeColor,
                                       shadows: _canSubmit

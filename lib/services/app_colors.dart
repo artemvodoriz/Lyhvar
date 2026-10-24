@@ -10,8 +10,8 @@ class AppColors {
   /// Blue for Transfers
   static const String transferHex = '#3B82F6';
 
-  /// Orange for Accounts
-  static const String accountHex = '#F97316';
+  /// Luminescent Sky Blue for Accounts
+  static const String accountHex = '#38BDF8';
 
   /// Returns the standardized hex string for a category based on whether it is income or expense.
   static String hexForCategory({required bool isIncome}) => isIncome ? incomeHex : expenseHex;

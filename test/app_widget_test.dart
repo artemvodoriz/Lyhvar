@@ -11,6 +11,7 @@ import 'package:lyhvar/screens/categories_screen.dart';
 import 'package:lyhvar/screens/accounts_screen.dart';
 
 import 'package:lyhvar/models/custom_svg_icon.dart';
+import 'package:lyhvar/widgets/transfer_icon.dart';
 import 'package:lyhvar/widgets/vfd_display.dart';
 
 class MockBudgetRepository implements IBudgetRepository {
@@ -84,7 +85,7 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.text('Калита'), findsOneWidget);
+    expect(find.text('Лихвар'), findsOneWidget);
   });
 
   testWidgets('HomeScreen has fixed top controls and only transaction list scrolls', (WidgetTester tester) async {
@@ -130,8 +131,8 @@ void main() {
     expect(netCardPosAfter.dy, equals(netCardPosBefore.dy));
 
     // Verify diagonal income/expense icons exist
-    expect(find.byIcon(Icons.north_east), findsOneWidget);
-    expect(find.byIcon(Icons.south_east), findsOneWidget);
+    expect(find.byIcon(Icons.north_east), findsWidgets);
+    expect(find.byIcon(Icons.south_east), findsWidgets);
 
     // Verify account balances in accounts grid and total
     expect(find.text('965.00 €'), findsOneWidget);
@@ -182,9 +183,9 @@ void main() {
 
     // Verify correct icons inside tabs
     expect(find.descendant(of: allTab, matching: find.byIcon(Icons.format_list_bulleted_rounded)), findsOneWidget);
-    expect(find.descendant(of: expTab, matching: find.byIcon(Icons.remove_circle_outline)), findsOneWidget);
-    expect(find.descendant(of: incTab, matching: find.byIcon(Icons.add_circle_outline)), findsOneWidget);
-    expect(find.descendant(of: trTab, matching: find.byIcon(Icons.sync_alt)), findsOneWidget);
+    expect(find.descendant(of: expTab, matching: find.byIcon(Icons.south_east)), findsOneWidget);
+    expect(find.descendant(of: incTab, matching: find.byIcon(Icons.north_east)), findsOneWidget);
+    expect(find.descendant(of: trTab, matching: find.byType(TransferIcon)), findsOneWidget);
 
     // Tap Expense tab
     await tester.tap(expTab);
@@ -248,8 +249,17 @@ void main() {
     await tester.pumpWidget(LyhvarApp(repository: repo));
     await tester.pumpAndSettle();
 
-    // Verify title has "Покупки - Amazon"
-    expect(find.text('Покупки - Amazon'), findsOneWidget);
+    // Verify title has "Покупки - Amazon" with bold category and light subcategory
+    final titleFinder = find.text('Покупки - Amazon');
+    expect(titleFinder, findsOneWidget);
+    final textWidget = tester.widget<Text>(titleFinder);
+    final rootSpan = textWidget.textSpan as TextSpan;
+    final spans = rootSpan.children!.cast<TextSpan>();
+    expect(spans[0].text, equals('Покупки'));
+    expect(spans[0].style?.fontWeight, equals(FontWeight.w600));
+    expect(spans[2].text, equals('Amazon'));
+    expect(spans[2].style?.fontWeight, equals(FontWeight.w300));
+
     // Verify subtitle has date and note
     expect(find.text('2026-10-05'), findsOneWidget);
     expect(find.text('• Книжка'), findsOneWidget);
@@ -440,9 +450,9 @@ void main() {
     await tester.pumpAndSettle();
 
     // 1. Home mode: bottom bar has 3 buttons in order: Expense (left, 50%), Income (middle, 25%), Transfer (right, 25%)
-    final homeExpenseBtnFinder = find.widgetWithIcon(ElevatedButton, Icons.remove_circle_outline);
-    final homeIncomeBtnFinder = find.widgetWithIcon(ElevatedButton, Icons.add_circle_outline);
-    final homeTransferBtnFinder = find.widgetWithIcon(ElevatedButton, Icons.sync_alt);
+    final homeExpenseBtnFinder = find.widgetWithIcon(ElevatedButton, Icons.south_east);
+    final homeIncomeBtnFinder = find.ancestor(of: find.byIcon(Icons.north_east), matching: find.byType(ElevatedButton)).first;
+    final homeTransferBtnFinder = find.ancestor(of: find.byType(TransferIcon), matching: find.byType(ElevatedButton));
 
     expect(homeExpenseBtnFinder, findsOneWidget);
     expect(homeIncomeBtnFinder, findsOneWidget);
@@ -505,7 +515,7 @@ void main() {
     expect(find.text('Записати прибуток'), findsNothing);
     expect(find.text('Далі - Обрати рахунок отримувач'), findsNothing);
 
-    final homeIncomeBtn = find.widgetWithIcon(ElevatedButton, Icons.add_circle_outline);
+    final homeIncomeBtn = find.ancestor(of: find.byIcon(Icons.north_east), matching: find.byType(ElevatedButton)).first;
     expect(homeIncomeBtn, findsOneWidget);
 
     // Tap the green Income button
@@ -525,11 +535,11 @@ void main() {
     expect(midIncomeBg, isNot(equals(const Color(0xFF334155))));
 
     // Inactive collapsing buttons must NEVER lose their vibrant contour colors and keep dark display background
-    final midExpenseBtn = tester.widget<ElevatedButton>(find.widgetWithIcon(ElevatedButton, Icons.remove_circle_outline));
+    final midExpenseBtn = tester.widget<ElevatedButton>(find.widgetWithIcon(ElevatedButton, Icons.south_east));
     expect(midExpenseBtn.style?.backgroundColor?.resolve({}), equals(const Color(0xFF090D16)));
     expect((midExpenseBtn.style?.shape?.resolve({}) as RoundedRectangleBorder).side.color, equals(const Color(0xFFEF4444)));
 
-    final midTransferBtn = tester.widget<ElevatedButton>(find.widgetWithIcon(ElevatedButton, Icons.sync_alt));
+    final midTransferBtn = tester.widget<ElevatedButton>(find.ancestor(of: find.byType(TransferIcon), matching: find.byType(ElevatedButton)));
     expect(midTransferBtn.style?.backgroundColor?.resolve({}), equals(const Color(0xFF090D16)));
     expect((midTransferBtn.style?.shape?.resolve({}) as RoundedRectangleBorder).side.color, equals(const Color(0xFF2563EB)));
 
@@ -559,9 +569,9 @@ void main() {
 
     // Returning to home: texts are gone, buttons back in home mode
     expect(find.text('Записати прибуток'), findsNothing);
-    expect(find.widgetWithIcon(ElevatedButton, Icons.remove_circle_outline), findsOneWidget);
-    expect(find.widgetWithIcon(ElevatedButton, Icons.add_circle_outline), findsOneWidget);
-    expect(find.widgetWithIcon(ElevatedButton, Icons.sync_alt), findsOneWidget);
+    expect(find.widgetWithIcon(ElevatedButton, Icons.south_east), findsOneWidget);
+    expect(find.ancestor(of: find.byIcon(Icons.north_east), matching: find.byType(ElevatedButton)).first, findsOneWidget);
+    expect(find.ancestor(of: find.byType(TransferIcon), matching: find.byType(ElevatedButton)), findsOneWidget);
   });
 
   testWidgets('Accounts and Categories transitions smoothly inside shell and morphs bottom button', (WidgetTester tester) async {
@@ -585,18 +595,18 @@ void main() {
     expect(find.text('Керування рахунками'), findsOneWidget);
     expect(find.text('Додати рахунок'), findsOneWidget);
 
-    // Verify bottom button has morphed to Orange (0xFFF97316) contour and full width
-    final orangeBtnFinder = find.widgetWithText(ElevatedButton, 'Додати рахунок');
-    expect(orangeBtnFinder, findsOneWidget);
-    final orangeBtn = tester.widget<ElevatedButton>(orangeBtnFinder);
-    expect(orangeBtn.style?.backgroundColor?.resolve({}), const Color(0xFF090D16));
-    expect((orangeBtn.style?.shape?.resolve({}) as RoundedRectangleBorder).side.color, const Color(0xFFF97316));
+    // Verify bottom button has morphed to Sky Blue (0xFF38BDF8) contour and full width
+    final accountBtnFinder = find.widgetWithText(ElevatedButton, 'Додати рахунок');
+    expect(accountBtnFinder, findsOneWidget);
+    final accountBtn = tester.widget<ElevatedButton>(accountBtnFinder);
+    expect(accountBtn.style?.backgroundColor?.resolve({}), const Color(0xFF090D16));
+    expect((accountBtn.style?.shape?.resolve({}) as RoundedRectangleBorder).side.color, const Color(0xFF38BDF8));
 
     // Tap back to Home
     await tester.tap(find.byIcon(Icons.arrow_back));
     await tester.pumpAndSettle();
 
-    expect(find.text('Калита'), findsOneWidget);
+    expect(find.text('Лихвар'), findsOneWidget);
     expect(find.text('Додати рахунок'), findsNothing);
 
     // 2. Enter Categories mode via Drawer
@@ -653,7 +663,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.arrow_back));
     await tester.pumpAndSettle();
 
-    expect(find.text('Калита'), findsOneWidget);
+    expect(find.text('Лихвар'), findsOneWidget);
     expect(find.text('Створити прибуток'), findsNothing);
   });
 
@@ -731,7 +741,7 @@ void main() {
     expect(find.byType(RollingVfdDisplay), findsOneWidget);
 
     // 2. Tap Add Expense button
-    final addExpenseBtn = find.widgetWithIcon(ElevatedButton, Icons.remove_circle_outline);
+    final addExpenseBtn = find.widgetWithIcon(ElevatedButton, Icons.south_east);
     await tester.tap(addExpenseBtn);
     await tester.pump(); // Start transition
 
@@ -854,7 +864,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // 3. Open Add Expense screen -> verify AppBar centerTitle is true
-    final addExpenseBtn = find.widgetWithIcon(ElevatedButton, Icons.remove_circle_outline);
+    final addExpenseBtn = find.widgetWithIcon(ElevatedButton, Icons.south_east);
     await tester.tap(addExpenseBtn);
     await tester.pumpAndSettle();
     final addExpenseAppBar = tester.widget<AppBar>(find.byType(AppBar));
@@ -882,7 +892,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // 1. Enter Add Expense mode
-    final addExpenseBtn = find.widgetWithIcon(ElevatedButton, Icons.remove_circle_outline);
+    final addExpenseBtn = find.widgetWithIcon(ElevatedButton, Icons.south_east);
     await tester.tap(addExpenseBtn);
     await tester.pumpAndSettle();
 
@@ -1005,7 +1015,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('full_transactions_view')), findsNothing);
-    expect(find.text('Калита'), findsOneWidget);
+    expect(find.text('Лихвар'), findsOneWidget);
   });
 
   testWidgets('Delete transaction dialog shows centered title, no second line, and symmetrical buttons with white text', (WidgetTester tester) async {
@@ -1049,6 +1059,91 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Видалити запис?'), findsNothing);
+  });
+
+  testWidgets('Delete account dialog shows centered title, no explanation text, and symmetrical buttons', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = MockBudgetRepository();
+    await tester.pumpWidget(LyhvarApp(repository: repo));
+    await tester.pump();
+    await tester.pump();
+
+    // 1. Enter Accounts mode via Drawer
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.account_balance_outlined));
+    await tester.pumpAndSettle();
+
+    // Tap delete on first account
+    await tester.tap(find.byIcon(Icons.delete_outline).first);
+    await tester.pumpAndSettle();
+
+    // Verify dialog title is present
+    expect(find.text('Видалити рахунок?'), findsOneWidget);
+    // Verify no explanation text or second line
+    expect(find.textContaining('Рахунок буде видалено'), findsNothing);
+    expect(find.textContaining('Ви дійсно бажаєте'), findsNothing);
+
+    // Verify buttons
+    final cancelBtnFinder = find.widgetWithText(ElevatedButton, 'Скасувати');
+    final deleteBtnFinder = find.widgetWithText(ElevatedButton, 'Видалити');
+    expect(cancelBtnFinder, findsOneWidget);
+    expect(deleteBtnFinder, findsOneWidget);
+
+    final cancelBtn = tester.widget<ElevatedButton>(cancelBtnFinder);
+    final deleteBtn = tester.widget<ElevatedButton>(deleteBtnFinder);
+    expect(cancelBtn.style?.backgroundColor?.resolve({}), const Color(0xFF334155));
+    expect(deleteBtn.style?.backgroundColor?.resolve({}), const Color(0xFFEF4444));
+
+    // Cancel dismisses dialog
+    await tester.tap(cancelBtnFinder);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Видалити рахунок?'), findsNothing);
+  });
+
+  testWidgets('Delete category dialog shows centered title, no explanation text, and symmetrical buttons', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = MockBudgetRepository();
+    await tester.pumpWidget(LyhvarApp(repository: repo));
+    await tester.pump();
+    await tester.pump();
+
+    // 1. Enter Categories mode via Drawer
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.category_outlined));
+    await tester.pumpAndSettle();
+
+    // Tap delete on first category
+    await tester.tap(find.byIcon(Icons.delete_outline).first);
+    await tester.pumpAndSettle();
+
+    // Verify dialog title is present
+    expect(find.text('Видалити категорію?'), findsOneWidget);
+    // Verify no explanation text
+    expect(find.textContaining('Вона перестане'), findsNothing);
+    expect(find.textContaining('Ви дійсно бажаєте'), findsNothing);
+
+    // Verify buttons
+    final cancelBtnFinder = find.widgetWithText(ElevatedButton, 'Скасувати');
+    final deleteBtnFinder = find.widgetWithText(ElevatedButton, 'Видалити');
+    expect(cancelBtnFinder, findsOneWidget);
+    expect(deleteBtnFinder, findsOneWidget);
+
+    // Cancel dismisses dialog
+    await tester.tap(cancelBtnFinder);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Видалити категорію?'), findsNothing);
   });
 }
 

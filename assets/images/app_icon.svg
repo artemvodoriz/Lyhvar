@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <!-- Background metal gradient -->
+    <radialGradient id="bg-grad" cx="50%" cy="32%" r="75%">
+      <stop offset="0%" stop-color="#232938" />
+      <stop offset="60%" stop-color="#171A24" />
+      <stop offset="100%" stop-color="#0C0E14" />
+    </radialGradient>
+
+    <!-- Ambient phosphor bloom circle -->
+    <radialGradient id="ambient-glow" cx="50%" cy="48%" r="52%">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.36" />
+      <stop offset="40%" stop-color="#10B981" stop-opacity="0.14" />
+      <stop offset="85%" stop-color="#10B981" stop-opacity="0.02" />
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Luminescent neon ribbon gradient -->
+    <linearGradient id="neon-ribbon" x1="160" y1="60" x2="330" y2="440" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4ADE80" />
+      <stop offset="45%" stop-color="#34D399" />
+      <stop offset="100%" stop-color="#10B981" />
+    </linearGradient>
+
+    <!-- Luminescent glow filter for back ribbon (glow halo) -->
+    <filter id="neon-glow-back" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="14" result="blur1" />
+      <feGaussianBlur in="SourceGraphic" stdDeviation="28" result="blur2" />
+      <feMerge>
+        <feMergeNode in="blur2" />
+        <feMergeNode in="blur1" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+
+    <!-- Luminescent glow filter for front ribbon (with 3D separation drop shadow) -->
+    <filter id="neon-glow-front" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="-3" dy="6" stdDeviation="6" flood-color="#07090F" flood-opacity="0.85" result="shadow" />
+      <feGaussianBlur in="SourceGraphic" stdDeviation="14" result="blur1" />
+      <feGaussianBlur in="SourceGraphic" stdDeviation="28" result="blur2" />
+      <feMerge>
+        <feMergeNode in="shadow" />
+        <feMergeNode in="blur2" />
+        <feMergeNode in="blur1" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1024" height="1024" fill="url(#bg-grad)" />
+
+  <!-- Ambient phosphor glow -->
+  <circle cx="512" cy="512" r="440" fill="url(#ambient-glow)" />
+
+  <!-- Centered Logo Group: scale 1.62, offset 107 -->
+  <g transform="translate(107, 107) scale(1.62)">
+    <!-- Права опора - яскрава, люмінісцентна та з неоновим світінням -->
+    <path d="M 284.16 250.00 L 271.35 260.67 L 258.54 275.62 L 256.40 284.16 L 269.21 309.78 L 282.02 361.01 L 286.29 395.17 L 286.29 437.87 L 388.76 437.87 L 388.76 397.30 L 328.99 395.17 L 326.85 361.01 L 316.18 311.91 L 297.00 267.08 Z" fill="url(#neon-ribbon)" filter="url(#neon-glow-back)" />
+    
+    <!-- Основна передня стрічка з переходом на передній план та тінню над правою опорою -->
+    <path d="M 280.00 64.16 L 265.06 59.89 L 222.36 62.02 L 194.61 76.97 L 173.26 104.72 L 166.85 126.07 L 168.99 164.49 L 192.47 209.33 L 213.82 230.67 L 241.57 200.79 L 211.69 158.09 L 209.55 128.20 L 213.82 119.66 L 233.03 102.58 L 262.92 102.58 L 284.27 121.80 L 288.54 145.28 L 271.46 181.57 L 218.09 241.35 L 188.20 290.45 L 175.39 331.01 L 168.99 388.65 L 164.72 397.30 L 109.21 397.30 L 109.21 437.87 L 209.55 437.87 L 213.82 363.15 L 230.90 301.24 L 250.11 269.21 L 303.48 209.33 L 322.70 177.30 L 328.99 155.96 L 328.99 126.07 L 320.45 100.45 L 303.48 79.10 Z" fill="url(#neon-ribbon)" filter="url(#neon-glow-front)" />
+  </g>
+</svg>

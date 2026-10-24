@@ -9,6 +9,7 @@ import '../services/color_catalog.dart';
 import '../services/icon_catalog.dart';
 import '../services/localization_service.dart';
 import 'app_icon.dart';
+import 'confirm_delete_dialog.dart';
 
 /// Convenient helper function for displaying the IconPickerDialog.
 Future<String?> showIconPickerDialog(
@@ -603,31 +604,9 @@ class _IconPickerDialogState extends State<IconPickerDialog> {
   }
 
   Future<void> _confirmDeleteSvg(String iconId, String iconName) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1E293B),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: Color(0xFF334155)),
-        ),
-        title: Text('delete_svg_icon_confirm'.tr(), style: const TextStyle(color: Colors.white, fontSize: 16)),
-        content: Text(
-          'delete_svg_icon_prompt'.tr(params: {'name': iconName}),
-          style: const TextStyle(color: Colors.white70, fontSize: 13),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text('cancel'.tr()),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent, foregroundColor: Colors.white),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text('delete'.tr()),
-          ),
-        ],
-      ),
+    final confirmed = await ConfirmDeleteDialog.show(
+      context,
+      title: 'delete_svg_icon_confirm'.tr(),
     );
 
     if (confirmed == true) {

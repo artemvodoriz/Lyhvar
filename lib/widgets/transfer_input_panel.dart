@@ -4,6 +4,7 @@ import '../services/color_catalog.dart';
 import '../services/icon_catalog.dart';
 import '../services/localization_service.dart';
 import 'app_icon.dart';
+import 'transfer_icon.dart';
 import 'numpad_widget.dart';
 
 /// Input panel for transferring funds in Step 1 or Step 2 within the persistent shell.
@@ -76,7 +77,7 @@ class TransferInputPanel extends StatelessWidget {
   }
 
   Color _getAccountColor(String name) {
-    return const Color(0xFFFB923C);
+    return const Color(0xFF38BDF8);
   }
 
   String _getAccountIconId(String name) {
@@ -100,28 +101,29 @@ class TransferInputPanel extends StatelessWidget {
     return acc.currency == 'USD' ? '\$' : '€';
   }
 
-  IconData _getTypeIcon(String type) {
+  Widget _buildTypeIcon(String type, {double size = 22, Color? color}) {
+    final c = color ?? const Color(0xFF60A5FA);
     switch (type) {
       case 'Продаж валюти':
       case 'Обмін валют':
       case 'Currency exchange':
-        return Icons.currency_exchange;
+        return Icon(Icons.currency_exchange, size: size, color: c);
       case 'Отримання готівки':
       case 'Зняття готівки':
       case 'Cash withdrawal':
-        return Icons.local_atm;
+        return Icon(Icons.local_atm, size: size, color: c);
       case 'Поповнення рахунку':
       case 'Поповнення':
       case 'Top up':
-        return Icons.add_card;
+        return Icon(Icons.add_card, size: size, color: c);
       case 'Комісія':
       case 'Commission':
-        return Icons.percent;
+        return Icon(Icons.percent, size: size, color: c);
       case 'Трансфер коштів':
       case 'Власні кошти':
       case 'Own funds':
       default:
-        return Icons.sync_alt;
+        return TransferIcon(size: size, color: c);
     }
   }
 
@@ -189,7 +191,7 @@ class TransferInputPanel extends StatelessWidget {
                       iconId: fromAccount.isNotEmpty ? _getAccountIconId(fromAccount) : null,
                       fallback: Icons.account_balance_wallet_outlined,
                       size: 24,
-                      color: fromAccount.isNotEmpty ? _getAccountColor(fromAccount) : const Color(0xFFFB923C),
+                      color: fromAccount.isNotEmpty ? _getAccountColor(fromAccount) : const Color(0xFF38BDF8),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -427,7 +429,7 @@ class TransferInputPanel extends StatelessWidget {
                             iconId: toAccount.isNotEmpty ? _getAccountIconId(toAccount) : null,
                             fallback: Icons.account_balance_wallet_outlined,
                             size: 24,
-                            color: toAccount.isNotEmpty ? _getAccountColor(toAccount) : const Color(0xFFFB923C),
+                            color: toAccount.isNotEmpty ? _getAccountColor(toAccount) : const Color(0xFF38BDF8),
                           ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -503,8 +505,8 @@ class TransferInputPanel extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 4.5, horizontal: 8),
                     child: Row(
                       children: [
-                        Icon(
-                          _getTypeIcon(selectedType),
+                        _buildTypeIcon(
+                          selectedType,
                           size: 24,
                           color: const Color(0xFF60A5FA),
                         ),
@@ -626,8 +628,8 @@ class TransferInputPanel extends StatelessWidget {
                       ),
                     ),
                     child: Center(
-                      child: Icon(
-                        _getTypeIcon(selectedType),
+                      child: _buildTypeIcon(
+                        selectedType,
                         size: 22,
                         color: selectedType.isNotEmpty ? const Color(0xFF60A5FA) : Colors.white70,
                       ),
@@ -728,8 +730,7 @@ class TransferInputPanel extends StatelessWidget {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(
-                          Icons.sync_alt,
+                        TransferIcon(
                           size: 20,
                           color: activeColor,
                           shadows: _canSaveTransfer

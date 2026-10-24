@@ -9,7 +9,9 @@ import '../services/icon_catalog.dart';
 import '../services/localization_service.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/metal_background.dart';
+import '../widgets/confirm_delete_dialog.dart';
 import '../widgets/numpad_widget.dart';
+import '../widgets/transfer_icon.dart';
 import '../widgets/vfd_display.dart';
 
 /// Screen for adding and editing account-to-account fund transfers, currency exchanges,
@@ -197,7 +199,7 @@ class _AddTransferScreenState extends State<AddTransferScreen>
   }
 
   Color _getAccountColor(String accountName) {
-    return const Color(0xFFFB923C);
+    return const Color(0xFF38BDF8);
   }
 
   void _onNumpadPress(String key) {
@@ -311,17 +313,18 @@ class _AddTransferScreenState extends State<AddTransferScreen>
     return acc.currency == 'USD' ? '\$' : '€';
   }
 
-  IconData _getTypeIcon(String type) {
+  Widget _buildTypeIcon(String type, {double size = 22, Color? color}) {
+    final c = color ?? const Color(0xFF60A5FA);
     switch (type) {
       case 'Продаж валюти':
-        return Icons.currency_exchange_rounded;
+        return Icon(Icons.currency_exchange_rounded, size: size, color: c);
       case 'Отримання готівки':
-        return Icons.payments_outlined;
+        return Icon(Icons.payments_outlined, size: size, color: c);
       case 'Поповнення рахунку':
-        return Icons.account_balance_outlined;
+        return Icon(Icons.account_balance_outlined, size: size, color: c);
       case 'Трансфер коштів':
       default:
-        return Icons.swap_horiz_rounded;
+        return TransferIcon(size: size, color: c);
     }
   }
 
@@ -550,8 +553,8 @@ class _AddTransferScreenState extends State<AddTransferScreen>
                           ),
                           child: Row(
                             children: [
-                              Icon(
-                                _getTypeIcon(type),
+                              _buildTypeIcon(
+                                type,
                                 color: isSelected ? const Color(0xFF60A5FA) : Colors.white70,
                                 size: 22,
                               ),
@@ -765,51 +768,9 @@ class _AddTransferScreenState extends State<AddTransferScreen>
   }
 
   Future<void> _confirmDelete() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1E293B),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-        actionsAlignment: MainAxisAlignment.center,
-        title: Center(
-          child: Text(
-            'delete_transfer_confirm'.tr(),
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
-          ),
-        ),
-        actions: [
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF334155),
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              minimumSize: const Size(110, 42),
-            ),
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(
-              'cancel'.tr(),
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFEF4444),
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              minimumSize: const Size(110, 42),
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(
-              'delete'.tr(),
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-            ),
-          ),
-        ],
-      ),
+    final confirmed = await ConfirmDeleteDialog.show(
+      context,
+      title: 'delete_transfer_confirm'.tr(),
     );
 
     if (confirmed == true && mounted) {
@@ -1074,7 +1035,7 @@ class _AddTransferScreenState extends State<AddTransferScreen>
                                           iconId: _fromAccount.isNotEmpty ? _getAccountIconId(_fromAccount) : null,
                                           fallback: Icons.account_balance_wallet_outlined,
                                           size: 24,
-                                          color: _fromAccount.isNotEmpty ? _getAccountColor(_fromAccount) : const Color(0xFFFB923C),
+                                          color: _fromAccount.isNotEmpty ? _getAccountColor(_fromAccount) : const Color(0xFF38BDF8),
                                         ),
                                         const SizedBox(width: 12),
                                         Expanded(
@@ -1404,7 +1365,7 @@ class _AddTransferScreenState extends State<AddTransferScreen>
                                                 iconId: _toAccount.isNotEmpty ? _getAccountIconId(_toAccount) : null,
                                                 fallback: Icons.account_balance_wallet_outlined,
                                                 size: 24,
-                                                color: _toAccount.isNotEmpty ? _getAccountColor(_toAccount) : const Color(0xFFFB923C),
+                                                color: _toAccount.isNotEmpty ? _getAccountColor(_toAccount) : const Color(0xFF38BDF8),
                                               ),
                                             const SizedBox(width: 12),
                                             Expanded(
@@ -1480,8 +1441,8 @@ class _AddTransferScreenState extends State<AddTransferScreen>
                                         padding: const EdgeInsets.symmetric(vertical: 4.5, horizontal: 8),
                                         child: Row(
                                           children: [
-                                            Icon(
-                                              _getTypeIcon(_selectedType),
+                                            _buildTypeIcon(
+                                              _selectedType,
                                               size: 24,
                                               color: const Color(0xFF60A5FA),
                                             ),
@@ -1601,8 +1562,8 @@ class _AddTransferScreenState extends State<AddTransferScreen>
                                           ),
                                         ),
                                         child: Center(
-                                          child: Icon(
-                                            _getTypeIcon(_selectedType),
+                                          child: _buildTypeIcon(
+                                            _selectedType,
                                             size: 22,
                                             color: const Color(0xFF60A5FA),
                                           ),
@@ -1703,8 +1664,7 @@ class _AddTransferScreenState extends State<AddTransferScreen>
                                       child: Row(
                                         mainAxisAlignment: MainAxisAlignment.center,
                                         children: [
-                                          Icon(
-                                            Icons.sync_alt,
+                                          TransferIcon(
                                             size: 22,
                                             color: activeColor,
                                             shadows: canSaveTransfer

@@ -7,7 +7,7 @@ void main() {
   group('LocalizationService Tests', () {
     test('Translates keys using default Ukrainian language', () {
       final loc = LocalizationService.instance;
-      expect(loc.tr('app_name'), 'Калита');
+      expect(loc.tr('app_name'), 'Лихвар');
       expect(loc.tr('section_main'), 'Головне');
       expect(loc.tr('menu_accounts'), 'Рахунки');
       expect(loc.tr('menu_categories'), 'Категорії');
@@ -20,7 +20,7 @@ void main() {
       await loc.setLanguage('en');
       expect(loc.currentLanguage, 'en');
 
-      expect('app_name'.tr(), 'Kalyta');
+      expect('app_name'.tr(), 'Lyhvar');
       expect('section_main'.tr(), 'Main');
       expect('menu_accounts'.tr(), 'Accounts');
       expect('menu_categories'.tr(), 'Categories');
@@ -28,15 +28,17 @@ void main() {
       expect('section_settings'.tr(), 'Settings');
       expect('month_1'.tr(), 'January');
       expect('month_short_1'.tr(), 'Jan');
-      expect('delete_account_question'.tr(params: {'name': 'Cash'}), 'Are you sure you want to delete account «Cash» from the list?');
+      expect('delete_account_confirm'.tr(), 'Delete account?');
+      expect('account_deleted'.tr(params: {'name': 'Cash'}), 'Account «Cash» removed from list.');
 
       // Switch back to Ukrainian
       await loc.setLanguage('uk');
       expect(loc.currentLanguage, 'uk');
-      expect('app_name'.tr(), 'Калита');
+      expect('app_name'.tr(), 'Лихвар');
       expect('month_1'.tr(), 'Січень');
       expect('month_short_1'.tr(), 'Січ');
-      expect('delete_account_question'.tr(params: {'name': 'Готівка'}), 'Ви дійсно бажаєте видалити рахунок «Готівка» зі списку?');
+      expect('delete_account_confirm'.tr(), 'Видалити рахунок?');
+      expect('account_deleted'.tr(params: {'name': 'Готівка'}), 'Рахунок «Готівка» видалено зі списку.');
     });
 
     test('Extensible CSV parsing supports adding any new language dynamically', () async {
@@ -44,7 +46,7 @@ void main() {
 
       // Simulate a CSV containing an additional Polish column
       const customCsv = '''key,uk,en,pl
-app_name,Калита,Kalyta,Kalita
+app_name,Лихвар,Lyhvar,Lichwiarz
 menu_accounts,Рахунки,Accounts,Konta
 ''';
 
@@ -53,7 +55,7 @@ menu_accounts,Рахунки,Accounts,Konta
 
       await loc.setLanguage('pl');
       expect(loc.currentLanguage, 'pl');
-      expect('app_name'.tr(), 'Kalita');
+      expect('app_name'.tr(), 'Lichwiarz');
       expect('menu_accounts'.tr(), 'Konta');
 
       // Switch back to Ukrainian

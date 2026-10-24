@@ -307,33 +307,39 @@ class VfdDisplay extends StatelessWidget {
   }
 
   /// Generates multi-layered phosphor bloom shadows resembling physical vacuum tube emissions.
+  /// Expands bloom spread across an ultra-wide envelope while keeping opacity delicate and soft.
   static List<Shadow> createPhosphorGlow(Color color, double fontSize) {
-    final coreWhiteHot = Color.lerp(color, Colors.white, 0.30) ?? color;
+    final coreWhiteHot = Color.lerp(color, Colors.white, 0.40) ?? color;
     return [
       // Hot incandescent filament / phosphor core: sharp bright center line
       Shadow(
-        color: coreWhiteHot.withValues(alpha: 0.80),
-        blurRadius: fontSize * 0.015,
+        color: coreWhiteHot.withValues(alpha: 0.92),
+        blurRadius: fontSize * 0.02,
       ),
       // Saturated close phosphor glow
       Shadow(
-        color: color.withValues(alpha: 0.55),
-        blurRadius: fontSize * 0.05,
+        color: color.withValues(alpha: 0.62),
+        blurRadius: fontSize * 0.08,
       ),
       // Delicate inner phosphor bloom
       Shadow(
-        color: color.withValues(alpha: 0.30),
-        blurRadius: fontSize * 0.12,
+        color: color.withValues(alpha: 0.38),
+        blurRadius: fontSize * 0.22,
       ),
       // Atmospheric halo spreading into surrounding tube space
       Shadow(
-        color: color.withValues(alpha: 0.14),
-        blurRadius: fontSize * 0.28,
+        color: color.withValues(alpha: 0.22),
+        blurRadius: fontSize * 0.48,
       ),
       // Soft dispersed glass scatter
       Shadow(
-        color: color.withValues(alpha: 0.06),
-        blurRadius: fontSize * 0.50,
+        color: color.withValues(alpha: 0.12),
+        blurRadius: fontSize * 0.85,
+      ),
+      // Ultra-wide ambient phosphor emission field
+      Shadow(
+        color: color.withValues(alpha: 0.07),
+        blurRadius: fontSize * 1.30,
       ),
     ];
   }
@@ -345,6 +351,44 @@ class VfdDisplay extends StatelessWidget {
       Shadow(color: core.withValues(alpha: 0.60), blurRadius: 1.0),
       Shadow(color: color.withValues(alpha: 0.20), blurRadius: 2.5),
       Shadow(color: color.withValues(alpha: 0.06), blurRadius: 5.0),
+    ];
+  }
+
+  /// Generates multi-layered phosphor bloom shadows specifically tailored for interactive button icons and labels.
+  /// Expands bloom spread across an ultra-wide envelope while keeping opacity delicate and soft for crystal-clear readability.
+  static List<Shadow> createButtonGlow(Color color, [double size = 22.0]) {
+    final coreWhiteHot = Color.lerp(color, Colors.white, 0.40) ?? color;
+    return [
+      // Hot incandescent filament core: tight sharp line preserving letterform legibility
+      Shadow(
+        color: coreWhiteHot.withValues(alpha: 0.65),
+        blurRadius: math.max(1.2, size * 0.06),
+      ),
+      // Saturated close phosphor glow
+      Shadow(
+        color: color.withValues(alpha: 0.45),
+        blurRadius: math.max(4.5, size * 0.22),
+      ),
+      // Delicate inner phosphor bloom
+      Shadow(
+        color: color.withValues(alpha: 0.28),
+        blurRadius: math.max(10.5, size * 0.52),
+      ),
+      // Atmospheric halo spreading into surrounding space
+      Shadow(
+        color: color.withValues(alpha: 0.16),
+        blurRadius: math.max(22.0, size * 1.10),
+      ),
+      // Soft dispersed glass scatter
+      Shadow(
+        color: color.withValues(alpha: 0.09),
+        blurRadius: math.max(38.0, size * 1.80),
+      ),
+      // Ultra-wide ambient phosphor emission field
+      Shadow(
+        color: color.withValues(alpha: 0.045),
+        blurRadius: math.max(56.0, size * 2.65),
+      ),
     ];
   }
 

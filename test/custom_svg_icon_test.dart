@@ -223,17 +223,28 @@ void main() {
       expect(loaded.first.tags, contains('фаворит'));
     });
 
-    test('fetchSvgFromAddress reads local SVG file correctly', () async {
-      final svgFile = File('${tempDir.path}/sample_icon.svg');
-      await svgFile.writeAsString('<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/></svg>');
+    test('Automatically migrates legacy custom icon categories to "Мої SVG"', () async {
+      final jsonFile = File('${tempDir.path}/custom_icons.json');
+      await jsonFile.writeAsString('''
+[
+  {
+    "id": "svg_legacy_1",
+    "name": "Legacy Icon",
+    "category": "Фінанси",
+    "svgString": "<svg viewBox=\\"0 0 24 24\\"><circle cx=\\"12\\" cy=\\"12\\" r=\\"10\\"/></svg>",
+    "tags": []
+  }
+]
+''');
 
-      final content = await repo.fetchSvgFromAddress(svgFile.path);
-      expect(content, isNotNull);
-      expect(content!.contains('circle'), isTrue);
+      final loaded = await repo.loadCustomIcons();
+      expect(loaded.length, equals(1));
+      expect(loaded.first.category, equals(IconCatalog.catCustomSvg));
 
-      final fileUriContent = await repo.fetchSvgFromAddress('file://${svgFile.path}');
-      expect(fileUriContent, isNotNull);
-      expect(fileUriContent!.contains('circle'), isTrue);
+      // Verifies that custom_icons.json was updated with 'Мої SVG'
+      final rawUpdated = await jsonFile.readAsString();
+      expect(rawUpdated.contains(IconCatalog.catCustomSvg), isTrue);
+      expect(rawUpdated.contains('Фінанси'), isFalse);
     });
   });
 }

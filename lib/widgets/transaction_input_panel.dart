@@ -6,6 +6,8 @@ import '../services/icon_catalog.dart';
 import '../services/localization_service.dart';
 import 'app_icon.dart';
 import 'numpad_widget.dart';
+import 'vfd_display.dart';
+import 'button_dot_grid.dart';
 
 /// Input panel for adding or editing a transaction within the persistent shell.
 /// Matches the exact pixel-perfect layout and animations of the original add screen.
@@ -563,14 +565,14 @@ class TransactionInputPanel extends StatelessWidget {
                                 boxShadow: [
                                   if (_canSubmit)
                                     BoxShadow(
-                                      color: buttonColor.withOpacity(0.35),
-                                      blurRadius: 10,
-                                      spreadRadius: 0.5,
+                                      color: buttonColor.withOpacity(0.22),
+                                      blurRadius: 18,
+                                      spreadRadius: 0.8,
                                     ),
                                   const BoxShadow(
-                                    color: Colors.black45,
-                                    blurRadius: 6,
-                                    offset: Offset(0, 2),
+                                    color: Colors.black54,
+                                    blurRadius: 12,
+                                    offset: Offset(0, 4),
                                   ),
                                 ],
                               ),
@@ -591,37 +593,40 @@ class TransactionInputPanel extends StatelessWidget {
                                   shadowColor: Colors.transparent,
                                 ),
                                 onPressed: _canSubmit ? onSubmit : null,
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
+                                child: Stack(
+                                  fit: StackFit.expand,
                                   children: [
-                                    Icon(
-                                      isExpense ? Icons.south_east : Icons.north_east,
-                                      size: 22,
-                                      color: activeColor,
-                                      shadows: _canSubmit
-                                          ? [
-                                              Shadow(color: buttonColor.withOpacity(0.85), blurRadius: 4.0),
-                                              Shadow(color: buttonColor.withOpacity(0.35), blurRadius: 10.0),
-                                            ]
-                                          : null,
+                                    ButtonDotGrid(
+                                      color: buttonColor,
+                                      maxAlpha: _canSubmit ? 0.28 : 0.08,
                                     ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      isEditing
-                                          ? 'save_changes'.tr()
-                                          : (isExpense ? 'record_expense'.tr() : 'record_income'.tr()),
-                                      style: TextStyle(
-                                        fontSize: 17.5,
-                                        fontWeight: FontWeight.bold,
-                                        letterSpacing: 0.3,
-                                        color: activeColor,
-                                        shadows: _canSubmit
-                                            ? [
-                                                Shadow(color: buttonColor.withOpacity(0.70), blurRadius: 4.0),
-                                                Shadow(color: buttonColor.withOpacity(0.25), blurRadius: 8.0),
-                                              ]
-                                            : null,
-                                      ),
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(
+                                          isExpense ? Icons.south_east : Icons.north_east,
+                                          size: 22,
+                                          color: activeColor,
+                                          shadows: _canSubmit
+                                              ? VfdDisplay.createButtonGlow(buttonColor, 22.0)
+                                              : null,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          isEditing
+                                              ? 'save_changes'.tr()
+                                              : (isExpense ? 'record_expense'.tr() : 'record_income'.tr()),
+                                          style: TextStyle(
+                                            fontSize: 17.5,
+                                            fontWeight: FontWeight.bold,
+                                            letterSpacing: 0.3,
+                                            color: activeColor,
+                                            shadows: _canSubmit
+                                                ? VfdDisplay.createButtonGlow(buttonColor, 17.5)
+                                                : null,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ],
                                 ),

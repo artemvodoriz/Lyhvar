@@ -2,6 +2,8 @@ import 'dart:convert';
 
 /// Represents a user-imported custom SVG icon.
 class CustomSvgIcon {
+  static const String defaultCategory = 'Мої SVG';
+
   final String id;
   final String name;
   final String category;
@@ -11,10 +13,26 @@ class CustomSvgIcon {
   const CustomSvgIcon({
     required this.id,
     required this.name,
-    this.category = 'Мої SVG',
+    this.category = defaultCategory,
     required this.svgString,
     this.tags = const [],
   });
+
+  CustomSvgIcon copyWith({
+    String? id,
+    String? name,
+    String? category,
+    String? svgString,
+    List<String>? tags,
+  }) {
+    return CustomSvgIcon(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      category: category ?? this.category,
+      svgString: svgString ?? this.svgString,
+      tags: tags ?? this.tags,
+    );
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -27,7 +45,7 @@ class CustomSvgIcon {
   factory CustomSvgIcon.fromJson(Map<String, dynamic> json) => CustomSvgIcon(
         id: json['id'] as String,
         name: json['name'] as String? ?? 'SVG Іконка',
-        category: json['category'] as String? ?? 'Мої SVG',
+        category: 'Мої SVG',
         svgString: json['svgString'] as String? ?? '',
         tags: (json['tags'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? const [],
       );

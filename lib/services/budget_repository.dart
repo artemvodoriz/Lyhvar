@@ -14,8 +14,18 @@ import 'markdown_parser.dart';
 /// Repository for managing Markdown budget files and categories locally via dart:io.
 class BudgetRepository implements IBudgetRepository {
   Directory _budgetDir;
+  final Future<String?> Function()? onPickDirectory;
+  final Future<Directory> Function()? onGetDefaultDirectory;
+  final Future<void> Function(String path)? onPersistDirectory;
+  final Future<bool> Function(String path)? onEnsurePermission;
 
-  BudgetRepository({required Directory budgetDir}) : _budgetDir = budgetDir;
+  BudgetRepository({
+    required Directory budgetDir,
+    this.onPickDirectory,
+    this.onGetDefaultDirectory,
+    this.onPersistDirectory,
+    this.onEnsurePermission,
+  }) : _budgetDir = budgetDir;
 
   Directory get budgetDir => _budgetDir;
 
@@ -92,8 +102,6 @@ class BudgetRepository implements IBudgetRepository {
       );
     } else {
       final updatedTxs = List<TransactionItem>.from(budget.transactions)..add(transaction);
-      // Sort transactions chronologically while preserving relative order for identical dates
-      _sortTransactionsChronologically(updatedTxs);
 
       budget = MonthlyBudget(
         monthId: budget.monthId,
@@ -149,7 +157,6 @@ class BudgetRepository implements IBudgetRepository {
       } else {
         txs.add(newTransaction);
       }
-      _sortTransactionsChronologically(txs);
 
       final updatedBudget = MonthlyBudget(
         monthId: oldBudget.monthId,
@@ -244,7 +251,6 @@ class BudgetRepository implements IBudgetRepository {
       );
     } else {
       final updatedTransfers = List<TransferItem>.from(budget.transfers)..add(transfer);
-      _sortTransfersChronologically(updatedTransfers);
 
       budget = MonthlyBudget(
         monthId: budget.monthId,
@@ -293,8 +299,6 @@ class BudgetRepository implements IBudgetRepository {
       } else {
         trs.add(newTransfer);
       }
-
-      _sortTransfersChronologically(trs);
 
       final updatedBudget = MonthlyBudget(
         monthId: oldBudget.monthId,
@@ -654,6 +658,165 @@ class BudgetRepository implements IBudgetRepository {
     };
   }
 
+  @override
+  Future<bool> pickDirectoryOnDevice() async {
+    if (onPickDirectory == null) return false;
+    final picked = await onPickDirectory!();
+    if (picked != null && picked.isNotEmpty) {
+      if (onEnsurePermission != null) {
+        final hasPerm = await onEnsurePermission!(picked);
+        if (!hasPerm) return false;
+      }
+      final dir = Directory(picked);
+      await initializeCleanDirectory(dir);
+      final res = await setDataDirectory(picked);
+      if (res['success'] == true) {
+        if (onPersistDirectory != null) {
+          await onPersistDirectory!(picked);
+        }
+        return true;
+      }
+    }
+    return false;
+  }
+
+  @override
+  Future<bool> createDefaultDirectory() async {
+    Directory targetDir;
+    if (onGetDefaultDirectory != null) {
+      targetDir = await onGetDefaultDirectory!();
+    } else {
+      targetDir = Directory('budget_data');
+    }
+    await initializeCleanDirectory(targetDir);
+    final res = await setDataDirectory(targetDir.path);
+    if (res['success'] == true) {
+      if (onPersistDirectory != null) {
+        await onPersistDirectory!(targetDir.path);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  /// Initializes a clean budget directory with default starter files if they do not exist.
+  static Future<void> initializeCleanDirectory(Directory dir) async {
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+
+    final categoriesFile = File('${dir.path}/categories.json');
+    if (!await categoriesFile.exists()) {
+      const defaultCategories = [
+        {
+          "name": "Продукти",
+          "icon": "shopping-cart",
+          "color": "#3B82F6",
+          "isIncome": false,
+          "subcategories": []
+        },
+        {
+          "name": "Житло",
+          "icon": "home",
+          "color": "#10B981",
+          "isIncome": false,
+          "subcategories": []
+        },
+        {
+          "name": "Транспорт",
+          "icon": "car",
+          "color": "#F59E0B",
+          "isIncome": false,
+          "subcategories": []
+        },
+        {
+          "name": "Розваги",
+          "icon": "device-gamepad-2",
+          "color": "#8B5CF6",
+          "isIncome": false,
+          "subcategories": []
+        },
+        {
+          "name": "Зарплата",
+          "icon": "cash",
+          "color": "#10B981",
+          "isIncome": true,
+          "subcategories": []
+        }
+      ];
+      await categoriesFile.writeAsString(
+        const JsonEncoder.withIndent('  ').convert(defaultCategories),
+      );
+    }
+
+    final accountsFile = File('${dir.path}/accounts.json');
+    if (!await accountsFile.exists()) {
+      const defaultAccounts = [
+        {
+          "name": "Готівка",
+          "currency": "UAH",
+          "icon": "wallet",
+          "color": "#10B981"
+        },
+        {
+          "name": "Картка",
+          "currency": "UAH",
+          "icon": "credit-card",
+          "color": "#3B82F6"
+        }
+      ];
+      await accountsFile.writeAsString(
+        const JsonEncoder.withIndent('  ').convert(defaultAccounts),
+      );
+    }
+
+    final customIconsFile = File('${dir.path}/custom_icons.json');
+    if (!await customIconsFile.exists()) {
+      await customIconsFile.writeAsString('[]');
+    }
+
+    try {
+      final files = dir.listSync();
+      final hasMd = files.any((f) => f is File && f.path.endsWith('.md'));
+      if (!hasMd) {
+        final now = DateTime.now();
+        final mId = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+        const ukrMonths = [
+          '', 'Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень',
+          'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень'
+        ];
+        final title = '${ukrMonths[now.month]} ${now.year}';
+        final initialContent = '''---
+month: "$mId"
+title: "$title"
+exchangeRateUsdEur: 0.89
+openingBalances:
+  "Готівка": 0.0
+  "Картка": 0.0
+---
+
+# Залишки на початок місяця
+- Готівка: 0.00 UAH
+- Картка: 0.00 UAH
+
+# Трансфери між рахунками
+| Дата | Звідки | Куди | Сума списання | Сума зарахування | Тип | Коментар |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+
+# Транзакції
+| Дата | Категорія | Підкатегорія | Опис | Рахунок | Сума | Валюта |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+
+# Залишки на кінець місяця
+- Готівка: 0.00 UAH
+- Картка: 0.00 UAH
+''';
+        final monthFile = File('${dir.path}/$mId.md');
+        await monthFile.writeAsString(initialContent);
+      }
+    } catch (_) {}
+  }
+
   /// Loads custom SVG icons from custom_icons.json.
   @override
   Future<List<CustomSvgIcon>> loadCustomIcons() async {
@@ -663,7 +826,19 @@ class BudgetRepository implements IBudgetRepository {
         final content = await file.readAsString();
         final dynamic decoded = jsonDecode(content);
         if (decoded is List) {
-          return decoded.map((e) => CustomSvgIcon.fromJson(e as Map<String, dynamic>)).toList();
+          bool needsMigration = false;
+          final icons = decoded.map((e) {
+            final map = e as Map<String, dynamic>;
+            if (map['category'] != CustomSvgIcon.defaultCategory) {
+              needsMigration = true;
+            }
+            return CustomSvgIcon.fromJson(map);
+          }).toList();
+
+          if (needsMigration) {
+            await saveCustomIcons(icons);
+          }
+          return icons;
         }
       } catch (_) {}
     }
@@ -734,27 +909,7 @@ class BudgetRepository implements IBudgetRepository {
     return Directory(fallbackPath);
   }
 
-  /// Chronologically sorts transactions while preserving the relative order of items with identical dates.
-  void _sortTransactionsChronologically(List<TransactionItem> list) {
-    final indexed = list.asMap().entries.toList();
-    indexed.sort((a, b) {
-      final cmp = a.value.date.compareTo(b.value.date);
-      if (cmp != 0) return cmp;
-      return a.key.compareTo(b.key);
-    });
-    list.setAll(0, indexed.map((e) => e.value));
-  }
 
-  /// Chronologically sorts transfers while preserving the relative order of items with identical dates.
-  void _sortTransfersChronologically(List<TransferItem> list) {
-    final indexed = list.asMap().entries.toList();
-    indexed.sort((a, b) {
-      final cmp = a.value.date.compareTo(b.value.date);
-      if (cmp != 0) return cmp;
-      return a.key.compareTo(b.key);
-    });
-    list.setAll(0, indexed.map((e) => e.value));
-  }
 
   String _getPreviousMonthId(String monthId) {
     final parts = monthId.split('-');

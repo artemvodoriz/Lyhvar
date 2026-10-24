@@ -19,7 +19,9 @@ import '../widgets/transfer_icon.dart';
 import '../widgets/lyhvar_logo.dart';
 import '../widgets/metal_background.dart';
 import '../widgets/confirm_delete_dialog.dart';
+import '../widgets/dialog_editable_icon.dart';
 import '../widgets/vfd_display.dart';
+import '../widgets/button_dot_grid.dart';
 import 'accounts_screen.dart';
 import 'categories_screen.dart';
 import 'charts_screen.dart';
@@ -135,6 +137,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   bool _showTotalBalanceOnVfd = false;
 
   String _selectedFilter = 'all';
+  int? _hoveredTabIndex;
   /// Optional account name filter for full screen transactions list.
   /// When non-null, shows all income, expense, and transfers related to this account.
   String? _selectedAccountFilter;
@@ -301,7 +304,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
         child: Container(
-          constraints: const BoxConstraints(maxWidth: 480),
+          constraints: const BoxConstraints(maxWidth: 380),
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
             color: const Color(0xFF1E293B),
@@ -315,16 +318,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Center(
-                child: Icon(
-                  isError ? Icons.warning_amber_rounded : Icons.folder_open_outlined,
-                  color: isError ? Colors.orangeAccent : const Color(0xFF6366F1),
-                  size: 56,
-                ),
-              ),
-              const SizedBox(height: 16),
               Text(
-                isError ? 'access_error'.tr() : 'select_or_create_folder'.tr(),
+                'data_folder_title'.tr(),
                 style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
@@ -338,11 +333,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     ? (_initErrorMessage!.contains('Permission') || _initErrorMessage!.contains('errno = 13')
                         ? 'manage_files_permission_needed'.tr()
                         : _initErrorMessage!)
-                    : 'app_clean_intro'.tr(),
+                    : 'select_or_create_folder_desc'.tr(),
                 style: const TextStyle(fontSize: 13, color: Colors.white70, height: 1.4),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
               if (isError && (_initErrorMessage!.contains('Permission') || _initErrorMessage!.contains('errno = 13'))) ...[
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
@@ -359,96 +354,52 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               ],
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF6366F1),
+                  backgroundColor: const Color(0xFF0F766E),
+                  foregroundColor: Colors.white,
+                  elevation: 0,
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
-                icon: const Icon(Icons.folder_open, color: Colors.white),
-                label: Text('folder_pick_android'.tr(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                icon: const Icon(Icons.create_new_folder_outlined, color: Colors.white, size: 20),
+                label: Text(
+                  'create_default_folder'.tr(),
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
+                ),
                 onPressed: () async {
-                  final picked = await MobileBudgetInit.pickDirectoryWithNativePicker();
-                  if (picked != null && picked.isNotEmpty) {
-                    setState(() => _isLoading = true);
-                    final hasPerm = await MobileBudgetInit.ensureStoragePermission(picked);
-                    if (!hasPerm) {
-                      setState(() {
-                        _initErrorMessage = 'need_permission_settings'.tr();
-                        _isLoading = false;
-                      });
-                      return;
-                    }
-                    await widget.repository.setDataDirectory(picked);
-                    await MobileBudgetInit.persistCustomDirectory(picked);
+                  setState(() => _isLoading = true);
+                  final success = await widget.repository.createDefaultDirectory();
+                  if (success) {
                     await _initData();
+                  } else {
+                    setState(() => _isLoading = false);
                   }
                 },
               ),
               const SizedBox(height: 12),
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF0F766E),
+                  backgroundColor: const Color(0xFF6366F1),
+                  foregroundColor: Colors.white,
+                  elevation: 0,
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
-                icon: const Icon(Icons.create_new_folder_outlined, color: Colors.white),
-                label: Text('folder_create_new'.tr(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                onPressed: () async {
-                  final choice = await showDialog<String>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      backgroundColor: const Color(0xFF1E293B),
-                      title: Center(child: Text('new_database'.tr(), style: const TextStyle(color: Colors.white))),
-                      content: Text(
-                        'new_database_prompt'.tr(),
-                        style: const TextStyle(color: Colors.white70),
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(ctx, 'default'),
-                          child: Text('in_app_storage'.tr(), style: const TextStyle(color: Color(0xFF6366F1))),
-                        ),
-                        ElevatedButton(
-                          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1)),
-                          onPressed: () => Navigator.pop(ctx, 'custom'),
-                          child: Text('pick_folder_system'.tr(), style: const TextStyle(color: Colors.white)),
-                        ),
-                      ],
-                    ),
-                  );
-
-                  if (choice != null) {
-                    setState(() => _isLoading = true);
-                    Directory targetDir;
-                    if (choice == 'custom') {
-                      final picked = await MobileBudgetInit.pickDirectoryWithNativePicker();
-                      if (picked == null || picked.isEmpty) {
-                        setState(() => _isLoading = false);
-                        return;
-                      }
-                      await MobileBudgetInit.ensureStoragePermission(picked);
-                      targetDir = Directory(picked);
-                    } else {
-                      targetDir = await MobileBudgetInit.getDefaultDirectory();
-                    }
-
-                    await MobileBudgetInit.initializeCleanDirectory(targetDir);
-                    await widget.repository.setDataDirectory(targetDir.path);
-                    await MobileBudgetInit.persistCustomDirectory(targetDir.path);
-                    await _initData();
-                  }
-                },
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.white70,
-                  side: const BorderSide(color: Color(0xFF475569)),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                icon: const Icon(Icons.folder_open_rounded, color: Colors.white, size: 20),
+                label: Text(
+                  'pick_folder_on_device'.tr(),
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
                 ),
-                icon: const Icon(Icons.settings, size: 18),
-                label: Text('folder_manual_settings'.tr()),
                 onPressed: () async {
-                  final changed = await SettingsDialog.show(context, repository: widget.repository);
-                  if (changed == true) {
+                  setState(() => _isLoading = true);
+                  final success = await widget.repository.pickDirectoryOnDevice();
+                  if (success) {
                     await _initData();
+                  } else {
+                    setState(() => _isLoading = false);
                   }
                 },
               ),
@@ -674,6 +625,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     setState(() {
       _shellMode = targetMode;
       _returnShellMode = AppShellMode.home;
+      _categoriesIsIncome = false;
       _txAmountString = '0.00';
       _fromAmountString = '0.00';
       _toAmountString = '0.00';
@@ -700,38 +652,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       return;
     }
 
-    String dateStr;
-    if (_editingTx != null) {
-      final oldDateOnly = _editingTx!.date.length >= 10
-          ? _editingTx!.date.substring(0, 10)
-          : _editingTx!.date;
-      final selectedDateOnly = DateFormat('yyyy-MM-dd').format(_selectedDate);
-      if (selectedDateOnly == oldDateOnly) {
-        dateStr = _editingTx!.date;
-      } else {
-        final now = DateTime.now();
-        final dt = DateTime(
-          _selectedDate.year,
-          _selectedDate.month,
-          _selectedDate.day,
-          now.hour,
-          now.minute,
-          now.second,
-        );
-        dateStr = DateFormat('yyyy-MM-dd HH:mm:ss').format(dt);
-      }
-    } else {
-      final now = DateTime.now();
-      final dt = DateTime(
-        _selectedDate.year,
-        _selectedDate.month,
-        _selectedDate.day,
-        now.hour,
-        now.minute,
-        now.second,
-      );
-      dateStr = DateFormat('yyyy-MM-dd HH:mm:ss').format(dt);
-    }
+    final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
     final targetMonthId = '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}';
     final tx = TransactionItem(
       date: dateStr,
@@ -828,38 +749,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       return;
     }
 
-    String dateStr;
-    if (_editingTransfer != null) {
-      final oldDateOnly = _editingTransfer!.date.length >= 10
-          ? _editingTransfer!.date.substring(0, 10)
-          : _editingTransfer!.date;
-      final selectedDateOnly = DateFormat('yyyy-MM-dd').format(_selectedDate);
-      if (selectedDateOnly == oldDateOnly) {
-        dateStr = _editingTransfer!.date;
-      } else {
-        final now = DateTime.now();
-        final dt = DateTime(
-          _selectedDate.year,
-          _selectedDate.month,
-          _selectedDate.day,
-          now.hour,
-          now.minute,
-          now.second,
-        );
-        dateStr = DateFormat('yyyy-MM-dd HH:mm:ss').format(dt);
-      }
-    } else {
-      final now = DateTime.now();
-      final dt = DateTime(
-        _selectedDate.year,
-        _selectedDate.month,
-        _selectedDate.day,
-        now.hour,
-        now.minute,
-        now.second,
-      );
-      dateStr = DateFormat('yyyy-MM-dd HH:mm:ss').format(dt);
-    }
+    final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
     final targetMonthId = '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}';
     final note = _transferNoteController.text.trim();
     final description = note.isNotEmpty ? '$_transferType: $note' : _transferType;
@@ -1165,30 +1055,21 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   Future<CategoryModel?> _showCreateCategoryDialog({required bool isIncome}) async {
     final catController = TextEditingController();
-    final subcatController = TextEditingController();
-    bool selectedIsIncome = isIncome;
-    String selectedIcon = isIncome ? 'arrow-up' : 'arrow-down';
-    String? selectedSubIcon;
+    final bool selectedIsIncome = isIncome;
+    String selectedIcon = isIncome ? 'cash' : 'tag';
     final formKey = GlobalKey<FormState>();
-
-    catController.addListener(() {
-      final text = catController.text.trim();
-      if (text.isNotEmpty) {
-        final suggested = IconCatalog.suggestIconForName(text);
-        if (suggested != null && (selectedIcon == 'arrow-up' || selectedIcon == 'arrow-down')) {
-          selectedIcon = suggested;
-        }
-      }
-    });
+    final currentColor = selectedIsIncome ? const Color(0xFF10B981) : const Color(0xFFEF4444);
 
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogCtx) {
         return StatefulBuilder(
           builder: (context, setDialogState) {
-            final currentColor = selectedIsIncome ? const Color(0xFF10B981) : const Color(0xFFEF4444);
             return AlertDialog(
               backgroundColor: const Color(0xFF1E293B),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              actionsPadding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+              actionsAlignment: MainAxisAlignment.center,
               title: Center(
                 child: Text(
                   selectedIsIncome ? 'new_income_category'.tr() : 'new_expense_category'.tr(),
@@ -1202,37 +1083,53 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      SegmentedButton<bool>(
-                        segments: [
-                          ButtonSegment<bool>(
-                            value: false,
-                            label: Text('expense'.tr()),
-                            icon: const Icon(Icons.south_east, color: Color(0xFFEF4444), size: 16),
-                          ),
-                          ButtonSegment<bool>(
-                            value: true,
-                            label: Text('income_single'.tr()),
-                            icon: const Icon(Icons.north_east, color: Color(0xFF10B981), size: 16),
-                          ),
-                        ],
-                        selected: {selectedIsIncome},
-                        onSelectionChanged: (val) {
-                          setDialogState(() {
-                            selectedIsIncome = val.first;
-                            if (selectedIcon == 'arrow-up' || selectedIcon == 'arrow-down') {
-                              selectedIcon = selectedIsIncome ? 'arrow-up' : 'arrow-down';
-                            }
-                          });
+                      DialogEditableIcon(
+                        iconId: selectedIcon,
+                        color: currentColor,
+                        fallback: Icons.category,
+                        onTap: () async {
+                          final picked = await showIconPickerDialog(
+                            context,
+                            selectedIconName: selectedIcon,
+                            previewColor: currentColor,
+                            repository: widget.repository,
+                          );
+                          if (picked != null) {
+                            setDialogState(() => selectedIcon = picked);
+                          }
                         },
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 20),
                       TextFormField(
                         controller: catController,
                         autofocus: true,
+                        style: const TextStyle(color: Colors.white, fontSize: 15),
+                        onChanged: (text) {
+                          if (selectedIcon == 'tag' || selectedIcon == 'cash') {
+                            final suggested = IconCatalog.suggestIconForName(text);
+                            if (suggested != 'tag' && suggested != 'cash') {
+                              setDialogState(() => selectedIcon = suggested);
+                            }
+                          }
+                        },
                         decoration: InputDecoration(
-                          labelText: '${'category_name'.tr()} *',
-                          hintText: selectedIsIncome ? 'e.g.: Salary, Investments...' : 'e.g.: Groceries, Transport...',
-                          border: const OutlineInputBorder(),
+                          hintText: 'category_name'.tr(),
+                          hintStyle: const TextStyle(color: Colors.white38, fontSize: 14),
+                          filled: true,
+                          fillColor: const Color(0xFF0F172A),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(color: Colors.white12),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(color: Colors.white12),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(color: currentColor, width: 1.5),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                         ),
                         validator: (value) {
                           if (value == null || value.trim().isEmpty) {
@@ -1241,107 +1138,42 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           return null;
                         },
                       ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'category_icon'.tr(),
-                        style: const TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          InkWell(
-                            onTap: () async {
-                              final picked = await showIconPickerDialog(
-                                context,
-                                selectedIconName: selectedIcon,
-                                previewColor: currentColor,
-                                repository: widget.repository,
-                              );
-                              if (picked != null) {
-                                setDialogState(() => selectedIcon = picked);
-                              }
-                            },
-                            borderRadius: BorderRadius.circular(24),
-                            child: Container(
-                              width: 48,
-                              height: 48,
-                              decoration: BoxDecoration(
-                                color: currentColor.withOpacity(0.18),
-                                shape: BoxShape.circle,
-                                border: Border.all(color: currentColor, width: 2),
-                              ),
-                              child: Center(
-                                child: AppIcon(
-                                  iconId: selectedIcon,
-                                  color: currentColor,
-                                  size: 26,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  IconCatalog.find(selectedIcon)?.name ?? selectedIcon,
-                                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
-                                ),
-                                const SizedBox(height: 2),
-                                OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(
-                                    visualDensity: VisualDensity.compact,
-                                    side: BorderSide(color: currentColor.withOpacity(0.6), width: 0.8),
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                  ),
-                                  icon: Icon(Icons.apps_outlined, size: 14, color: currentColor),
-                                  label: Text('choose_other_icon'.tr(), style: TextStyle(fontSize: 12, color: currentColor)),
-                                  onPressed: () async {
-                                    final picked = await showIconPickerDialog(
-                                      context,
-                                      selectedIconName: selectedIcon,
-                                      previewColor: currentColor,
-                                      repository: widget.repository,
-                                    );
-                                    if (picked != null) {
-                                      setDialogState(() => selectedIcon = picked);
-                                    }
-                                  },
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      const Divider(color: Colors.white24),
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: subcatController,
-                        decoration: InputDecoration(
-                          labelText: 'subcategory_optional'.tr(),
-                          hintText: 'e.g.: Supermarket, Market...',
-                          border: const OutlineInputBorder(),
-                        ),
-                      ),
                     ],
                   ),
                 ),
               ),
               actions: [
-                TextButton(
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF334155),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    minimumSize: const Size(110, 42),
+                  ),
                   onPressed: () => Navigator.pop(dialogCtx, false),
-                  child: Text('cancel'.tr()),
+                  child: Text(
+                    'cancel'.tr(),
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                  ),
                 ),
                 ElevatedButton(
-                  style: ElevatedButton.styleFrom(backgroundColor: currentColor),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: currentColor,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    minimumSize: const Size(110, 42),
+                  ),
                   onPressed: () {
                     if (formKey.currentState?.validate() ?? false) {
                       Navigator.pop(dialogCtx, true);
                     }
                   },
-                  child: Text('add'.tr(), style: const TextStyle(color: Colors.white)),
+                  child: Text(
+                    'create'.tr(),
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                  ),
                 ),
               ],
             );
@@ -1352,16 +1184,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
     if (confirmed == true && mounted) {
       final cat = catController.text.trim();
-      final sub = subcatController.text.trim();
       final standardHex = ColorCatalog.hexForCategory(isIncome: selectedIsIncome);
       await widget.repository.registerCategory(
         category: cat,
-        subcategory: sub.isNotEmpty ? sub : null,
+        subcategory: null,
         icon: selectedIcon,
         color: standardHex,
         isIncome: selectedIsIncome,
-        subcategoryIcon: sub.isNotEmpty ? selectedSubIcon : null,
-        subcategoryColor: sub.isNotEmpty ? standardHex : null,
       );
       await _reloadCategoriesOnly();
       if (_userCategories.any((c) => c.name == cat)) {
@@ -1394,6 +1223,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           builder: (context, setDialogState) {
             return AlertDialog(
               backgroundColor: const Color(0xFF1E293B),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              actionsPadding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+              actionsAlignment: MainAxisAlignment.center,
               title: Center(
                 child: Text(
                   'new_subcategory'.tr(),
@@ -1409,16 +1241,49 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     children: [
                       Text(
                         '${'category_prefix'.tr()}: ${category.name}',
+                        textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 13, color: parentColor, fontWeight: FontWeight.w600),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 16),
+                      DialogEditableIcon(
+                        iconId: selectedSubIcon,
+                        color: parentColor,
+                        fallback: Icons.subdirectory_arrow_right,
+                        onTap: () async {
+                          final picked = await showIconPickerDialog(
+                            context,
+                            selectedIconName: selectedSubIcon,
+                            previewColor: parentColor,
+                            repository: widget.repository,
+                          );
+                          if (picked != null) {
+                            setDialogState(() => selectedSubIcon = picked);
+                          }
+                        },
+                      ),
+                      const SizedBox(height: 20),
                       TextFormField(
                         controller: controller,
                         autofocus: true,
+                        style: const TextStyle(color: Colors.white, fontSize: 15),
                         decoration: InputDecoration(
-                          labelText: '${'subcategory_name'.tr()} *',
-                          hintText: 'e.g.: Groceries, Utilities...',
-                          border: const OutlineInputBorder(),
+                          hintText: 'subcategory_name'.tr(),
+                          hintStyle: const TextStyle(color: Colors.white38, fontSize: 14),
+                          filled: true,
+                          fillColor: const Color(0xFF0F172A),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(color: Colors.white12),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(color: Colors.white12),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(color: parentColor, width: 1.5),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                         ),
                         validator: (value) {
                           if (value == null || value.trim().isEmpty) {
@@ -1427,110 +1292,42 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           return null;
                         },
                       ),
-                      const SizedBox(height: 16),
-                      Text(
-                        '${'category_icon'.tr()} (${'subcategory_optional'.tr()}):',
-                        style: const TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          InkWell(
-                            onTap: () async {
-                              final picked = await showIconPickerDialog(
-                                context,
-                                selectedIconName: selectedSubIcon,
-                                previewColor: parentColor,
-                                repository: widget.repository,
-                              );
-                              if (picked != null) {
-                                setDialogState(() => selectedSubIcon = picked);
-                              }
-                            },
-                            borderRadius: BorderRadius.circular(22),
-                            child: Container(
-                              width: 44,
-                              height: 44,
-                              decoration: BoxDecoration(
-                                color: parentColor.withOpacity(0.2),
-                                shape: BoxShape.circle,
-                                border: Border.all(color: parentColor, width: 2),
-                              ),
-                              child: Center(
-                                child: AppIcon(
-                                  iconId: selectedSubIcon,
-                                  color: parentColor,
-                                  size: 22,
-                                  fallback: Icons.subdirectory_arrow_right,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  selectedSubIcon != null
-                                      ? (IconCatalog.find(selectedSubIcon)?.name ?? selectedSubIcon!)
-                                      : 'by_default'.tr(),
-                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white),
-                                ),
-                                const SizedBox(height: 2),
-                                Row(
-                                  children: [
-                                    OutlinedButton(
-                                      style: OutlinedButton.styleFrom(
-                                        visualDensity: VisualDensity.compact,
-                                        side: BorderSide(color: parentColor.withOpacity(0.6), width: 0.8),
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                      ),
-                                      onPressed: () async {
-                                        final picked = await showIconPickerDialog(
-                                          context,
-                                          selectedIconName: selectedSubIcon,
-                                          previewColor: parentColor,
-                                          repository: widget.repository,
-                                        );
-                                        if (picked != null) {
-                                          setDialogState(() => selectedSubIcon = picked);
-                                        }
-                                      },
-                                      child: Text('choose_icon'.tr(), style: TextStyle(fontSize: 11, color: parentColor)),
-                                    ),
-                                    if (selectedSubIcon != null) ...[
-                                      const SizedBox(width: 6),
-                                      TextButton(
-                                        style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-                                        onPressed: () => setDialogState(() => selectedSubIcon = null),
-                                        child: Text('reset'.tr(), style: const TextStyle(fontSize: 11, color: Colors.white54)),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
                     ],
                   ),
                 ),
               ),
               actions: [
-                TextButton(
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF334155),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    minimumSize: const Size(110, 42),
+                  ),
                   onPressed: () => Navigator.pop(dialogCtx, false),
-                  child: Text('cancel'.tr()),
+                  child: Text(
+                    'cancel'.tr(),
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                  ),
                 ),
                 ElevatedButton(
-                  style: ElevatedButton.styleFrom(backgroundColor: parentColor),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: parentColor,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    minimumSize: const Size(110, 42),
+                  ),
                   onPressed: () {
                     if (formKey.currentState?.validate() ?? false) {
                       Navigator.pop(dialogCtx, true);
                     }
                   },
-                  child: Text('add'.tr(), style: const TextStyle(color: Colors.white)),
+                  child: Text(
+                    'create'.tr(),
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                  ),
                 ),
               ],
             );
@@ -3017,7 +2814,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       _FilterTabItem(
         key: 'all',
         icon: Icons.format_list_bulleted_rounded,
-        color: const Color(0xFFF97316),
+        color: const Color(0x40FFFFFF),
         tooltip: 'all'.tr(),
       ),
       _FilterTabItem(
@@ -3059,6 +2856,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   child: CustomPaint(
                     painter: _FolderTabsPainter(
                       selectedIndex: selectedIndex,
+                      hoveredIndex: _hoveredTabIndex,
                       tabColors: tabs.map((t) => t.color).toList(),
                       gap: gap,
                       radius: 10.0,
@@ -3076,44 +2874,71 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           message: tabs[i].tooltip,
                           child: Material(
                             color: Colors.transparent,
-                            child: InkWell(
-                              key: ValueKey('filter_${tabs[i].key}'),
-                              borderRadius: const BorderRadius.vertical(top: Radius.circular(10)),
-                              onTap: () {
-                                if (_selectedFilter != tabs[i].key) {
-                                  setState(() => _selectedFilter = tabs[i].key);
-                                  if (_feedScrollController.hasClients) {
-                                    _feedScrollController.jumpTo(0.0);
-                                  }
-                                } else {
-                                  setState(() {
-                                    _selectedAccountFilter = null;
-                                    _shellMode = AppShellMode.fullTransactions;
-                                  });
-                                  if (_fullFeedScrollController.hasClients) {
-                                    _fullFeedScrollController.jumpTo(0.0);
-                                  }
-                                }
+                            child: Builder(
+                              builder: (context) {
+                                final tabAccentColor = tabs[i].key == 'all' ? Colors.white : tabs[i].color;
+                                final isSelected = i == selectedIndex;
+                                final isHovered = i == _hoveredTabIndex;
+                                final isLit = isSelected || isHovered;
+
+                                final iconColor = isLit
+                                    ? tabAccentColor
+                                    : (tabs[i].key == 'all'
+                                        ? Colors.white38
+                                        : tabs[i].color.withOpacity(0.35));
+
+                                final iconShadows = isLit
+                                    ? VfdDisplay.createSublineGlow(tabAccentColor)
+                                    : null;
+
+                                return InkWell(
+                                  key: ValueKey('filter_${tabs[i].key}'),
+                                  borderRadius: const BorderRadius.vertical(top: Radius.circular(10)),
+                                  hoverColor: tabAccentColor.withOpacity(0.12),
+                                  splashColor: tabAccentColor.withOpacity(0.24),
+                                  highlightColor: tabAccentColor.withOpacity(0.12),
+                                  onHover: (hovering) {
+                                    if ((_hoveredTabIndex == i) != hovering) {
+                                      setState(() {
+                                        _hoveredTabIndex = hovering ? i : null;
+                                      });
+                                    }
+                                  },
+                                  onTap: () {
+                                    if (_selectedFilter != tabs[i].key) {
+                                      setState(() => _selectedFilter = tabs[i].key);
+                                      if (_feedScrollController.hasClients) {
+                                        _feedScrollController.jumpTo(0.0);
+                                      }
+                                    } else {
+                                      setState(() {
+                                        _selectedAccountFilter = null;
+                                        _shellMode = AppShellMode.fullTransactions;
+                                      });
+                                      if (_fullFeedScrollController.hasClients) {
+                                        _fullFeedScrollController.jumpTo(0.0);
+                                      }
+                                    }
+                                  },
+                                  child: SizedBox(
+                                    height: tabHeight,
+                                    child: Center(
+                                      child: tabs[i].key == 'transfer'
+                                          ? TransferIcon(
+                                              size: 20,
+                                              color: iconColor,
+                                              shadows: iconShadows,
+                                            )
+                                          : Icon(
+                                              tabs[i].icon,
+                                              size: 20,
+                                              color: iconColor,
+                                              shadows: iconShadows,
+                                            ),
+                                    ),
+                                  ),
+                                );
                               },
-                              child: SizedBox(
-                                height: tabHeight,
-                                child: Center(
-                                  child: tabs[i].key == 'transfer'
-                                      ? TransferIcon(
-                                          size: 20,
-                                          color: i == selectedIndex
-                                              ? tabs[i].color
-                                              : tabs[i].color.withOpacity(0.35),
-                                        )
-                                      : Icon(
-                                          tabs[i].icon,
-                                          size: 20,
-                                          color: i == selectedIndex
-                                              ? tabs[i].color
-                                              : tabs[i].color.withOpacity(0.35),
-                                        ),
-                                ),
-                              ),
                             ),
                           ),
                         ),
@@ -3162,20 +2987,20 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final items = <_FeedItem>[];
 
     if (_selectedAccountFilter != null) {
-      for (int i = 0; i < budget.transactions.length; i++) {
+      for (int i = budget.transactions.length - 1; i >= 0; i--) {
         final tx = budget.transactions[i];
         if (tx.account == _selectedAccountFilter) {
           items.add(_TransactionFeedItem(tx, i));
         }
       }
-      for (int i = 0; i < budget.transfers.length; i++) {
+      for (int i = budget.transfers.length - 1; i >= 0; i--) {
         final tr = budget.transfers[i];
         if (tr.fromAccount == _selectedAccountFilter || tr.toAccount == _selectedAccountFilter) {
           items.add(_TransferFeedItem(tr, i));
         }
       }
     } else {
-      for (int i = 0; i < budget.transactions.length; i++) {
+      for (int i = budget.transactions.length - 1; i >= 0; i--) {
         final tx = budget.transactions[i];
         if (_selectedFilter == 'all') {
           items.add(_TransactionFeedItem(tx, i));
@@ -3187,7 +3012,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       }
 
       if (_selectedFilter == 'all' || _selectedFilter == 'transfer') {
-        for (int i = 0; i < budget.transfers.length; i++) {
+        for (int i = budget.transfers.length - 1; i >= 0; i--) {
           items.add(_TransferFeedItem(budget.transfers[i], i));
         }
       }
@@ -3195,7 +3020,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
     final indexed = items.asMap().entries.toList();
     indexed.sort((a, b) {
-      final cmp = b.value.date.compareTo(a.value.date);
+      final dateA = a.value.date.length >= 10 ? a.value.date.substring(0, 10) : a.value.date;
+      final dateB = b.value.date.length >= 10 ? b.value.date.substring(0, 10) : b.value.date;
+      final cmp = dateB.compareTo(dateA);
       if (cmp != 0) return cmp;
       return a.key.compareTo(b.key);
     });
@@ -3636,7 +3463,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             case 'all':
             default:
               tabIcon = Icons.format_list_bulleted_rounded;
-              tabColor = const Color(0xFFF97316);
+              tabColor = Colors.white70;
               tabTitle = 'all_operations'.tr();
               break;
           }
@@ -3841,6 +3668,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     onTap: () {
                       Navigator.pop(context);
                       setState(() {
+                        _categoriesIsIncome = false;
                         _shellMode = AppShellMode.categories;
                       });
                     },
@@ -4259,6 +4087,10 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
         _controller.value = 1.0;
         setState(() {});
       }
+
+      if (newTarget == _BarTarget.categories && oldTarget != _BarTarget.categories) {
+        _categoryTabController.value = widget.categoriesIsIncome ? 1.0 : 0.0;
+      }
     }
 
     if (widget.categoriesIsIncome != oldWidget.categoriesIsIncome) {
@@ -4291,29 +4123,11 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
     Widget Function(double size, Color color, List<Shadow>? shadows)? customIconBuilder,
   }) {
     final iconShadows = hasGlow
-        ? [
-            Shadow(
-              color: iconColor.withOpacity(0.85),
-              blurRadius: 4.0,
-            ),
-            Shadow(
-              color: iconColor.withOpacity(0.35),
-              blurRadius: 10.0,
-            ),
-          ]
+        ? VfdDisplay.createButtonGlow(iconColor, 22.0)
         : null;
 
     final textShadows = hasGlow
-        ? [
-            Shadow(
-              color: textColor.withOpacity(0.70),
-              blurRadius: 4.0,
-            ),
-            Shadow(
-              color: textColor.withOpacity(0.25),
-              blurRadius: 8.0,
-            ),
-          ]
+        ? VfdDisplay.createButtonGlow(textColor, 17.5)
         : null;
 
     Widget renderIcon(double size) {
@@ -4671,15 +4485,15 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
                               boxShadow: [
                                 if (expenseHasGlow) ...[
                                   BoxShadow(
-                                    color: expenseBorderColor.withOpacity(0.35),
-                                    blurRadius: 10,
-                                    spreadRadius: 0.5,
+                                    color: expenseBorderColor.withOpacity(0.22),
+                                    blurRadius: 18,
+                                    spreadRadius: 0.8,
                                   ),
                                 ],
                                 const BoxShadow(
-                                  color: Colors.black45,
-                                  blurRadius: 6,
-                                  offset: Offset(0, 2),
+                                  color: Colors.black54,
+                                  blurRadius: 12,
+                                  offset: Offset(0, 4),
                                 ),
                               ],
                             ),
@@ -4703,24 +4517,33 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
                                 shadowColor: Colors.transparent,
                               ),
                               onPressed: leftOnPressed,
-                              child: ClipRect(
-                                child: OverflowBox(
-                                  minWidth: 0,
-                                  maxWidth: totalW,
-                                  minHeight: 56,
-                                  maxHeight: 56,
-                                  alignment: Alignment.center,
-                                  child: _buildButtonContent(
-                                    isActive: isLeftActive,
-                                    textProgress: textProgress,
-                                    icon: leftIcon,
-                                    label: leftLabel,
-                                    iconColor: expenseFgColor,
-                                    textColor: expenseFgColor,
-                                    hasGlow: expenseHasGlow,
-                                    animateContentChanges: isCategoriesActive,
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  ButtonDotGrid(
+                                    color: expenseBorderColor,
+                                    maxAlpha: expenseHasGlow ? 0.28 : 0.12,
                                   ),
-                                ),
+                                  ClipRect(
+                                    child: OverflowBox(
+                                      minWidth: 0,
+                                      maxWidth: totalW,
+                                      minHeight: 56,
+                                      maxHeight: 56,
+                                      alignment: Alignment.center,
+                                      child: _buildButtonContent(
+                                        isActive: isLeftActive,
+                                        textProgress: textProgress,
+                                        icon: leftIcon,
+                                        label: leftLabel,
+                                        iconColor: expenseFgColor,
+                                        textColor: expenseFgColor,
+                                        hasGlow: expenseHasGlow,
+                                        animateContentChanges: isCategoriesActive,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
@@ -4749,15 +4572,15 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
                               boxShadow: [
                                 if (incomeHasGlow) ...[
                                   BoxShadow(
-                                    color: incomeBorderColor.withOpacity(0.35),
-                                    blurRadius: 10,
-                                    spreadRadius: 0.5,
+                                    color: incomeBorderColor.withOpacity(0.22),
+                                    blurRadius: 18,
+                                    spreadRadius: 0.8,
                                   ),
                                 ],
                                 const BoxShadow(
-                                  color: Colors.black45,
-                                  blurRadius: 6,
-                                  offset: Offset(0, 2),
+                                  color: Colors.black54,
+                                  blurRadius: 12,
+                                  offset: Offset(0, 4),
                                 ),
                               ],
                             ),
@@ -4783,23 +4606,32 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
                               onPressed: isHome
                                   ? widget.onAddIncome
                                   : (isIncomeActive ? widget.onSaveIncome : null),
-                              child: ClipRect(
-                                child: OverflowBox(
-                                  minWidth: 0,
-                                  maxWidth: totalW,
-                                  minHeight: 56,
-                                  maxHeight: 56,
-                                  alignment: Alignment.center,
-                                  child: _buildButtonContent(
-                                    isActive: isIncomeActive,
-                                    textProgress: textProgress,
-                                    icon: Icons.north_east,
-                                    label: widget.isEditingTx ? 'save_changes'.tr() : 'record_income'.tr(),
-                                    iconColor: incomeFgColor,
-                                    textColor: incomeFgColor,
-                                    hasGlow: incomeHasGlow,
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  ButtonDotGrid(
+                                    color: incomeBorderColor,
+                                    maxAlpha: incomeHasGlow ? 0.28 : 0.12,
                                   ),
-                                ),
+                                  ClipRect(
+                                    child: OverflowBox(
+                                      minWidth: 0,
+                                      maxWidth: totalW,
+                                      minHeight: 56,
+                                      maxHeight: 56,
+                                      alignment: Alignment.center,
+                                      child: _buildButtonContent(
+                                        isActive: isIncomeActive,
+                                        textProgress: textProgress,
+                                        icon: Icons.north_east,
+                                        label: widget.isEditingTx ? 'save_changes'.tr() : 'record_income'.tr(),
+                                        iconColor: incomeFgColor,
+                                        textColor: incomeFgColor,
+                                        hasGlow: incomeHasGlow,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
@@ -4828,15 +4660,15 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
                               boxShadow: [
                                 if (transferHasGlow) ...[
                                   BoxShadow(
-                                    color: transferBorderColor.withOpacity(0.35),
-                                    blurRadius: 10,
-                                    spreadRadius: 0.5,
+                                    color: transferBorderColor.withOpacity(0.22),
+                                    blurRadius: 18,
+                                    spreadRadius: 0.8,
                                   ),
                                 ],
                                 const BoxShadow(
-                                  color: Colors.black45,
-                                  blurRadius: 6,
-                                  offset: Offset(0, 2),
+                                  color: Colors.black54,
+                                  blurRadius: 12,
+                                  offset: Offset(0, 4),
                                 ),
                               ],
                             ),
@@ -4864,30 +4696,39 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
                                   : (isTransferActive
                                       ? (isStep1 ? widget.onTransferStep1Next : widget.onSaveTransfer)
                                       : null),
-                              child: ClipRect(
-                                child: OverflowBox(
-                                  minWidth: 0,
-                                  maxWidth: totalW,
-                                  minHeight: 56,
-                                  maxHeight: 56,
-                                  alignment: Alignment.center,
-                                  child: _buildButtonContent(
-                                    isActive: isTransferActive,
-                                    textProgress: textProgress,
-                                    icon: Icons.swap_horiz,
-                                    label: transferLabel,
-                                    iconColor: transferFgColor,
-                                    textColor: transferFgColor,
-                                    hasGlow: transferHasGlow,
-                                    trailingIcon: isStep1 ? Icons.arrow_forward : null,
-                                    crossfadeStep1: isStep1,
-                                    customIconBuilder: (size, color, shadows) => TransferIcon(
-                                      size: size,
-                                      color: color,
-                                      shadows: shadows,
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  ButtonDotGrid(
+                                    color: transferBorderColor,
+                                    maxAlpha: transferHasGlow ? 0.28 : 0.12,
+                                  ),
+                                  ClipRect(
+                                    child: OverflowBox(
+                                      minWidth: 0,
+                                      maxWidth: totalW,
+                                      minHeight: 56,
+                                      maxHeight: 56,
+                                      alignment: Alignment.center,
+                                      child: _buildButtonContent(
+                                        isActive: isTransferActive,
+                                        textProgress: textProgress,
+                                        icon: Icons.swap_horiz,
+                                        label: transferLabel,
+                                        iconColor: transferFgColor,
+                                        textColor: transferFgColor,
+                                        hasGlow: transferHasGlow,
+                                        trailingIcon: isStep1 ? Icons.arrow_forward : null,
+                                        crossfadeStep1: isStep1,
+                                        customIconBuilder: (size, color, shadows) => TransferIcon(
+                                          size: size,
+                                          color: color,
+                                          shadows: shadows,
+                                        ),
+                                      ),
                                     ),
                                   ),
-                                ),
+                                ],
                               ),
                             ),
                           ),
@@ -4918,12 +4759,14 @@ class _FilterTabItem {
 
 class _FolderTabsPainter extends CustomPainter {
   final int selectedIndex;
+  final int? hoveredIndex;
   final List<Color> tabColors;
   final double gap;
   final double radius;
 
   _FolderTabsPainter({
     required this.selectedIndex,
+    this.hoveredIndex,
     required this.tabColors,
     required this.gap,
     required this.radius,
@@ -4942,12 +4785,9 @@ class _FolderTabsPainter extends CustomPainter {
       final double left = i * (tabWidth + gap);
       final double right = left + tabWidth;
 
-      final paint = Paint()
-        ..color = tabColors[i].withOpacity(0.35)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.65
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round;
+      final isHovered = i == hoveredIndex;
+      final tabColor = tabColors[i];
+      final baseAccent = tabColor.alpha < 255 ? Colors.white : tabColor;
 
       final path = Path()
         ..moveTo(left, h)
@@ -4956,6 +4796,35 @@ class _FolderTabsPainter extends CustomPainter {
         ..lineTo(right - radius, 0)
         ..arcToPoint(Offset(right, radius), radius: Radius.circular(radius))
         ..lineTo(right, h);
+
+      if (isHovered) {
+        // Soft ambient fill on hover
+        final fillPaint = Paint()
+          ..color = baseAccent.withOpacity(0.06)
+          ..style = PaintingStyle.fill;
+        canvas.drawPath(path, fillPaint);
+
+        // Neon contour glow on hover
+        final glowPaint = Paint()
+          ..color = baseAccent.withOpacity(0.28)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.0
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.2);
+        canvas.drawPath(path, glowPaint);
+      }
+
+      final unselectedColor = isHovered
+          ? (tabColor.alpha < 255 ? Colors.white.withOpacity(0.65) : tabColor.withOpacity(0.80))
+          : (tabColor.alpha < 255 ? tabColor.withOpacity(0.12) : tabColor.withOpacity(0.35));
+
+      final paint = Paint()
+        ..color = unselectedColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = isHovered ? 1.0 : 0.65
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round;
 
       canvas.drawPath(path, paint);
     }
@@ -4973,7 +4842,9 @@ class _FolderTabsPainter extends CustomPainter {
       ..strokeJoin = StrokeJoin.round;
 
     final glowPaint = Paint()
-      ..color = activeColor.withOpacity(0.25)
+      ..color = activeColor.alpha < 255
+          ? activeColor.withOpacity(0.12)
+          : activeColor.withOpacity(0.25)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.0
       ..strokeCap = StrokeCap.round
@@ -5018,6 +4889,7 @@ class _FolderTabsPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _FolderTabsPainter oldDelegate) {
     return oldDelegate.selectedIndex != selectedIndex ||
+        oldDelegate.hoveredIndex != hoveredIndex ||
         oldDelegate.tabColors != tabColors ||
         oldDelegate.gap != gap ||
         oldDelegate.radius != radius;

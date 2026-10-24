@@ -209,17 +209,19 @@ void main() {
       const fontSize = 72.0;
       final shadows = VfdDisplay.createPhosphorGlow(color, fontSize);
 
-      expect(shadows.length, equals(5));
+      expect(shadows.length, equals(6));
       // First shadow is sharp saturated core glow
-      expect(shadows[0].blurRadius, closeTo(fontSize * 0.015, 0.001));
+      expect(shadows[0].blurRadius, closeTo(fontSize * 0.02, 0.001));
       // Second shadow is close phosphor glow
-      expect(shadows[1].blurRadius, closeTo(fontSize * 0.05, 0.001));
+      expect(shadows[1].blurRadius, closeTo(fontSize * 0.08, 0.001));
       // Third shadow is inner phosphor bloom
-      expect(shadows[2].blurRadius, closeTo(fontSize * 0.12, 0.001));
+      expect(shadows[2].blurRadius, closeTo(fontSize * 0.22, 0.001));
       // Fourth shadow is ambient halo
-      expect(shadows[3].blurRadius, closeTo(fontSize * 0.28, 0.001));
+      expect(shadows[3].blurRadius, closeTo(fontSize * 0.48, 0.001));
       // Fifth shadow is wide glass scatter
-      expect(shadows[4].blurRadius, closeTo(fontSize * 0.50, 0.001));
+      expect(shadows[4].blurRadius, closeTo(fontSize * 0.85, 0.001));
+      // Sixth shadow is ultra-wide ambient glow
+      expect(shadows[5].blurRadius, closeTo(fontSize * 1.30, 0.001));
     });
 
     test('createSublineGlow generates phosphor shadows for labels and icons', () {
@@ -230,6 +232,19 @@ void main() {
       expect(shadows[0].blurRadius, equals(1.0));
       expect(shadows[1].blurRadius, equals(2.5));
       expect(shadows[2].blurRadius, equals(5.0));
+    });
+
+    test('createButtonGlow generates 6-layer phosphor bloom shadows with large envelope for buttons', () {
+      const color = Color(0xFFEF4444);
+      final shadows = VfdDisplay.createButtonGlow(color, 22.0);
+
+      expect(shadows.length, equals(6));
+      expect(shadows[0].blurRadius, greaterThanOrEqualTo(1.2));
+      expect(shadows[1].blurRadius, greaterThanOrEqualTo(4.5));
+      expect(shadows[2].blurRadius, greaterThanOrEqualTo(10.5));
+      expect(shadows[3].blurRadius, greaterThanOrEqualTo(22.0));
+      expect(shadows[4].blurRadius, greaterThanOrEqualTo(38.0));
+      expect(shadows[5].blurRadius, greaterThanOrEqualTo(56.0));
     });
 
     testWidgets('VfdDisplay renders foreground segments with multi-layer bloom and VfdTubeFlicker', (tester) async {
@@ -251,7 +266,7 @@ void main() {
       // Verify lit text has multi-layer bloom shadows
       final digitText = tester.widget<Text>(find.text('1'));
       expect(digitText.style?.shadows, isNotNull);
-      expect(digitText.style!.shadows!.length, equals(5));
+      expect(digitText.style!.shadows!.length, equals(6));
     });
   });
 }

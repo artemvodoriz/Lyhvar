@@ -10,6 +10,29 @@ import '../widgets/color_picker_widget.dart';
 import '../widgets/icon_picker_dialog.dart';
 import '../widgets/metal_background.dart';
 import '../widgets/confirm_delete_dialog.dart';
+import '../widgets/dialog_editable_icon.dart';
+import '../widgets/vfd_display.dart';
+import '../widgets/button_dot_grid.dart';
+
+const List<Map<String, String>> _kMajorCurrencies = [
+  {'code': 'EUR', 'symbol': '€', 'label': 'EUR (€)'},
+  {'code': 'USD', 'symbol': '\$', 'label': 'USD (\$)'},
+  {'code': 'UAH', 'symbol': '₴', 'label': 'UAH (₴)'},
+  {'code': 'GBP', 'symbol': '£', 'label': 'GBP (£)'},
+  {'code': 'PLN', 'symbol': 'zł', 'label': 'PLN (zł)'},
+  {'code': 'CHF', 'symbol': 'Fr', 'label': 'CHF (Fr)'},
+  {'code': 'JPY', 'symbol': '¥', 'label': 'JPY (¥)'},
+  {'code': 'CAD', 'symbol': 'C\$', 'label': 'CAD (C\$)'},
+  {'code': 'AUD', 'symbol': 'A\$', 'label': 'AUD (A\$)'},
+  {'code': 'CZK', 'symbol': 'Kč', 'label': 'CZK (Kč)'},
+];
+
+String _getCurrencySymbol(String code) {
+  for (final c in _kMajorCurrencies) {
+    if (c['code'] == code) return c['symbol']!;
+  }
+  return code;
+}
 
 /// Screen for managing financial accounts: creating, renaming, reordering, and deleting.
 class AccountsScreen extends StatefulWidget {
@@ -31,8 +54,6 @@ class AccountsScreen extends StatefulWidget {
 class AccountsScreenState extends State<AccountsScreen> {
   List<AccountModel> _accounts = [];
   Map<String, double> _currentMonthBalances = {};
-  String? _effectiveMonthId;
-  String _searchQuery = '';
   bool _isLoading = true;
 
   @override
@@ -66,13 +87,7 @@ class AccountsScreenState extends State<AccountsScreen> {
     }
   }
 
-  List<AccountModel> get _filteredAccounts {
-    if (_searchQuery.trim().isEmpty) return _accounts;
-    final q = _searchQuery.toLowerCase();
-    return _accounts.where((a) {
-      return a.name.toLowerCase().contains(q) || a.currency.toLowerCase().contains(q);
-    }).toList();
-  }
+  String? _effectiveMonthId;
 
   String _getAccountIconId(AccountModel account) {
     if (account.icon != null && account.icon!.isNotEmpty) {
@@ -95,208 +110,233 @@ class AccountsScreenState extends State<AccountsScreen> {
     await showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          backgroundColor: const Color(0xFF1E293B),
-          title: Center(child: Text('new_account'.tr())),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TextField(
-                  controller: nameController,
-                  autofocus: true,
-                  onChanged: (text) {
-                    // Automatically suggest an icon if user hasn't changed it
-                    if (selectedIcon == 'wallet') {
-                      final suggested = IconCatalog.suggestIconForName(text);
-                      if (suggested != 'tag') {
-                        setDialogState(() => selectedIcon = suggested);
+        builder: (ctx, setDialogState) {
+          final currencies = List<Map<String, String>>.from(_kMajorCurrencies);
+          if (!currencies.any((c) => c['code'] == selectedCurrency)) {
+            currencies.add({'code': selectedCurrency, 'symbol': selectedCurrency, 'label': selectedCurrency});
+          }
+
+          return AlertDialog(
+            backgroundColor: const Color(0xFF1E293B),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+            actionsPadding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+            actionsAlignment: MainAxisAlignment.center,
+            title: Center(
+              child: Text(
+                'new_account'.tr(),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                ),
+              ),
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  DialogEditableIcon(
+                    iconId: selectedIcon,
+                    color: accountColor,
+                    fallback: Icons.account_balance_wallet,
+                    onTap: () async {
+                      final picked = await showIconPickerDialog(
+                        context,
+                        selectedIconName: selectedIcon,
+                        previewColor: accountColor,
+                        repository: widget.repository,
+                      );
+                      if (picked != null) {
+                        setDialogState(() => selectedIcon = picked);
                       }
-                    }
-                  },
-                  decoration: InputDecoration(
-                    labelText: 'account_name'.tr(),
-                    hintText: 'account_hint'.tr(),
-                    border: const OutlineInputBorder(),
+                    },
                   ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'account_icon'.tr(),
-                  style: const TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    InkWell(
-                      onTap: () async {
-                        final picked = await showIconPickerDialog(
-                          context,
-                          selectedIconName: selectedIcon,
-                          previewColor: accountColor,
-                          repository: widget.repository,
-                        );
-                        if (picked != null) {
-                          setDialogState(() => selectedIcon = picked);
+                  const SizedBox(height: 20),
+                  TextField(
+                    controller: nameController,
+                    autofocus: true,
+                    style: const TextStyle(color: Colors.white, fontSize: 15),
+                    onChanged: (text) {
+                      if (selectedIcon == 'wallet') {
+                        final suggested = IconCatalog.suggestIconForName(text);
+                        if (suggested != 'tag') {
+                          setDialogState(() => selectedIcon = suggested);
                         }
-                      },
-                      borderRadius: BorderRadius.circular(24),
-                      child: Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: accountColor.withOpacity(0.18),
-                          shape: BoxShape.circle,
-                          border: Border.all(color: accountColor, width: 2),
-                        ),
-                        child: Center(
-                          child: AppIcon(
-                            iconId: selectedIcon,
-                            color: accountColor,
-                            size: 26,
-                          ),
-                        ),
+                      }
+                    },
+                    decoration: InputDecoration(
+                      hintText: 'account_name'.tr(),
+                      hintStyle: const TextStyle(color: Colors.white38, fontSize: 14),
+                      filled: true,
+                      fillColor: const Color(0xFF0F172A),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: Colors.white12),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            IconCatalog.find(selectedIcon)?.name ?? selectedIcon,
-                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
-                          ),
-                          const SizedBox(height: 2),
-                          OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(
-                              visualDensity: VisualDensity.compact,
-                              side: BorderSide(color: accountColor.withOpacity(0.6), width: 0.8),
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            ),
-                            icon: const Icon(Icons.apps_outlined, size: 14, color: accountColor),
-                            label: Text('choose_other_icon'.tr(), style: const TextStyle(fontSize: 12, color: accountColor)),
-                            onPressed: () async {
-                              final picked = await showIconPickerDialog(
-                                context,
-                                selectedIconName: selectedIcon,
-                                previewColor: accountColor,
-                                repository: widget.repository,
-                              );
-                              if (picked != null) {
-                                setDialogState(() => selectedIcon = picked);
-                              }
-                            },
-                          ),
-                        ],
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: Colors.white12),
                       ),
+                      focusedBorder: const OutlineInputBorder(
+                        borderRadius: BorderRadius.all(Radius.circular(12)),
+                        borderSide: BorderSide(color: accountColor, width: 1.5),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'account_currency'.tr(),
-                  style: const TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    ChoiceChip(
-                      label: const Text('EUR (€)'),
-                      selected: selectedCurrency == 'EUR',
-                      selectedColor: const Color(0xFF6366F1),
-                      onSelected: (val) {
-                        if (val) setDialogState(() => selectedCurrency = 'EUR');
-                      },
-                    ),
-                    const SizedBox(width: 8),
-                    ChoiceChip(
-                      label: const Text('USD (\$)'),
-                      selected: selectedCurrency == 'USD',
-                      selectedColor: const Color(0xFF6366F1),
-                      onSelected: (val) {
-                        if (val) setDialogState(() => selectedCurrency = 'USD');
-                      },
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: balanceController,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-                  decoration: InputDecoration(
-                    labelText: _effectiveMonthId != null
-                        ? '${'initial_balance_on'.tr(params: {'month': _effectiveMonthId!})} (${'optional'.tr()})'
-                        : 'initial_balance_optional'.tr(),
-                    hintText: '0.00',
-                    suffixText: selectedCurrency == 'USD' ? '\$' : '€',
-                    border: const OutlineInputBorder(),
                   ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text('cancel'.tr()),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1)),
-              onPressed: () async {
-                final name = nameController.text.trim();
-                if (name.isEmpty) return;
-
-                if (_accounts.any((a) => a.name.toLowerCase() == name.toLowerCase())) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('account_exists'.tr())),
-                  );
-                  return;
-                }
-
-                try {
-                  await widget.repository.addAccount(
-                    AccountModel(
-                      name: name,
-                      currency: selectedCurrency,
-                      icon: selectedIcon,
-                      color: ColorCatalog.accountHex,
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: selectedCurrency,
+                    dropdownColor: const Color(0xFF1E293B),
+                    style: const TextStyle(color: Colors.white, fontSize: 14),
+                    icon: const Icon(Icons.arrow_drop_down, color: Colors.white70),
+                    decoration: InputDecoration(
+                      hintText: 'account_currency'.tr(),
+                      hintStyle: const TextStyle(color: Colors.white38, fontSize: 14),
+                      filled: true,
+                      fillColor: const Color(0xFF0F172A),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: Colors.white12),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: Colors.white12),
+                      ),
+                      focusedBorder: const OutlineInputBorder(
+                        borderRadius: BorderRadius.all(Radius.circular(12)),
+                        borderSide: BorderSide(color: accountColor, width: 1.5),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                     ),
-                  );
-                  final initialBal = double.tryParse(balanceController.text.trim().replaceAll(',', '.'));
-                  if (_effectiveMonthId != null && initialBal != null) {
-                    await widget.repository.updateAccountOpeningBalance(
-                      monthId: _effectiveMonthId!,
-                      accountName: name,
-                      openingBalance: initialBal,
-                    );
-                  }
-                  await _loadAccounts();
-                  if (mounted) {
-                    Navigator.pop(ctx);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        backgroundColor: const Color(0xFF10B981),
-                        content: Text('account_created'.tr()),
+                    items: currencies.map((c) {
+                      return DropdownMenuItem<String>(
+                        value: c['code'],
+                        child: Text(
+                          c['label']!,
+                          style: const TextStyle(color: Colors.white),
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: (val) {
+                      if (val != null) {
+                        setDialogState(() => selectedCurrency = val);
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: balanceController,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                    style: const TextStyle(color: Colors.white, fontSize: 15),
+                    decoration: InputDecoration(
+                      hintText: 'initial_balance'.tr(),
+                      hintStyle: const TextStyle(color: Colors.white38, fontSize: 14),
+                      suffixText: _getCurrencySymbol(selectedCurrency),
+                      suffixStyle: const TextStyle(color: Colors.white54, fontSize: 14),
+                      filled: true,
+                      fillColor: const Color(0xFF0F172A),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: Colors.white12),
                       ),
-                    );
-                  }
-                } catch (e) {
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        backgroundColor: Colors.redAccent,
-                        content: Text('${'error_creating_account'.tr()}: $e'),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: Colors.white12),
                       ),
-                    );
-                  }
-                }
-              },
-              child: Text('create'.tr(), style: const TextStyle(color: Colors.white)),
+                      focusedBorder: const OutlineInputBorder(
+                        borderRadius: BorderRadius.all(Radius.circular(12)),
+                        borderSide: BorderSide(color: accountColor, width: 1.5),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ],
-        ),
+            actions: [
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF334155),
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  minimumSize: const Size(110, 42),
+                ),
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(
+                  'cancel'.tr(),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                ),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: accountColor,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  minimumSize: const Size(110, 42),
+                ),
+                onPressed: () async {
+                  final name = nameController.text.trim();
+                  if (name.isEmpty) return;
+
+                  if (_accounts.any((a) => a.name.toLowerCase() == name.toLowerCase())) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('account_exists'.tr())),
+                    );
+                    return;
+                  }
+
+                  try {
+                    await widget.repository.addAccount(
+                      AccountModel(
+                        name: name,
+                        currency: selectedCurrency,
+                        icon: selectedIcon,
+                        color: ColorCatalog.accountHex,
+                      ),
+                    );
+                    final initialBal = double.tryParse(balanceController.text.trim().replaceAll(',', '.'));
+                    if (_effectiveMonthId != null && initialBal != null) {
+                      await widget.repository.updateAccountOpeningBalance(
+                        monthId: _effectiveMonthId!,
+                        accountName: name,
+                        openingBalance: initialBal,
+                      );
+                    }
+                    await _loadAccounts();
+                    if (mounted) {
+                      Navigator.pop(ctx);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          backgroundColor: const Color(0xFF10B981),
+                          content: Text('account_created'.tr()),
+                        ),
+                      );
+                    }
+                  } catch (e) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          backgroundColor: Colors.redAccent,
+                          content: Text('${'error_creating_account'.tr()}: $e'),
+                        ),
+                      );
+                    }
+                  }
+                },
+                child: Text(
+                  'create'.tr(),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -316,210 +356,211 @@ class AccountsScreenState extends State<AccountsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          backgroundColor: const Color(0xFF1E293B),
-          title: Center(child: Text('edit_account'.tr())),
-          content: SingleChildScrollView(
-            child: Form(
-              key: formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${'current_account_label'.tr()}: ${account.name} (${account.currency})',
-                    style: const TextStyle(color: Colors.white70, fontSize: 13),
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: nameController,
-                    autofocus: true,
-                    decoration: InputDecoration(
-                      labelText: 'new_account_name'.tr(),
-                      border: const OutlineInputBorder(),
-                    ),
-                    validator: (val) {
-                      if (val == null || val.trim().isEmpty) return 'enter_name'.tr();
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'account_icon'.tr(),
-                    style: const TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      InkWell(
-                        onTap: () async {
-                          final picked = await showIconPickerDialog(
-                            context,
-                            selectedIconName: selectedIcon,
-                            previewColor: accountColor,
-                            repository: widget.repository,
-                          );
-                          if (picked != null) {
-                            setDialogState(() => selectedIcon = picked);
-                          }
-                        },
-                        borderRadius: BorderRadius.circular(24),
-                        child: Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: accountColor.withOpacity(0.18),
-                            shape: BoxShape.circle,
-                            border: Border.all(color: accountColor, width: 2),
-                          ),
-                          child: Center(
-                            child: AppIcon(
-                              iconId: selectedIcon,
-                              color: accountColor,
-                              size: 26,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              IconCatalog.find(selectedIcon)?.name ?? selectedIcon,
-                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
-                            ),
-                            const SizedBox(height: 2),
-                            OutlinedButton.icon(
-                              style: OutlinedButton.styleFrom(
-                                visualDensity: VisualDensity.compact,
-                                side: BorderSide(color: accountColor.withOpacity(0.6), width: 0.8),
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                              ),
-                              icon: const Icon(Icons.apps_outlined, size: 14, color: accountColor),
-                              label: Text('choose_other_icon'.tr(), style: const TextStyle(fontSize: 12, color: accountColor)),
-                              onPressed: () async {
-                                final picked = await showIconPickerDialog(
-                                  context,
-                                  selectedIconName: selectedIcon,
-                                  previewColor: accountColor,
-                                  repository: widget.repository,
-                                );
-                                if (picked != null) {
-                                  setDialogState(() => selectedIcon = picked);
-                                }
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'account_currency'.tr(),
-                    style: const TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      ChoiceChip(
-                        label: const Text('EUR (€)'),
-                        selected: selectedCurrency == 'EUR',
-                        selectedColor: const Color(0xFF6366F1),
-                        onSelected: (val) {
-                          if (val) setDialogState(() => selectedCurrency = 'EUR');
-                        },
-                      ),
-                      const SizedBox(width: 8),
-                      ChoiceChip(
-                        label: const Text('USD (\$)'),
-                        selected: selectedCurrency == 'USD',
-                        selectedColor: const Color(0xFF6366F1),
-                        onSelected: (val) {
-                          if (val) setDialogState(() => selectedCurrency = 'USD');
-                        },
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: balanceController,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-                    decoration: InputDecoration(
-                      labelText: _effectiveMonthId != null
-                          ? 'initial_balance_on'.tr(params: {'month': _effectiveMonthId!})
-                          : 'initial_balance'.tr(),
-                      hintText: '0.00',
-                      suffixText: selectedCurrency == 'USD' ? '\$' : '€',
-                      border: const OutlineInputBorder(),
-                    ),
-                    validator: (val) {
-                      if (val != null && val.trim().isNotEmpty) {
-                        final parsed = double.tryParse(val.trim().replaceAll(',', '.'));
-                        if (parsed == null) return 'enter_valid_number'.tr();
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 14),
-                  CheckboxListTile(
-                    value: updateHistory,
-                    onChanged: (val) => setDialogState(() => updateHistory = val ?? true),
-                    title: Text(
-                      'update_account_name_in_history'.tr(),
-                      style: const TextStyle(fontSize: 13, color: Colors.white),
-                    ),
-                    subtitle: Text(
-                      'update_account_history_desc'.tr(),
-                      style: const TextStyle(fontSize: 11, color: Colors.white54),
-                    ),
-                    contentPadding: EdgeInsets.zero,
-                    controlAffinity: ListTileControlAffinity.leading,
-                    activeColor: const Color(0xFF6366F1),
-                  ),
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: Colors.amber.withOpacity(0.12),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.amber.withOpacity(0.3)),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.info_outline, color: Colors.amber, size: 20),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'auto_saved_hint'.tr(),
-                            style: const TextStyle(fontSize: 12, color: Colors.amberAccent),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+        builder: (ctx, setDialogState) {
+          final currencies = List<Map<String, String>>.from(_kMajorCurrencies);
+          if (!currencies.any((c) => c['code'] == selectedCurrency)) {
+            currencies.add({'code': selectedCurrency, 'symbol': selectedCurrency, 'label': selectedCurrency});
+          }
+
+          return AlertDialog(
+            backgroundColor: const Color(0xFF1E293B),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+            actionsPadding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+            actionsAlignment: MainAxisAlignment.center,
+            title: Center(
+              child: Text(
+                'edit_account'.tr(),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                ),
               ),
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text('cancel'.tr()),
+            content: SingleChildScrollView(
+              child: Form(
+                key: formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    DialogEditableIcon(
+                      iconId: selectedIcon,
+                      color: accountColor,
+                      fallback: Icons.account_balance_wallet,
+                      onTap: () async {
+                        final picked = await showIconPickerDialog(
+                          context,
+                          selectedIconName: selectedIcon,
+                          previewColor: accountColor,
+                          repository: widget.repository,
+                        );
+                        if (picked != null) {
+                          setDialogState(() => selectedIcon = picked);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 20),
+                    TextFormField(
+                      controller: nameController,
+                      autofocus: true,
+                      style: const TextStyle(color: Colors.white, fontSize: 15),
+                      decoration: InputDecoration(
+                        hintText: 'account_name'.tr(),
+                        hintStyle: const TextStyle(color: Colors.white38, fontSize: 14),
+                        filled: true,
+                        fillColor: const Color(0xFF0F172A),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: Colors.white12),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: Colors.white12),
+                        ),
+                        focusedBorder: const OutlineInputBorder(
+                          borderRadius: BorderRadius.all(Radius.circular(12)),
+                          borderSide: BorderSide(color: accountColor, width: 1.5),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      ),
+                      validator: (val) {
+                        if (val == null || val.trim().isEmpty) return 'enter_name'.tr();
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      value: selectedCurrency,
+                      dropdownColor: const Color(0xFF1E293B),
+                      style: const TextStyle(color: Colors.white, fontSize: 14),
+                      icon: const Icon(Icons.arrow_drop_down, color: Colors.white70),
+                      decoration: InputDecoration(
+                        hintText: 'account_currency'.tr(),
+                        hintStyle: const TextStyle(color: Colors.white38, fontSize: 14),
+                        filled: true,
+                        fillColor: const Color(0xFF0F172A),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: Colors.white12),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: Colors.white12),
+                        ),
+                        focusedBorder: const OutlineInputBorder(
+                          borderRadius: BorderRadius.all(Radius.circular(12)),
+                          borderSide: BorderSide(color: accountColor, width: 1.5),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      ),
+                      items: currencies.map((c) {
+                        return DropdownMenuItem<String>(
+                          value: c['code'],
+                          child: Text(
+                            c['label']!,
+                            style: const TextStyle(color: Colors.white),
+                          ),
+                        );
+                      }).toList(),
+                      onChanged: (val) {
+                        if (val != null) {
+                          setDialogState(() => selectedCurrency = val);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: balanceController,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                      style: const TextStyle(color: Colors.white, fontSize: 15),
+                      decoration: InputDecoration(
+                        hintText: 'initial_balance'.tr(),
+                        hintStyle: const TextStyle(color: Colors.white38, fontSize: 14),
+                        suffixText: _getCurrencySymbol(selectedCurrency),
+                        suffixStyle: const TextStyle(color: Colors.white54, fontSize: 14),
+                        filled: true,
+                        fillColor: const Color(0xFF0F172A),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: Colors.white12),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: Colors.white12),
+                        ),
+                        focusedBorder: const OutlineInputBorder(
+                          borderRadius: BorderRadius.all(Radius.circular(12)),
+                          borderSide: BorderSide(color: accountColor, width: 1.5),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      ),
+                      validator: (val) {
+                        if (val != null && val.trim().isNotEmpty) {
+                          final parsed = double.tryParse(val.trim().replaceAll(',', '.'));
+                          if (parsed == null) return 'enter_valid_number'.tr();
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    CheckboxListTile(
+                      value: updateHistory,
+                      onChanged: (val) => setDialogState(() => updateHistory = val ?? true),
+                      title: Text(
+                        'update_account_name_in_history'.tr(),
+                        style: const TextStyle(fontSize: 13, color: Colors.white),
+                      ),
+                      subtitle: Text(
+                        'update_account_history_desc'.tr(),
+                        style: const TextStyle(fontSize: 11, color: Colors.white54),
+                      ),
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      activeColor: accountColor,
+                    ),
+                  ],
+                ),
+              ),
             ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1)),
-              onPressed: () {
-                if (formKey.currentState?.validate() ?? false) {
-                  Navigator.pop(ctx, true);
-                }
-              },
-              child: Text('save_changes'.tr(), style: const TextStyle(color: Colors.white)),
-            ),
-          ],
-        ),
+            actions: [
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF334155),
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  minimumSize: const Size(110, 42),
+                ),
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(
+                  'cancel'.tr(),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                ),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: accountColor,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  minimumSize: const Size(110, 42),
+                ),
+                onPressed: () {
+                  if (formKey.currentState?.validate() ?? false) {
+                    Navigator.pop(ctx, true);
+                  }
+                },
+                child: Text(
+                  'save'.tr(),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
 
@@ -644,7 +685,7 @@ class AccountsScreenState extends State<AccountsScreen> {
     );
   }
 
-  Widget _buildAccountCard(AccountModel account, int index, {required bool isReorderable}) {
+  Widget _buildAccountCard(AccountModel account, int index, {bool isReorderable = true}) {
     final accColor = _getAccountColor(account);
     final accIconId = _getAccountIconId(account);
 
@@ -754,74 +795,30 @@ class AccountsScreenState extends State<AccountsScreen> {
 
   void showAddAccountDialog() => _showAddAccountDialog();
 
-  Widget _buildBody(bool isSearching) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: TextField(
-            onChanged: (val) => setState(() => _searchQuery = val),
-            decoration: InputDecoration(
-              hintText: 'search_account'.tr(),
-              prefixIcon: const Icon(Icons.search),
-              filled: true,
-              fillColor: const Color(0xFF1E293B),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide.none,
-              ),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            ),
-          ),
+  Widget _buildBody() {
+    if (_isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (_accounts.isEmpty) {
+      return Center(
+        child: Text(
+          'no_accounts_found'.tr(),
+          style: const TextStyle(color: Colors.white54),
         ),
-        if (!isSearching && _accounts.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 2.0),
-            child: Row(
-              children: [
-                const Icon(Icons.info_outline, size: 14, color: Colors.white54),
-                const SizedBox(width: 6),
-                Text(
-                  'drag_reorder_accounts'.tr(),
-                  style: const TextStyle(fontSize: 12, color: Colors.white54),
-                ),
-              ],
-            ),
-          ),
-        const SizedBox(height: 6),
-        Expanded(
-          child: _isLoading
-              ? const Center(child: CircularProgressIndicator())
-              : _filteredAccounts.isEmpty
-                  ? Center(
-                      child: Text(
-                        'no_accounts_found'.tr(),
-                        style: const TextStyle(color: Colors.white54),
-                      ),
-                    )
-                  : isSearching
-                      ? ListView.separated(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                          itemCount: _filteredAccounts.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 8),
-                          itemBuilder: (context, index) {
-                            final acc = _filteredAccounts[index];
-                            return _buildAccountCard(acc, index, isReorderable: false);
-                          },
-                        )
-                      : ReorderableListView.builder(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                          itemCount: _accounts.length,
-                          onReorder: _onReorder,
-                          buildDefaultDragHandles: false,
-                          proxyDecorator: _proxyDecorator,
-                          itemBuilder: (context, index) {
-                            final acc = _accounts[index];
-                            return _buildAccountCard(acc, index, isReorderable: true);
-                          },
-                        ),
-        ),
-      ],
+      );
+    }
+
+    return ReorderableListView.builder(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      itemCount: _accounts.length,
+      onReorder: _onReorder,
+      buildDefaultDragHandles: false,
+      proxyDecorator: _proxyDecorator,
+      itemBuilder: (context, index) {
+        final acc = _accounts[index];
+        return _buildAccountCard(acc, index, isReorderable: true);
+      },
     );
   }
 
@@ -830,23 +827,21 @@ class AccountsScreenState extends State<AccountsScreen> {
     return ListenableBuilder(
       listenable: LocalizationService.instance,
       builder: (context, _) {
-        final isSearching = _searchQuery.trim().isNotEmpty;
-
         if (widget.isEmbedded) {
           return Material(
             color: Colors.transparent,
-            child: _buildBody(isSearching),
+            child: _buildBody(),
           );
         }
 
         return MetalBackground(
           child: Scaffold(
-          backgroundColor: Colors.transparent,
-          appBar: AppBar(
-            title: Text('accounts_management'.tr()),
-            centerTitle: true,
-          ),
-          body: _buildBody(isSearching),
+            backgroundColor: Colors.transparent,
+            appBar: AppBar(
+              title: Text('accounts_management'.tr()),
+              centerTitle: true,
+            ),
+            body: _buildBody(),
           bottomNavigationBar: SafeArea(
             child: Container(
               height: 76,
@@ -859,14 +854,14 @@ class AccountsScreenState extends State<AccountsScreen> {
                     borderRadius: BorderRadius.circular(28),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF38BDF8).withOpacity(0.35),
-                        blurRadius: 10,
-                        spreadRadius: 0.5,
+                        color: const Color(0xFF38BDF8).withOpacity(0.22),
+                        blurRadius: 18,
+                        spreadRadius: 0.8,
                       ),
                       const BoxShadow(
-                        color: Colors.black45,
-                        blurRadius: 6,
-                        offset: Offset(0, 2),
+                        color: Colors.black54,
+                        blurRadius: 12,
+                        offset: Offset(0, 4),
                       ),
                     ],
                   ),
@@ -882,31 +877,34 @@ class AccountsScreenState extends State<AccountsScreen> {
                       shadowColor: Colors.transparent,
                     ),
                     onPressed: _showAddAccountDialog,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    child: Stack(
+                      fit: StackFit.expand,
                       children: [
-                        Icon(
-                          Icons.add_circle_outline,
-                          size: 22,
-                          color: const Color(0xFF38BDF8),
-                          shadows: [
-                            Shadow(color: const Color(0xFF38BDF8).withOpacity(0.85), blurRadius: 4.0),
-                            Shadow(color: const Color(0xFF38BDF8).withOpacity(0.35), blurRadius: 10.0),
-                          ],
+                        const ButtonDotGrid(
+                          color: Color(0xFF38BDF8),
+                          maxAlpha: 0.28,
                         ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'add_account'.tr(),
-                          style: TextStyle(
-                            fontSize: 17.5,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.3,
-                            color: const Color(0xFF38BDF8),
-                            shadows: [
-                              Shadow(color: const Color(0xFF38BDF8).withOpacity(0.70), blurRadius: 4.0),
-                              Shadow(color: const Color(0xFF38BDF8).withOpacity(0.25), blurRadius: 8.0),
-                            ],
-                          ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.add_circle_outline,
+                              size: 22,
+                              color: const Color(0xFF38BDF8),
+                              shadows: VfdDisplay.createButtonGlow(const Color(0xFF38BDF8), 22.0),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              'add_account'.tr(),
+                              style: TextStyle(
+                                fontSize: 17.5,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 0.3,
+                                color: const Color(0xFF38BDF8),
+                                shadows: VfdDisplay.createButtonGlow(const Color(0xFF38BDF8), 17.5),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),

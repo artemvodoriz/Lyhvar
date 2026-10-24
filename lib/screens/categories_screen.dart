@@ -8,6 +8,9 @@ import '../widgets/app_icon.dart';
 import '../widgets/icon_picker_dialog.dart';
 import '../widgets/metal_background.dart';
 import '../widgets/confirm_delete_dialog.dart';
+import '../widgets/dialog_editable_icon.dart';
+import '../widgets/vfd_display.dart';
+import '../widgets/button_dot_grid.dart';
 
 /// Screen for managing categories, subcategories, custom icons, color palettes, and refactoring history.
 class CategoriesScreen extends StatefulWidget {
@@ -29,7 +32,6 @@ class CategoriesScreen extends StatefulWidget {
 class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerProviderStateMixin {
   late final TabController _tabController;
   List<CategoryModel> _categories = [];
-  String _searchQuery = '';
   bool _isLoading = true;
 
   @override
@@ -44,11 +46,17 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
         }
       }
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        widget.onTabChanged?.call(_tabController.index == 1);
+      }
+    });
     _loadCategories();
   }
 
   @override
   void dispose() {
+    widget.onTabChanged?.call(false);
     _tabController.dispose();
     super.dispose();
   }
@@ -66,17 +74,6 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
 
   List<CategoryModel> get _currentTabCategories =>
       _categories.where((c) => c.isIncome == _isIncomeTab).toList();
-
-  List<CategoryModel> get _filteredCategories {
-    final list = _currentTabCategories;
-    if (_searchQuery.trim().isEmpty) return list;
-    final q = _searchQuery.toLowerCase();
-    return list.where((c) {
-      final nameMatches = c.name.toLowerCase().contains(q);
-      final subMatches = c.subcategories.any((s) => s.toLowerCase().contains(q));
-      return nameMatches || subMatches;
-    }).toList();
-  }
 
   String _getCategoryIconId(CategoryModel category) {
     if (category.icon != null && category.icon!.isNotEmpty) {
@@ -105,191 +102,129 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
 
           return AlertDialog(
             backgroundColor: const Color(0xFF1E293B),
-            title: Center(child: Text('edit_category'.tr())),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+            actionsPadding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+            actionsAlignment: MainAxisAlignment.center,
+            title: Center(
+              child: Text(
+                'edit_category'.tr(),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                ),
+              ),
+            ),
             content: SingleChildScrollView(
               child: Form(
                 key: formKey,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      '${'current_category_label'.tr()}: ${category.name}',
-                      style: const TextStyle(color: Colors.white70, fontSize: 13),
+                    DialogEditableIcon(
+                      iconId: selectedIcon,
+                      color: typeColor,
+                      fallback: Icons.category,
+                      onTap: () async {
+                        final picked = await showIconPickerDialog(
+                          context,
+                          selectedIconName: selectedIcon,
+                          previewColor: typeColor,
+                          repository: widget.repository,
+                        );
+                        if (picked != null) {
+                          setDialogState(() => selectedIcon = picked);
+                        }
+                      },
                     ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'category_type'.tr(),
-                      style: const TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 6),
-                    SizedBox(
-                      width: double.infinity,
-                      child: SegmentedButton<bool>(
-                        segments: [
-                          ButtonSegment<bool>(
-                            value: false,
-                            label: Text('expense'.tr()),
-                            icon: const Icon(Icons.south_east, color: Color(0xFFEF4444), size: 16),
-                          ),
-                          ButtonSegment<bool>(
-                            value: true,
-                            label: Text('income'.tr()),
-                            icon: const Icon(Icons.north_east, color: Color(0xFF10B981), size: 16),
-                          ),
-                        ],
-                        selected: {editIsIncome},
-                        onSelectionChanged: (newSelection) {
-                          setDialogState(() {
-                            editIsIncome = newSelection.first;
-                          });
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 20),
                     TextFormField(
                       controller: nameController,
                       autofocus: true,
+                      style: const TextStyle(color: Colors.white, fontSize: 15),
                       decoration: InputDecoration(
-                        labelText: 'category_name_label'.tr(),
-                        border: const OutlineInputBorder(),
+                        hintText: 'category_name'.tr(),
+                        hintStyle: const TextStyle(color: Colors.white38, fontSize: 14),
+                        filled: true,
+                        fillColor: const Color(0xFF0F172A),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: Colors.white12),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: Colors.white12),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(color: typeColor, width: 1.5),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                       ),
                       validator: (val) {
                         if (val == null || val.trim().isEmpty) return 'enter_name'.tr();
                         return null;
                       },
                     ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'category_icon'.tr(),
-                      style: const TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        InkWell(
-                          onTap: () async {
-                            final picked = await showIconPickerDialog(
-                              context,
-                              selectedIconName: selectedIcon,
-                              previewColor: typeColor,
-                              repository: widget.repository,
-                            );
-                            if (picked != null) {
-                              setDialogState(() => selectedIcon = picked);
-                            }
-                          },
-                          borderRadius: BorderRadius.circular(24),
-                          child: Container(
-                            width: 48,
-                            height: 48,
-                            decoration: BoxDecoration(
-                              color: typeColor.withOpacity(0.18),
-                              shape: BoxShape.circle,
-                              border: Border.all(color: typeColor, width: 2),
-                            ),
-                            child: Center(
-                              child: AppIcon(
-                                iconId: selectedIcon,
-                                color: typeColor,
-                                size: 26,
-                              ),
-                            ),
-                          ),
+                    if (category.subcategories.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      CheckboxListTile(
+                        value: clearSubcategories,
+                        onChanged: (val) => setDialogState(() => clearSubcategories = val ?? false),
+                        title: Text(
+                          'clear_all_subcats_old_records'.tr(),
+                          style: const TextStyle(fontSize: 13, color: Colors.white),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                IconCatalog.find(selectedIcon)?.name ?? selectedIcon,
-                                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
-                              ),
-                              const SizedBox(height: 2),
-                              OutlinedButton.icon(
-                                style: OutlinedButton.styleFrom(
-                                  visualDensity: VisualDensity.compact,
-                                  side: BorderSide(color: typeColor.withOpacity(0.6), width: 0.8),
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                ),
-                                icon: Icon(Icons.apps_outlined, size: 14, color: typeColor),
-                                label: Text('choose_other_icon'.tr(), style: TextStyle(fontSize: 12, color: typeColor)),
-                                onPressed: () async {
-                                  final picked = await showIconPickerDialog(
-                                    context,
-                                    selectedIconName: selectedIcon,
-                                    previewColor: typeColor,
-                                    repository: widget.repository,
-                                  );
-                                  if (picked != null) {
-                                    setDialogState(() => selectedIcon = picked);
-                                  }
-                                },
-                              ),
-                            ],
-                          ),
+                        subtitle: Text(
+                          'current_subcategories'.tr(params: {'subs': category.subcategories.join(', ')}),
+                          style: const TextStyle(fontSize: 11, color: Colors.white54),
                         ),
-                      ],
-                    ),
-                  if (category.subcategories.isNotEmpty) ...[
-                    const SizedBox(height: 16),
-                    CheckboxListTile(
-                      value: clearSubcategories,
-                      onChanged: (val) => setDialogState(() => clearSubcategories = val ?? false),
-                      title: Text(
-                        'clear_all_subcats_old_records'.tr(),
-                        style: const TextStyle(fontSize: 13, color: Colors.white),
+                        contentPadding: EdgeInsets.zero,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        activeColor: typeColor,
                       ),
-                      subtitle: Text(
-                        'current_subcategories'.tr(params: {'subs': category.subcategories.join(', ')}),
-                        style: const TextStyle(fontSize: 11, color: Colors.white54),
-                      ),
-                      contentPadding: EdgeInsets.zero,
-                      controlAffinity: ListTileControlAffinity.leading,
-                      activeColor: const Color(0xFF6366F1),
-                    ),
+                    ],
                   ],
-                  const SizedBox(height: 16),
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: Colors.amber.withOpacity(0.12),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.amber.withOpacity(0.3)),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.info_outline, color: Colors.amber, size: 20),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'category_rename_info'.tr(),
-                            style: const TextStyle(fontSize: 12, color: Colors.amberAccent),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text('cancel'.tr()),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1)),
-              onPressed: () {
-                if (formKey.currentState?.validate() ?? false) {
-                  Navigator.pop(ctx, true);
-                }
-              },
-              child: Text('save_changes'.tr(), style: const TextStyle(color: Colors.white)),
-            ),
-          ],
+            actions: [
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF334155),
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  minimumSize: const Size(110, 42),
+                ),
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(
+                  'cancel'.tr(),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                ),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: typeColor,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  minimumSize: const Size(110, 42),
+                ),
+                onPressed: () {
+                  if (formKey.currentState?.validate() ?? false) {
+                    Navigator.pop(ctx, true);
+                  }
+                },
+                child: Text(
+                  'save'.tr(),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
           );
         },
       ),
@@ -372,121 +307,81 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
           backgroundColor: const Color(0xFF1E293B),
-          title: Center(child: Text('edit_subcategory'.tr())),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          actionsPadding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          actionsAlignment: MainAxisAlignment.center,
+          title: Center(
+            child: Text(
+              'edit_subcategory'.tr(),
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 18,
+              ),
+            ),
+          ),
           content: SingleChildScrollView(
             child: Form(
               key: formKey,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
                     '${'category_prefix'.tr()}: ${category.name}',
+                    textAlign: TextAlign.center,
                     style: const TextStyle(color: Colors.white70, fontSize: 13),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
+                  DialogEditableIcon(
+                    iconId: selectedSubIcon,
+                    color: parentColor,
+                    fallback: Icons.subdirectory_arrow_right,
+                    onTap: () async {
+                      final picked = await showIconPickerDialog(
+                        context,
+                        selectedIconName: selectedSubIcon,
+                        previewColor: parentColor,
+                        repository: widget.repository,
+                      );
+                      if (picked != null) {
+                        setDialogState(() => selectedSubIcon = picked);
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 20),
                   TextFormField(
                     controller: controller,
                     autofocus: true,
+                    style: const TextStyle(color: Colors.white, fontSize: 15),
                     decoration: InputDecoration(
-                      labelText: 'subcategory_name_label'.tr(),
-                      border: const OutlineInputBorder(),
+                      hintText: 'subcategory_name'.tr(),
+                      hintStyle: const TextStyle(color: Colors.white38, fontSize: 14),
+                      filled: true,
+                      fillColor: const Color(0xFF0F172A),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: Colors.white12),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: Colors.white12),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: parentColor, width: 1.5),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                     ),
                     validator: (val) {
                       if (val == null || val.trim().isEmpty) return 'enter_name'.tr();
                       return null;
                     },
                   ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'subcategory_icon_label'.tr(),
-                    style: const TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      InkWell(
-                        onTap: () async {
-                          final picked = await showIconPickerDialog(
-                            context,
-                            selectedIconName: selectedSubIcon,
-                            previewColor: parentColor,
-                            repository: widget.repository,
-                          );
-                          if (picked != null) {
-                            setDialogState(() => selectedSubIcon = picked);
-                          }
-                        },
-                        borderRadius: BorderRadius.circular(24),
-                        child: Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: parentColor.withOpacity(0.2),
-                            shape: BoxShape.circle,
-                            border: Border.all(color: parentColor, width: 2),
-                          ),
-                          child: Center(
-                            child: AppIcon(
-                              iconId: selectedSubIcon,
-                              color: parentColor,
-                              size: 22,
-                              fallback: Icons.subdirectory_arrow_right,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              selectedSubIcon != null
-                                  ? (IconCatalog.find(selectedSubIcon)?.name ?? selectedSubIcon!)
-                                  : 'default_label'.tr(),
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white),
-                            ),
-                            const SizedBox(height: 2),
-                            Row(
-                              children: [
-                                OutlinedButton(
-                                  style: OutlinedButton.styleFrom(
-                                    visualDensity: VisualDensity.compact,
-                                    side: BorderSide(color: parentColor.withOpacity(0.6), width: 0.8),
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                  ),
-                                  onPressed: () async {
-                                    final picked = await showIconPickerDialog(
-                                      context,
-                                      selectedIconName: selectedSubIcon,
-                                      previewColor: parentColor,
-                                      repository: widget.repository,
-                                    );
-                                    if (picked != null) {
-                                      setDialogState(() => selectedSubIcon = picked);
-                                    }
-                                  },
-                                  child: Text('choose_icon'.tr(), style: TextStyle(fontSize: 11, color: parentColor)),
-                                ),
-                                if (selectedSubIcon != null) ...[
-                                  const SizedBox(width: 6),
-                                  TextButton(
-                                    style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-                                    onPressed: () => setDialogState(() => selectedSubIcon = null),
-                                    child: Text('reset'.tr(), style: const TextStyle(fontSize: 11, color: Colors.white54)),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
                   Text(
                     'subcategory_rename_info'.tr(),
+                    textAlign: TextAlign.center,
                     style: const TextStyle(fontSize: 12, color: Colors.amberAccent),
                   ),
                 ],
@@ -494,18 +389,37 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
             ),
           ),
           actions: [
-            TextButton(
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF334155),
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                minimumSize: const Size(110, 42),
+              ),
               onPressed: () => Navigator.pop(ctx, false),
-              child: Text('cancel'.tr()),
+              child: Text(
+                'cancel'.tr(),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+              ),
             ),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: parentColor,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                minimumSize: const Size(110, 42),
+              ),
               onPressed: () {
                 if (formKey.currentState?.validate() ?? false) {
                   Navigator.pop(ctx, true);
                 }
               },
-              child: Text('save'.tr(), style: const TextStyle(color: Colors.white)),
+              child: Text(
+                'save'.tr(),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+              ),
             ),
           ],
         ),
@@ -585,17 +499,48 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
           backgroundColor: const Color(0xFF1E293B),
-          title: Center(child: Text('add_subcategory_to'.tr(params: {'category': category.name}))),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          actionsPadding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          actionsAlignment: MainAxisAlignment.center,
+          title: Center(
+            child: Text(
+              'add_subcategory_to'.tr(params: {'category': category.name}),
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 18,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ),
           content: SingleChildScrollView(
             child: Form(
               key: formKey,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  DialogEditableIcon(
+                    iconId: selectedSubIcon,
+                    color: parentColor,
+                    fallback: Icons.subdirectory_arrow_right,
+                    onTap: () async {
+                      final picked = await showIconPickerDialog(
+                        context,
+                        selectedIconName: selectedSubIcon,
+                        previewColor: parentColor,
+                        repository: widget.repository,
+                      );
+                      if (picked != null) {
+                        setDialogState(() => selectedSubIcon = picked);
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 20),
                   TextFormField(
                     controller: controller,
                     autofocus: true,
+                    style: const TextStyle(color: Colors.white, fontSize: 15),
                     onChanged: (text) {
                       if (selectedSubIcon == null) {
                         final suggested = IconCatalog.suggestIconForName(text);
@@ -605,9 +550,23 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
                       }
                     },
                     decoration: InputDecoration(
-                      labelText: 'subcategory_name_label'.tr(),
-                      hintText: 'subcategory_hint'.tr(),
-                      border: const OutlineInputBorder(),
+                      hintText: 'subcategory_name'.tr(),
+                      hintStyle: const TextStyle(color: Colors.white38, fontSize: 14),
+                      filled: true,
+                      fillColor: const Color(0xFF0F172A),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: Colors.white12),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: Colors.white12),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: parentColor, width: 1.5),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                     ),
                     validator: (val) {
                       final trimmed = val?.trim() ?? '';
@@ -618,110 +577,42 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
                       return null;
                     },
                   ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'subcategory_icon_optional'.tr(),
-                    style: const TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      InkWell(
-                        onTap: () async {
-                          final picked = await showIconPickerDialog(
-                            context,
-                            selectedIconName: selectedSubIcon,
-                            previewColor: parentColor,
-                            repository: widget.repository,
-                          );
-                          if (picked != null) {
-                            setDialogState(() => selectedSubIcon = picked);
-                          }
-                        },
-                        borderRadius: BorderRadius.circular(24),
-                        child: Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: parentColor.withOpacity(0.2),
-                            shape: BoxShape.circle,
-                            border: Border.all(color: parentColor, width: 2),
-                          ),
-                          child: Center(
-                            child: AppIcon(
-                              iconId: selectedSubIcon,
-                              color: parentColor,
-                              size: 22,
-                              fallback: Icons.subdirectory_arrow_right,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              selectedSubIcon != null
-                                  ? (IconCatalog.find(selectedSubIcon)?.name ?? selectedSubIcon!)
-                                  : 'default_label'.tr(),
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white),
-                            ),
-                            const SizedBox(height: 2),
-                            Row(
-                              children: [
-                                OutlinedButton(
-                                  style: OutlinedButton.styleFrom(
-                                    visualDensity: VisualDensity.compact,
-                                    side: BorderSide(color: parentColor.withOpacity(0.6), width: 0.8),
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                  ),
-                                  onPressed: () async {
-                                    final picked = await showIconPickerDialog(
-                                      context,
-                                      selectedIconName: selectedSubIcon,
-                                      previewColor: parentColor,
-                                      repository: widget.repository,
-                                    );
-                                    if (picked != null) {
-                                      setDialogState(() => selectedSubIcon = picked);
-                                    }
-                                  },
-                                  child: Text('choose_icon'.tr(), style: TextStyle(fontSize: 11, color: parentColor)),
-                                ),
-                                if (selectedSubIcon != null) ...[
-                                  const SizedBox(width: 6),
-                                  TextButton(
-                                    style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-                                    onPressed: () => setDialogState(() => selectedSubIcon = null),
-                                    child: Text('reset'.tr(), style: const TextStyle(fontSize: 11, color: Colors.white54)),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
                 ],
               ),
             ),
           ),
           actions: [
-            TextButton(
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF334155),
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                minimumSize: const Size(110, 42),
+              ),
               onPressed: () => Navigator.pop(ctx, false),
-              child: Text('cancel'.tr()),
+              child: Text(
+                'cancel'.tr(),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+              ),
             ),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: parentColor,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                minimumSize: const Size(110, 42),
+              ),
               onPressed: () {
                 if (formKey.currentState?.validate() ?? false) {
                   Navigator.pop(ctx, true);
                 }
               },
-              child: Text('add'.tr(), style: const TextStyle(color: Colors.white)),
+              child: Text(
+                'create'.tr(),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+              ),
             ),
           ],
         ),
@@ -793,192 +684,130 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
     }
   }
 
-  /// Creates a new main category with optional icon, type, and initial subcategory.
+  /// Creates a new main category with optional icon and type inferred from the active tab.
   Future<void> _showAddCategoryDialog({bool? isIncomeDefault}) async {
     final catController = TextEditingController();
-    final subcatController = TextEditingController();
-    bool selectedIsIncome = isIncomeDefault ?? _isIncomeTab;
+    final bool selectedIsIncome = isIncomeDefault ?? _isIncomeTab;
     String selectedIcon = selectedIsIncome ? 'cash' : 'tag';
-    String? selectedSubIcon;
+    final formKey = GlobalKey<FormState>();
+    final currentColor = ColorCatalog.colorForCategory(isIncome: selectedIsIncome);
 
     await showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
-          final currentColor = ColorCatalog.colorForCategory(isIncome: selectedIsIncome);
-
           return AlertDialog(
             backgroundColor: const Color(0xFF1E293B),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            actionsPadding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+            actionsAlignment: MainAxisAlignment.center,
             title: Center(
               child: Text(
                 selectedIsIncome ? 'new_income_category'.tr() : 'new_expense_category'.tr(),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                ),
               ),
             ),
             content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'category_type'.tr(),
-                    style: const TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 6),
-                  SizedBox(
-                    width: double.infinity,
-                    child: SegmentedButton<bool>(
-                      segments: [
-                        ButtonSegment<bool>(
-                          value: false,
-                          label: Text('expense'.tr()),
-                          icon: const Icon(Icons.south_east, color: Color(0xFFEF4444), size: 16),
-                        ),
-                        ButtonSegment<bool>(
-                          value: true,
-                          label: Text('income'.tr()),
-                          icon: const Icon(Icons.north_east, color: Color(0xFF10B981), size: 16),
-                        ),
-                      ],
-                      selected: {selectedIsIncome},
-                      onSelectionChanged: (newSelection) {
-                        setDialogState(() {
-                          selectedIsIncome = newSelection.first;
-                          if (selectedIsIncome && selectedIcon == 'tag') {
-                            selectedIcon = 'cash';
-                          } else if (!selectedIsIncome && selectedIcon == 'cash') {
-                            selectedIcon = 'tag';
-                          }
-                        });
+              child: Form(
+                key: formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    DialogEditableIcon(
+                      iconId: selectedIcon,
+                      color: currentColor,
+                      fallback: Icons.category,
+                      onTap: () async {
+                        final picked = await showIconPickerDialog(
+                          context,
+                          selectedIconName: selectedIcon,
+                          previewColor: currentColor,
+                          repository: widget.repository,
+                        );
+                        if (picked != null) {
+                          setDialogState(() => selectedIcon = picked);
+                        }
                       },
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: catController,
-                    autofocus: true,
-                    onChanged: (text) {
-                      if (selectedIcon == 'tag') {
-                        final suggested = IconCatalog.suggestIconForName(text);
-                        if (suggested != 'tag') {
-                          setDialogState(() => selectedIcon = suggested);
-                        }
-                      }
-                    },
-                    decoration: InputDecoration(
-                      labelText: 'category_name_label'.tr(),
-                      hintText: selectedIsIncome ? 'income_hint'.tr() : 'expense_hint'.tr(),
-                      border: const OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'category_icon'.tr(),
-                    style: const TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      InkWell(
-                        onTap: () async {
-                          final picked = await showIconPickerDialog(
-                            context,
-                            selectedIconName: selectedIcon,
-                            previewColor: currentColor,
-                            repository: widget.repository,
-                          );
-                          if (picked != null) {
-                            setDialogState(() => selectedIcon = picked);
+                    const SizedBox(height: 20),
+                    TextFormField(
+                      controller: catController,
+                      autofocus: true,
+                      style: const TextStyle(color: Colors.white, fontSize: 15),
+                      onChanged: (text) {
+                        if (selectedIcon == 'tag' || selectedIcon == 'cash') {
+                          final suggested = IconCatalog.suggestIconForName(text);
+                          if (suggested != 'tag' && suggested != 'cash') {
+                            setDialogState(() => selectedIcon = suggested);
                           }
-                        },
-                        borderRadius: BorderRadius.circular(24),
-                        child: Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: currentColor.withOpacity(0.18),
-                            shape: BoxShape.circle,
-                            border: Border.all(color: currentColor, width: 2),
-                          ),
-                          child: Center(
-                            child: AppIcon(
-                              iconId: selectedIcon,
-                              color: currentColor,
-                              size: 26,
-                            ),
-                          ),
+                        }
+                      },
+                      decoration: InputDecoration(
+                        hintText: 'category_name'.tr(),
+                        hintStyle: const TextStyle(color: Colors.white38, fontSize: 14),
+                        filled: true,
+                        fillColor: const Color(0xFF0F172A),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: Colors.white12),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              IconCatalog.find(selectedIcon)?.name ?? selectedIcon,
-                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
-                            ),
-                            const SizedBox(height: 2),
-                            OutlinedButton.icon(
-                              style: OutlinedButton.styleFrom(
-                                visualDensity: VisualDensity.compact,
-                                side: BorderSide(color: currentColor.withOpacity(0.6), width: 0.8),
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                              ),
-                              icon: Icon(Icons.apps_outlined, size: 14, color: currentColor),
-                              label: Text('choose_other_icon'.tr(), style: TextStyle(fontSize: 12, color: currentColor)),
-                              onPressed: () async {
-                                final picked = await showIconPickerDialog(
-                                  context,
-                                  selectedIconName: selectedIcon,
-                                  previewColor: currentColor,
-                                  repository: widget.repository,
-                                );
-                                if (picked != null) {
-                                  setDialogState(() => selectedIcon = picked);
-                                }
-                              },
-                            ),
-                          ],
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: Colors.white12),
                         ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(color: currentColor, width: 1.5),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  const Divider(color: Colors.white24),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: subcatController,
-                    decoration: InputDecoration(
-                      labelText: 'subcategory_optional'.tr(),
-                      hintText: 'subcategory_hint'.tr(),
-                      border: const OutlineInputBorder(),
+                      validator: (val) {
+                        if (val == null || val.trim().isEmpty) return 'enter_name'.tr();
+                        return null;
+                      },
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
             actions: [
-              TextButton(
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF334155),
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  minimumSize: const Size(110, 42),
+                ),
                 onPressed: () => Navigator.pop(ctx),
-                child: Text('cancel'.tr()),
+                child: Text(
+                  'cancel'.tr(),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                ),
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: currentColor,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  minimumSize: const Size(110, 42),
                 ),
                 onPressed: () async {
-                  final cat = catController.text.trim();
-                  final sub = subcatController.text.trim();
-                  if (cat.isNotEmpty) {
+                  if (formKey.currentState?.validate() ?? false) {
+                    final cat = catController.text.trim();
                     final standardHex = ColorCatalog.hexForCategory(isIncome: selectedIsIncome);
                     await widget.repository.registerCategory(
                       category: cat,
-                      subcategory: sub.isNotEmpty ? sub : null,
+                      subcategory: null,
                       icon: selectedIcon,
                       color: standardHex,
                       isIncome: selectedIsIncome,
-                      subcategoryIcon: sub.isNotEmpty ? selectedSubIcon : null,
-                      subcategoryColor: sub.isNotEmpty ? standardHex : null,
                     );
                     if (mounted) {
                       Navigator.pop(ctx);
@@ -989,7 +818,10 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
                     }
                   }
                 },
-                child: Text('create'.tr(), style: const TextStyle(color: Colors.white)),
+                child: Text(
+                  'create'.tr(),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                ),
               ),
             ],
           );
@@ -1084,74 +916,30 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
     );
   }
 
-  Widget _buildBody(bool isSearching) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: TextField(
-            onChanged: (val) => setState(() => _searchQuery = val),
-            decoration: InputDecoration(
-              hintText: _isIncomeTab ? 'search_categories_income'.tr() : 'search_categories_expense'.tr(),
-              prefixIcon: const Icon(Icons.search),
-              filled: true,
-              fillColor: const Color(0xFF1E293B),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide.none,
-              ),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            ),
-          ),
+  Widget _buildBody() {
+    if (_isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (_currentTabCategories.isEmpty) {
+      return Center(
+        child: Text(
+          _isIncomeTab ? 'no_income_categories_found'.tr() : 'no_expense_categories_found'.tr(),
+          style: const TextStyle(color: Colors.white54),
         ),
-        if (!isSearching && _currentTabCategories.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 2.0),
-            child: Row(
-              children: [
-                const Icon(Icons.info_outline, size: 14, color: Colors.white54),
-                const SizedBox(width: 6),
-                Text(
-                  'drag_reorder_categories'.tr(),
-                  style: const TextStyle(fontSize: 12, color: Colors.white54),
-                ),
-              ],
-            ),
-          ),
-        const SizedBox(height: 6),
-        Expanded(
-          child: _isLoading
-              ? const Center(child: CircularProgressIndicator())
-              : _filteredCategories.isEmpty
-                  ? Center(
-                      child: Text(
-                        _isIncomeTab ? 'no_income_categories_found'.tr() : 'no_expense_categories_found'.tr(),
-                        style: const TextStyle(color: Colors.white54),
-                      ),
-                    )
-                  : isSearching
-                      ? ListView.separated(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                          itemCount: _filteredCategories.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 8),
-                          itemBuilder: (context, index) {
-                            final cat = _filteredCategories[index];
-                            return _buildCategoryCard(cat, index, isReorderable: false);
-                          },
-                        )
-                      : ReorderableListView.builder(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                          itemCount: _currentTabCategories.length,
-                          onReorder: _onReorder,
-                          buildDefaultDragHandles: false,
-                          proxyDecorator: _proxyDecorator,
-                          itemBuilder: (context, index) {
-                            final cat = _currentTabCategories[index];
-                            return _buildCategoryCard(cat, index, isReorderable: true);
-                          },
-                        ),
-        ),
-      ],
+      );
+    }
+
+    return ReorderableListView.builder(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      itemCount: _currentTabCategories.length,
+      onReorder: _onReorder,
+      buildDefaultDragHandles: false,
+      proxyDecorator: _proxyDecorator,
+      itemBuilder: (context, index) {
+        final cat = _currentTabCategories[index];
+        return _buildCategoryCard(cat, index, isReorderable: true);
+      },
     );
   }
 
@@ -1160,7 +948,6 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
     return ListenableBuilder(
       listenable: LocalizationService.instance,
       builder: (context, _) {
-        final isSearching = _searchQuery.trim().isNotEmpty;
         final expenseCount = _categories.where((c) => !c.isIncome).length;
         final incomeCount = _categories.where((c) => c.isIncome).length;
 
@@ -1170,7 +957,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
             child: Column(
               children: [
                 _buildTabBarWidget(expenseCount, incomeCount),
-                Expanded(child: _buildBody(isSearching)),
+                Expanded(child: _buildBody()),
               ],
             ),
           );
@@ -1178,16 +965,16 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
 
         return MetalBackground(
           child: Scaffold(
-          backgroundColor: Colors.transparent,
-          appBar: AppBar(
-            title: Text('menu_categories'.tr()),
-            centerTitle: true,
-            bottom: PreferredSize(
-              preferredSize: const Size.fromHeight(50),
-              child: _buildTabBarWidget(expenseCount, incomeCount),
+            backgroundColor: Colors.transparent,
+            appBar: AppBar(
+              title: Text('menu_categories'.tr()),
+              centerTitle: true,
+              bottom: PreferredSize(
+                preferredSize: const Size.fromHeight(50),
+                child: _buildTabBarWidget(expenseCount, incomeCount),
+              ),
             ),
-          ),
-          body: _buildBody(isSearching),
+            body: _buildBody(),
           bottomNavigationBar: SafeArea(
             child: Container(
               height: 76,
@@ -1208,14 +995,14 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
                         border: Border.all(color: currentColor, width: 1.5),
                         boxShadow: [
                           BoxShadow(
-                            color: currentColor.withOpacity(0.35),
-                            blurRadius: 10,
-                            spreadRadius: 0.5,
+                            color: currentColor.withOpacity(0.22),
+                            blurRadius: 18,
+                            spreadRadius: 0.8,
                           ),
                           const BoxShadow(
-                            color: Colors.black45,
-                            blurRadius: 6,
-                            offset: Offset(0, 2),
+                            color: Colors.black54,
+                            blurRadius: 12,
+                            offset: Offset(0, 4),
                           ),
                         ],
                       ),
@@ -1228,41 +1015,46 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
                           elevation: 0,
                         ),
                         onPressed: () => _showAddCategoryDialog(isIncomeDefault: _isIncomeTab),
-                        child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 220),
-                          switchInCurve: Curves.easeOutCubic,
-                          switchOutCurve: Curves.easeInCubic,
-                          transitionBuilder: (child, animation) =>
-                              FadeTransition(opacity: animation, child: child),
-                          child: Row(
-                            key: ValueKey(_isIncomeTab),
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                _isIncomeTab ? Icons.north_east : Icons.south_east,
-                                size: 22,
-                                color: currentColor,
-                                shadows: [
-                                  Shadow(color: currentColor.withOpacity(0.85), blurRadius: 4.0),
-                                  Shadow(color: currentColor.withOpacity(0.35), blurRadius: 10.0),
-                                ],
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                _isIncomeTab ? 'create_income_category'.tr() : 'create_expense_category'.tr(),
-                                style: TextStyle(
-                                  fontSize: 17.5,
-                                  fontWeight: FontWeight.bold,
-                                  letterSpacing: 0.3,
-                                  color: currentColor,
-                                  shadows: [
-                                    Shadow(color: currentColor.withOpacity(0.70), blurRadius: 4.0),
-                                    Shadow(color: currentColor.withOpacity(0.25), blurRadius: 8.0),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            ButtonDotGrid(
+                              color: currentColor,
+                              maxAlpha: 0.28,
+                            ),
+                            Center(
+                              child: AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 220),
+                                switchInCurve: Curves.easeOutCubic,
+                                switchOutCurve: Curves.easeInCubic,
+                                transitionBuilder: (child, animation) =>
+                                    FadeTransition(opacity: animation, child: child),
+                                child: Row(
+                                  key: ValueKey(_isIncomeTab),
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      _isIncomeTab ? Icons.north_east : Icons.south_east,
+                                      size: 22,
+                                      color: currentColor,
+                                      shadows: VfdDisplay.createButtonGlow(currentColor, 22.0),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      _isIncomeTab ? 'create_income_category'.tr() : 'create_expense_category'.tr(),
+                                      style: TextStyle(
+                                        fontSize: 17.5,
+                                        fontWeight: FontWeight.bold,
+                                        letterSpacing: 0.3,
+                                        color: currentColor,
+                                        shadows: VfdDisplay.createButtonGlow(currentColor, 17.5),
+                                      ),
+                                    ),
                                   ],
                                 ),
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
                     );
@@ -1286,7 +1078,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
     );
   }
 
-  Widget _buildCategoryCard(CategoryModel cat, int index, {required bool isReorderable}) {
+  Widget _buildCategoryCard(CategoryModel cat, int index, {bool isReorderable = true}) {
     final catColor = _getCategoryColor(cat);
     final catIconId = _getCategoryIconId(cat);
 

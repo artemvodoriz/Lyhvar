@@ -13,6 +13,7 @@ import '../widgets/confirm_delete_dialog.dart';
 import '../widgets/numpad_widget.dart';
 import '../widgets/transfer_icon.dart';
 import '../widgets/vfd_display.dart';
+import '../widgets/button_dot_grid.dart';
 
 /// Screen for adding and editing account-to-account fund transfers, currency exchanges,
 /// and withdrawals in a clean two-step workflow adhering to the unified design language.
@@ -695,38 +696,7 @@ class _AddTransferScreenState extends State<AddTransferScreen>
       return;
     }
 
-    String dateStr;
-    if (_isEditing && widget.initialTransfer != null) {
-      final oldDateOnly = widget.initialTransfer!.date.length >= 10
-          ? widget.initialTransfer!.date.substring(0, 10)
-          : widget.initialTransfer!.date;
-      final selectedDateOnly = DateFormat('yyyy-MM-dd').format(_selectedDate);
-      if (selectedDateOnly == oldDateOnly) {
-        dateStr = widget.initialTransfer!.date;
-      } else {
-        final now = DateTime.now();
-        final dt = DateTime(
-          _selectedDate.year,
-          _selectedDate.month,
-          _selectedDate.day,
-          now.hour,
-          now.minute,
-          now.second,
-        );
-        dateStr = DateFormat('yyyy-MM-dd HH:mm:ss').format(dt);
-      }
-    } else {
-      final now = DateTime.now();
-      final dt = DateTime(
-        _selectedDate.year,
-        _selectedDate.month,
-        _selectedDate.day,
-        now.hour,
-        now.minute,
-        now.second,
-      );
-      dateStr = DateFormat('yyyy-MM-dd HH:mm:ss').format(dt);
-    }
+    final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
     final note = _noteController.text.trim();
     final description = note.isNotEmpty ? '$_selectedType: $note' : _selectedType;
 
@@ -1145,14 +1115,14 @@ class _AddTransferScreenState extends State<AddTransferScreen>
                                       boxShadow: [
                                         if (canProceedToStep2)
                                           BoxShadow(
-                                            color: buttonColor.withOpacity(0.35),
-                                            blurRadius: 10,
-                                            spreadRadius: 0.5,
+                                            color: buttonColor.withOpacity(0.22),
+                                            blurRadius: 18,
+                                            spreadRadius: 0.8,
                                           ),
                                         const BoxShadow(
-                                          color: Colors.black45,
-                                          blurRadius: 6,
-                                          offset: Offset(0, 2),
+                                          color: Colors.black54,
+                                          blurRadius: 12,
+                                          offset: Offset(0, 4),
                                         ),
                                       ],
                                     ),
@@ -1183,34 +1153,37 @@ class _AddTransferScreenState extends State<AddTransferScreen>
                                               setState(() => _currentStep = 2);
                                             }
                                           : null,
-                                      child: Row(
-                                        mainAxisAlignment: MainAxisAlignment.center,
+                                      child: Stack(
+                                        fit: StackFit.expand,
                                         children: [
-                                          Text(
-                                            'Далі - Обрати рахунок отримувач',
-                                            style: TextStyle(
-                                              fontSize: 16.5,
-                                              fontWeight: FontWeight.bold,
-                                              color: activeColor,
-                                              shadows: canProceedToStep2
-                                                  ? [
-                                                      Shadow(color: buttonColor.withOpacity(0.70), blurRadius: 4.0),
-                                                      Shadow(color: buttonColor.withOpacity(0.25), blurRadius: 8.0),
-                                                    ]
-                                                  : null,
-                                            ),
+                                          ButtonDotGrid(
+                                            color: buttonColor,
+                                            maxAlpha: canProceedToStep2 ? 0.28 : 0.08,
                                           ),
-                                          const SizedBox(width: 8),
-                                          Icon(
-                                            Icons.arrow_forward,
-                                            size: 20,
-                                            color: activeColor,
-                                            shadows: canProceedToStep2
-                                                ? [
-                                                    Shadow(color: buttonColor.withOpacity(0.85), blurRadius: 4.0),
-                                                    Shadow(color: buttonColor.withOpacity(0.35), blurRadius: 10.0),
-                                                  ]
-                                                : null,
+                                          Row(
+                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            children: [
+                                              Text(
+                                                'Далі - Обрати рахунок отримувач',
+                                                style: TextStyle(
+                                                  fontSize: 16.5,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: activeColor,
+                                                  shadows: canProceedToStep2
+                                                      ? VfdDisplay.createButtonGlow(buttonColor, 16.5)
+                                                      : null,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Icon(
+                                                Icons.arrow_forward,
+                                                size: 20,
+                                                color: activeColor,
+                                                shadows: canProceedToStep2
+                                                    ? VfdDisplay.createButtonGlow(buttonColor, 20.0)
+                                                    : null,
+                                              ),
+                                            ],
                                           ),
                                         ],
                                       ),
@@ -1633,14 +1606,14 @@ class _AddTransferScreenState extends State<AddTransferScreen>
                                       boxShadow: [
                                         if (canSaveTransfer)
                                           BoxShadow(
-                                            color: buttonColor.withOpacity(0.35),
-                                            blurRadius: 10,
-                                            spreadRadius: 0.5,
+                                            color: buttonColor.withOpacity(0.22),
+                                            blurRadius: 18,
+                                            spreadRadius: 0.8,
                                           ),
                                         const BoxShadow(
-                                          color: Colors.black45,
-                                          blurRadius: 6,
-                                          offset: Offset(0, 2),
+                                          color: Colors.black54,
+                                          blurRadius: 12,
+                                          offset: Offset(0, 4),
                                         ),
                                       ],
                                     ),
@@ -1661,33 +1634,36 @@ class _AddTransferScreenState extends State<AddTransferScreen>
                                         shadowColor: Colors.transparent,
                                       ),
                                       onPressed: canSaveTransfer ? _saveTransfer : null,
-                                      child: Row(
-                                        mainAxisAlignment: MainAxisAlignment.center,
+                                      child: Stack(
+                                        fit: StackFit.expand,
                                         children: [
-                                          TransferIcon(
-                                            size: 22,
-                                            color: activeColor,
-                                            shadows: canSaveTransfer
-                                                ? [
-                                                    Shadow(color: buttonColor.withOpacity(0.85), blurRadius: 4.0),
-                                                    Shadow(color: buttonColor.withOpacity(0.35), blurRadius: 10.0),
-                                                  ]
-                                                : null,
+                                          ButtonDotGrid(
+                                            color: buttonColor,
+                                            maxAlpha: canSaveTransfer ? 0.28 : 0.08,
                                           ),
-                                          const SizedBox(width: 8),
-                                          Text(
-                                            _isEditing ? 'Оновити трансфер' : 'Зберегти трансфер',
-                                            style: TextStyle(
-                                              fontSize: 16.5,
-                                              fontWeight: FontWeight.bold,
-                                              color: activeColor,
-                                              shadows: canSaveTransfer
-                                                  ? [
-                                                      Shadow(color: buttonColor.withOpacity(0.70), blurRadius: 4.0),
-                                                      Shadow(color: buttonColor.withOpacity(0.25), blurRadius: 8.0),
-                                                    ]
-                                                  : null,
-                                            ),
+                                          Row(
+                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            children: [
+                                              TransferIcon(
+                                                size: 22,
+                                                color: activeColor,
+                                                shadows: canSaveTransfer
+                                                    ? VfdDisplay.createButtonGlow(buttonColor, 22.0)
+                                                    : null,
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Text(
+                                                _isEditing ? 'Оновити трансфер' : 'Зберегти трансфер',
+                                                style: TextStyle(
+                                                  fontSize: 16.5,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: activeColor,
+                                                  shadows: canSaveTransfer
+                                                      ? VfdDisplay.createButtonGlow(buttonColor, 16.5)
+                                                      : null,
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                         ],
                                       ),

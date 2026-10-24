@@ -295,6 +295,34 @@ void main() async {
             'error': 'Не вдалося завантажити SVG за вказаною адресою',
           }));
         }
+      } else if (path == '/api/pick-folder' && request.method == 'POST') {
+        final picked = await _pickHostDirectory();
+        if (picked != null && picked.isNotEmpty) {
+          final dir = Directory(picked);
+          await BudgetRepository.initializeCleanDirectory(dir);
+          final res = await repository.setDataDirectory(picked);
+          if (res['success'] == true) {
+            budgetDir = Directory(res['dataDirectory'] as String);
+            repository = BudgetRepository(budgetDir: budgetDir);
+            print('=== Папку даних змінено на: ${budgetDir.absolute.path} ===');
+          }
+          request.response.headers.contentType = ContentType.json;
+          request.response.write(jsonEncode(res));
+        } else {
+          request.response.headers.contentType = ContentType.json;
+          request.response.write(jsonEncode({'success': false, 'cancelled': true}));
+        }
+      } else if (path == '/api/create-default-folder' && request.method == 'POST') {
+        final defaultDir = Directory('budget_data');
+        await BudgetRepository.initializeCleanDirectory(defaultDir);
+        final res = await repository.setDataDirectory(defaultDir.path);
+        if (res['success'] == true) {
+          budgetDir = defaultDir;
+          repository = BudgetRepository(budgetDir: budgetDir);
+          print('=== Створено дефолтну папку даних: ${budgetDir.absolute.path} ===');
+        }
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode(res));
       } else if (path == '/api/settings' && request.method == 'POST') {
         final body = await utf8.decodeStream(request);
         final data = jsonDecode(body) as Map<String, dynamic>;
@@ -343,4 +371,42 @@ void main() async {
 
     await request.response.close();
   }
+}
+
+Future<String?> _pickHostDirectory() async {
+  if (Platform.isMacOS) {
+    try {
+      final res = await Process.run('osascript', [
+        '-e',
+        'try',
+        '-e',
+        'POSIX path of (choose folder with prompt "Оберіть папку для даних бюджету")',
+        '-e',
+        'on error',
+        '-e',
+        'return "CANCELLED"',
+        '-e',
+        'end try',
+      ]);
+      final out = res.stdout.toString().trim();
+      if (out.isNotEmpty && out != 'CANCELLED') {
+        return out;
+      }
+    } catch (_) {}
+  } else if (Platform.isLinux) {
+    try {
+      final res = await Process.run('zenity', ['--file-selection', '--directory']);
+      final out = res.stdout.toString().trim();
+      if (out.isNotEmpty) return out;
+    } catch (_) {}
+  } else if (Platform.isWindows) {
+    try {
+      final script =
+          '[System.Reflection.Assembly]::LoadWithPartialName("System.windows.forms") | Out-Null; \$dialog = New-Object System.Windows.Forms.FolderBrowserDialog; if(\$dialog.ShowDialog() -eq "OK"){ Write-Host \$dialog.SelectedPath }';
+      final res = await Process.run('powershell', ['-Command', script]);
+      final out = res.stdout.toString().trim();
+      if (out.isNotEmpty) return out;
+    } catch (_) {}
+  }
+  return null;
 }

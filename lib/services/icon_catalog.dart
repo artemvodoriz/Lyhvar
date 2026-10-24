@@ -75,12 +75,18 @@ class IconCatalog {
   static void registerCustomIcons(List<CustomSvgIcon> list) {
     _customIcons.clear();
     for (final icon in list) {
-      _customIcons[icon.id] = icon;
+      final normalized = icon.category != catCustomSvg
+          ? icon.copyWith(category: catCustomSvg)
+          : icon;
+      _customIcons[normalized.id] = normalized;
     }
   }
 
   static void addCustomIcon(CustomSvgIcon icon) {
-    _customIcons[icon.id] = icon;
+    final normalized = icon.category != catCustomSvg
+        ? icon.copyWith(category: catCustomSvg)
+        : icon;
+    _customIcons[normalized.id] = normalized;
   }
 
   static void removeCustomIcon(String id) {
@@ -91,7 +97,7 @@ class IconCatalog {
     return IconItem(
       id: c.id,
       name: c.name,
-      category: c.category,
+      category: catCustomSvg,
       iconData: TablerIcons.file_code,
       tags: c.tags,
       isSvg: true,

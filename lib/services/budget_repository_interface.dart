@@ -78,4 +78,6 @@ abstract class IBudgetRepository {
   Future<String?> fetchSvgFromAddress(String address);
   Future<String> getDataDirectory();
   Future<Map<String, dynamic>> setDataDirectory(String path);
+  Future<bool> pickDirectoryOnDevice();
+  Future<bool> createDefaultDirectory();
 }

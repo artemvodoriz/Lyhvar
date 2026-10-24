@@ -105,15 +105,11 @@ delete_account_confirm,Видалити рахунок?,Delete account?
 account_name,Назва рахунку,Account Name
 account_currency,Валюта рахунку,Account Currency
 initial_balance,Початковий баланс,Opening Balance
-search_account,Пошук рахунку чи валюти...,Search account or currency...
 no_accounts_found,Рахунків не знайдено,No accounts found
-drag_reorder_accounts,Тягніть за ручку ⋮⋮ для зміни порядку рахунків,Drag handle ⋮⋮ to reorder accounts
 account_created,Рахунок успішно створено,Account successfully created
 account_saved,Рахунок успішно збережено,Account successfully saved
 account_exists,Рахунок з такою назвою вже існує,An account with this name already exists
 enter_name,Введіть назву,Enter name
-choose_other_icon,Обрати іншу іконку,Choose another icon
-account_icon,Іконка рахунку:,Account icon:
 create_expense_category,Створити витрату,Create Expense
 create_income_category,Створити прибуток,Create Income
 new_expense_category,Нова категорія витрат,New Expense Category
@@ -123,17 +119,11 @@ edit_category,Редагувати категорію,Edit Category
 delete_category_confirm,Видалити категорію?,Delete category?
 category_name,Назва категорії,Category Name
 category_prefix,Категорія,Category
-category_type,Тип категорії:,Category type:
-category_icon,Іконка категорії:,Category icon:
 add_subcategory,Додати підкатегорію,Add Subcategory
 edit_subcategory,Редагувати підкатегорію,Edit Subcategory
 subcategory_name,Назва підкатегорії,Subcategory Name
 subcategory_prefix,Підкатегорія,Subcategory
-subcategory_optional,Підкатегорія (необов'язково),Subcategory (optional)
-search_categories,Пошук категорій чи підкатегорій...,Search categories or subcategories...
 no_categories_found,Категорій не знайдено,No categories found
-drag_reorder_categories,Тягніть за ручку ⋮⋮ для зміни порядку категорій,Drag handle ⋮⋮ to reorder categories
-by_default,За замовчуванням,Default
 choose_icon,Обрати іконку,Choose icon
 accounts_management,Керування рахунками,Accounts Management
 categories_management,Категорії,Categories
@@ -149,7 +139,7 @@ next_year,Наступний рік,Next Year
 previous_month,Попередній місяць,Previous Month
 next_month,Наступний місяць,Next Month
 settings_title,Налаштування,Settings
-data_folder_title,Папка з даними бюджету,Budget Data Folder
+data_folder_title,Папка даних,Data Folder
 folder_path_label,Шлях до робочої папки,Working folder path
 reset_to_default,Скинути за замовчуванням,Reset to default
 save_and_apply,Зберегти та застосувати,Save & Apply
@@ -209,8 +199,6 @@ subcategory_added,Підкатегорію «{sub}» додано до «{cat}»
 category_deleted,Категорію «{name}» видалено зі списку.,Category «{name}» removed from list.
 delete_subcategory_confirm,Видалити підкатегорію?,Delete subcategory?
 subcat_deleted_list,Підкатегорію «{sub}» видалено зі списку.,Subcategory «{sub}» removed from list.
-search_categories_expense,Пошук категорій витрат...,Search expense categories...
-search_categories_income,Пошук категорій прибутку...,Search income categories...
 no_income_categories_found,Категорій прибутків не знайдено,No income categories found
 no_expense_categories_found,Категорій витрат не знайдено,No expense categories found
 edit_category_tooltip,"Редагувати категорію (назву, іконку, колір)","Edit category (name, icon, color)"
@@ -233,13 +221,6 @@ optional,необов'язково,optional
 current_account_label,Поточний рахунок,Current account
 current_category_label,Поточна категорія,Current category
 new_account_name,Нова назва рахунку,New Account Name
-account_hint,"наприклад: Revolut, Monobank, Готівка...","e.g., Revolut, Monobank, Cash..."
-category_name_label,Назва категорії,Category Name
-subcategory_name_label,Назва підкатегорії,Subcategory Name
-subcategory_hint,"наприклад: Електрика, Інтернет...","e.g., Electricity, Internet..."
-subcategory_icon_label,Іконка підкатегорії:,Subcategory icon:
-subcategory_icon_optional,Іконка підкатегорії (необов'язково):,Subcategory icon (optional):
-default_label,За замовчуванням,Default
 reset,Скинути,Reset
 choose_icon,Обрати іконку,Choose icon
 add,Додати,Add
@@ -270,7 +251,7 @@ no_expenses_this_month,У цьому місяці немає витрат,No exp
 total_expenses,Всього витрат,Total expenses
 previous_month,Попередній місяць,Previous month
 next_month,Наступний місяць,Next month
-data_folder_title,Папка з даними бюджету,Budget Data Folder
+data_folder_title,Папка даних,Data Folder
 working_folder_path,Шлях до робочої папки,Working folder path
 months_found_count,Знайдено місяців (.md): {count},Months found (.md): {count}
 reset_to_default,Скинути за замовчуванням,Reset to default
@@ -280,20 +261,12 @@ initial_balance_optional,Початковий баланс (необов'язк�
 account_updated_records,"Рахунок оновлено: змінено {records} записів у {files} файлах.","Account updated: changed {records} records in {files} files."
 account_balance_updated,Баланс рахунку оновлено в файлі {file}.md,Account balance updated in file {file}.md
 select_icon,Оберіть іконку,Select Icon
-paste_svg,Вставити SVG,Paste SVG
-search_icon_hint,"Пошук іконки (наприклад: картка, їжа, авто, дім...)","Search icon (e.g., card, food, car, home...)"
 no_svg_icons_yet,Ще немає доданих SVG іконок,No SVG icons added yet
 nothing_found,Нічого не знайдено,Nothing found
-paste_first_svg,Вставити перший SVG з буфера,Paste first SVG from clipboard
-add_svg_icon,Додати SVG іконку,Add SVG Icon
-icon_name_required,Назва іконки *,Icon Name *
-icon_name_hint,"наприклад: Monobank, Spotify, Квитки","e.g., Monobank, Spotify, Tickets"
-search_tags_label,Теги для пошуку (через кому),Search tags (comma-separated)
-search_tags_hint,"банк, картка, бонуси","bank, card, bonuses"
+add_svg_icon,Додати свою іконку,Add Custom Icon
 svg_url_or_code,Адреса (URL) або код SVG:,Address (URL) or SVG code:
-download,Завантажити,Download
 paste,Вставити,Paste
-svg_input_hint,"Вставте https://.../icon.svg, шлях до файлу або <svg>...</svg>","Paste https://.../icon.svg, file path, or <svg>...</svg>"
+svg_input_hint,URL або код SVG,URL or SVG code
 save_icon,Зберегти іконку,Save Icon
 delete_svg_icon_confirm,Видалити SVG іконку?,Delete SVG icon?
 svg_icon_added,SVG іконку "{name}" успішно додано!,SVG icon "{name}" successfully added!
@@ -321,17 +294,7 @@ cat_general,Різне та символи,Misc & Symbols
 Робота та сервіси,Робота та сервіси,Work & Services
 Сім'я та діти,Сім'я та діти,Family & Kids
 Різне та символи,Різне та символи,Misc & Symbols
-fill_label,Заливка (Fill),Fill
-stroke_label,Контур (Stroke),Stroke
-svg_preview,SVG прев'ю,SVG preview
-invalid_svg_content,Отриманий вміст не є коректним SVG,Fetched content is not valid SVG
-failed_fetch_svg,Не вдалося завантажити SVG за адресою. Перевірте посилання або інтернет.,Failed to download SVG from URL. Check link or connection.
-error_loading_svg,Помилка під час завантаження: {e},Error during loading: {e}
-paste_valid_svg_prompt,"Вставте коректний код SVG, <path>, координати або посилання на файл","Paste valid SVG code, <path>, coordinates, or file link"
-specify_valid_svg_url,Будь ласка, вкажіть дійсну адресу SVG або коректний код,Please specify a valid SVG URL or code
-specify_icon_name,Вкажіть назву для іконки,Specify a name for the icon
-income_hint,"наприклад: ЗП, Інвестиції...","e.g., Salary, Investments..."
-expense_hint,"наприклад: Продукти, Комуналка...","e.g., Groceries, Utilities..."
 category,Категорія,Category
-
-
+create_default_folder,Створити дефолтну папку,Create default folder
+pick_folder_on_device,Обрати папку на пристрої,Pick folder on device
+select_or_create_folder_desc,Оберіть папку на пристрої або створіть чисту за замовчуванням.,Select a folder on your device or create a default clean folder.

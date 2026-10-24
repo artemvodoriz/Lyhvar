@@ -437,4 +437,34 @@ class HttpBudgetRepository implements IBudgetRepository {
       'error': 'Помилка сервера: ${res.statusCode}',
     };
   }
+
+  @override
+  Future<bool> pickDirectoryOnDevice() async {
+    try {
+      final res = await http.post(
+        Uri.parse(_url('/api/pick-folder')),
+        headers: {'Content-Type': 'application/json'},
+      );
+      if (res.statusCode == 200) {
+        final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+        return data['success'] == true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  @override
+  Future<bool> createDefaultDirectory() async {
+    try {
+      final res = await http.post(
+        Uri.parse(_url('/api/create-default-folder')),
+        headers: {'Content-Type': 'application/json'},
+      );
+      if (res.statusCode == 200) {
+        final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+        return data['success'] == true;
+      }
+    } catch (_) {}
+    return false;
+  }
 }

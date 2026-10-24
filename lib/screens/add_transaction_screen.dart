@@ -13,6 +13,7 @@ import '../widgets/metal_background.dart';
 import '../widgets/confirm_delete_dialog.dart';
 import '../widgets/numpad_widget.dart';
 import '../widgets/vfd_display.dart';
+import '../widgets/button_dot_grid.dart';
 
 /// Ergonomic transaction entry and editing screen with customizable Numpad,
 /// dedicated quick-selector sheets for Account, Category, and Note, and large amount display.
@@ -802,38 +803,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
     }
 
     final finalAmount = _isExpense ? -amountVal : amountVal;
-    String dateStr;
-    if (_isEditing && widget.initialTransaction != null) {
-      final oldDateOnly = widget.initialTransaction!.date.length >= 10
-          ? widget.initialTransaction!.date.substring(0, 10)
-          : widget.initialTransaction!.date;
-      final selectedDateOnly = DateFormat('yyyy-MM-dd').format(_selectedDate);
-      if (selectedDateOnly == oldDateOnly) {
-        dateStr = widget.initialTransaction!.date;
-      } else {
-        final now = DateTime.now();
-        final dt = DateTime(
-          _selectedDate.year,
-          _selectedDate.month,
-          _selectedDate.day,
-          now.hour,
-          now.minute,
-          now.second,
-        );
-        dateStr = DateFormat('yyyy-MM-dd HH:mm:ss').format(dt);
-      }
-    } else {
-      final now = DateTime.now();
-      final dt = DateTime(
-        _selectedDate.year,
-        _selectedDate.month,
-        _selectedDate.day,
-        now.hour,
-        now.minute,
-        now.second,
-      );
-      dateStr = DateFormat('yyyy-MM-dd HH:mm:ss').format(dt);
-    }
+    final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
 
     final tx = TransactionItem(
       date: dateStr,
@@ -1510,14 +1480,14 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
                                           boxShadow: [
                                             if (canSubmit)
                                               BoxShadow(
-                                                color: buttonColor.withOpacity(0.35),
-                                                blurRadius: 10,
-                                                spreadRadius: 0.5,
+                                                color: buttonColor.withOpacity(0.22),
+                                                blurRadius: 18,
+                                                spreadRadius: 0.8,
                                               ),
                                             const BoxShadow(
-                                              color: Colors.black45,
-                                              blurRadius: 6,
-                                              offset: Offset(0, 2),
+                                              color: Colors.black54,
+                                              blurRadius: 12,
+                                              offset: Offset(0, 4),
                                             ),
                                           ],
                                         ),
@@ -1538,37 +1508,40 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
                                             shadowColor: Colors.transparent,
                                           ),
                                           onPressed: canSubmit ? _saveTransaction : null,
-                                          child: Row(
-                                            mainAxisAlignment: MainAxisAlignment.center,
+                                          child: Stack(
+                                            fit: StackFit.expand,
                                             children: [
-                                              Icon(
-                                                _isExpense ? Icons.south_east : Icons.north_east,
-                                                size: 22,
-                                                color: activeColor,
-                                                shadows: canSubmit
-                                                    ? [
-                                                        Shadow(color: buttonColor.withOpacity(0.85), blurRadius: 4.0),
-                                                        Shadow(color: buttonColor.withOpacity(0.35), blurRadius: 10.0),
-                                                      ]
-                                                    : null,
+                                              ButtonDotGrid(
+                                                color: buttonColor,
+                                                maxAlpha: canSubmit ? 0.28 : 0.08,
                                               ),
-                                              const SizedBox(width: 8),
-                                              Text(
-                                                _isEditing
-                                                    ? 'Зберегти зміни'
-                                                    : (_isExpense ? 'Записати витрату' : 'Записати прибуток'),
-                                                style: TextStyle(
-                                                  fontSize: 17.5,
-                                                  fontWeight: FontWeight.bold,
-                                                  letterSpacing: 0.3,
-                                                  color: activeColor,
-                                                  shadows: canSubmit
-                                                      ? [
-                                                          Shadow(color: buttonColor.withOpacity(0.70), blurRadius: 4.0),
-                                                          Shadow(color: buttonColor.withOpacity(0.25), blurRadius: 8.0),
-                                                        ]
-                                                      : null,
-                                                ),
+                                              Row(
+                                                mainAxisAlignment: MainAxisAlignment.center,
+                                                children: [
+                                                  Icon(
+                                                    _isExpense ? Icons.south_east : Icons.north_east,
+                                                    size: 22,
+                                                    color: activeColor,
+                                                    shadows: canSubmit
+                                                        ? VfdDisplay.createButtonGlow(buttonColor, 22.0)
+                                                        : null,
+                                                  ),
+                                                  const SizedBox(width: 8),
+                                                  Text(
+                                                    _isEditing
+                                                        ? 'Зберегти зміни'
+                                                        : (_isExpense ? 'Записати витрату' : 'Записати прибуток'),
+                                                    style: TextStyle(
+                                                      fontSize: 17.5,
+                                                      fontWeight: FontWeight.bold,
+                                                      letterSpacing: 0.3,
+                                                      color: activeColor,
+                                                      shadows: canSubmit
+                                                          ? VfdDisplay.createButtonGlow(buttonColor, 17.5)
+                                                          : null,
+                                                    ),
+                                                  ),
+                                                ],
                                               ),
                                             ],
                                           ),

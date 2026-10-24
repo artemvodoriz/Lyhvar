@@ -214,11 +214,11 @@ void main() {
     await tester.pumpWidget(LyhvarApp(repository: repo));
     await tester.pumpAndSettle();
 
-    // Verify transactions are shown
-    expect(find.textContaining('Продукти 0'), findsOneWidget);
+    // Verify transactions are shown (most recent row in file is at top)
+    expect(find.textContaining('Продукти 14'), findsOneWidget);
 
     // Tap on top item works through gradient overlay
-    await tester.tap(find.textContaining('Продукти 0'));
+    await tester.tap(find.textContaining('Продукти 14'));
     await tester.pumpAndSettle();
     expect(find.text('Редагувати витрату'), findsOneWidget);
 
@@ -232,7 +232,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Tap on item after scroll still works through gradient overlay
-    final visibleItem = find.textContaining('Продукти 2');
+    final visibleItem = find.textContaining('Продукти 12');
     expect(visibleItem, findsOneWidget);
     await tester.tap(visibleItem);
     await tester.pumpAndSettle();
@@ -384,8 +384,10 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: AccountsScreen(repository: repo, currentMonthId: '2026-10')));
     await tester.pumpAndSettle();
 
-    // AccountsScreen should have drag indicators, no up/down arrows, and bottom Add Account button
+    // AccountsScreen should have drag indicators, no search bar, no drag hint, no up/down arrows, and bottom Add Account button
     expect(find.byIcon(Icons.drag_indicator), findsWidgets);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.textContaining('Тягніть за ручку'), findsNothing);
     expect(find.byTooltip('Підняти вище'), findsNothing);
     expect(find.byTooltip('Опустити нижче'), findsNothing);
     expect(find.text('Додати рахунок'), findsOneWidget);
@@ -393,8 +395,10 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: CategoriesScreen(repository: repo)));
     await tester.pumpAndSettle();
 
-    // CategoriesScreen should have drag indicators, no up/down arrows, bottom bar button, and no FAB
+    // CategoriesScreen should have drag indicators, no search bar, no drag hint, no up/down arrows, bottom bar button, and no FAB
     expect(find.byIcon(Icons.drag_indicator), findsWidgets);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.textContaining('Тягніть за ручку'), findsNothing);
     expect(find.byIcon(Icons.keyboard_arrow_up), findsNothing);
     expect(find.byIcon(Icons.keyboard_arrow_down), findsNothing);
     expect(find.byType(FloatingActionButton), findsNothing);
@@ -404,6 +408,7 @@ void main() {
     await tester.tap(find.textContaining('Прибутки'));
     await tester.pumpAndSettle();
     expect(find.text('Створити прибуток'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
   });
 
   testWidgets('ChartsScreen renders year trend chart with 3 lines and monthly expense breakdown', (WidgetTester tester) async {
@@ -936,11 +941,11 @@ void main() {
     expect(find.text('Нова категорія витрат'), findsOneWidget);
 
     // Fill in category name
-    await tester.enterText(find.widgetWithText(TextFormField, 'Назва категорії *'), 'Спорт');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Назва категорії'), 'Спорт');
     await tester.pumpAndSettle();
 
-    // Tap "Додати" in dialog
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Додати'));
+    // Tap "Створити" in dialog
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Створити'));
     await tester.pumpAndSettle();
 
     // Dialog is closed, and Category Picker sheet displays 'Спорт'!
@@ -961,11 +966,11 @@ void main() {
     expect(find.text('Категорія: Покупки'), findsOneWidget);
 
     // Fill in subcategory name
-    await tester.enterText(find.widgetWithText(TextFormField, 'Назва підкатегорії *'), 'Одяг');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Назва підкатегорії'), 'Одяг');
     await tester.pumpAndSettle();
 
-    // Tap "Додати" in dialog
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Додати'));
+    // Tap "Створити" in dialog
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Створити'));
     await tester.pumpAndSettle();
 
     // Dialog closed, subcategory grid displays 'Одяг'
@@ -1144,6 +1149,148 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Видалити категорію?'), findsNothing);
+  });
+
+  testWidgets('New account dialog shows centered title, editable icon with pencil badge, and symmetrical buttons', (tester) async {
+    final repo = MockBudgetRepository();
+    await tester.pumpWidget(LyhvarApp(repository: repo));
+    await tester.pump();
+    await tester.pump();
+
+    // 1. Enter Accounts mode via Drawer
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.account_balance_outlined));
+    await tester.pumpAndSettle();
+
+    // 2. Tap floating button "Додати рахунок"
+    await tester.tap(find.text('Додати рахунок'));
+    await tester.pumpAndSettle();
+
+    // Verify Title is "Новий рахунок"
+    expect(find.text('Новий рахунок'), findsOneWidget);
+
+    // Verify pencil badge is present
+    expect(find.byIcon(Icons.edit), findsOneWidget);
+
+    // Verify light gray hint for account name
+    expect(find.text('Назва рахунку'), findsOneWidget);
+
+    // Verify initial balance field exists
+    expect(find.text('Початковий баланс'), findsOneWidget);
+
+    // Verify buttons are symmetrical
+    final cancelBtn = find.widgetWithText(ElevatedButton, 'Скасувати');
+    final createBtn = find.widgetWithText(ElevatedButton, 'Створити');
+    expect(cancelBtn, findsOneWidget);
+    expect(createBtn, findsOneWidget);
+
+    // Cancel dismisses
+    await tester.tap(cancelBtn);
+    await tester.pumpAndSettle();
+    expect(find.text('Новий рахунок'), findsNothing);
+  });
+
+  testWidgets('New category dialog shows context title, editable icon, no category type switcher, no subcategories, and symmetrical buttons', (tester) async {
+    final repo = MockBudgetRepository();
+    await tester.pumpWidget(LyhvarApp(repository: repo));
+    await tester.pump();
+    await tester.pump();
+
+    // 1. Enter Categories mode via Drawer
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.category_outlined));
+    await tester.pumpAndSettle();
+
+    // 2. Active tab is Expense by default -> tap "Створити витрату"
+    await tester.tap(find.text('Створити витрату'));
+    await tester.pumpAndSettle();
+
+    // Verify Title is "Нова категорія витрат"
+    expect(find.text('Нова категорія витрат'), findsOneWidget);
+
+    // Verify pencil badge is present
+    expect(find.byIcon(Icons.edit), findsOneWidget);
+
+    // Verify category type switcher (SegmentedButton) is NOT present
+    expect(find.byType(SegmentedButton<bool>), findsNothing);
+
+    // Verify subcategory optional field is NOT present
+    expect(find.text("Підкатегорія (необов'язково)"), findsNothing);
+
+    // Verify category name hint
+    expect(find.text('Назва категорії'), findsOneWidget);
+
+    // Verify symmetrical buttons
+    final cancelBtn = find.widgetWithText(ElevatedButton, 'Скасувати');
+    final createBtn = find.widgetWithText(ElevatedButton, 'Створити');
+    expect(cancelBtn, findsOneWidget);
+    expect(createBtn, findsOneWidget);
+
+    // Cancel dismisses
+    await tester.tap(cancelBtn);
+    await tester.pumpAndSettle();
+    expect(find.text('Нова категорія витрат'), findsNothing);
+  });
+
+  testWidgets('Switching to Income categories, exiting, and re-entering Categories opens Expense and shows Create Expense button', (tester) async {
+    final repo = MockBudgetRepository();
+    await tester.pumpWidget(LyhvarApp(repository: repo));
+    await tester.pump();
+    await tester.pump();
+
+    // 1. Enter Categories mode via Drawer
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.category_outlined));
+    await tester.pumpAndSettle();
+
+    // Verify initially in Expense tab & bottom button says "Створити витрату"
+    expect(find.widgetWithText(ElevatedButton, 'Створити витрату'), findsOneWidget);
+
+    // 2. Switch to Income tab
+    await tester.tap(find.textContaining('Прибутки'));
+    await tester.pumpAndSettle();
+
+    // Verify bottom button switched to "Створити прибуток"
+    expect(find.widgetWithText(ElevatedButton, 'Створити прибуток'), findsOneWidget);
+
+    // 3. Exit to Home via top back button
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+
+    // Verify back at Home dashboard
+    expect(find.byKey(const ValueKey('home_core_flow')), findsOneWidget);
+
+    // 4. Re-enter Categories mode via Drawer
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.category_outlined));
+    await tester.pumpAndSettle();
+
+    // Verify Expense tab is active and bottom button is "Створити витрату", NOT "Створити прибуток"
+    expect(find.widgetWithText(ElevatedButton, 'Створити витрату'), findsOneWidget);
+    expect(find.widgetWithText(ElevatedButton, 'Створити прибуток'), findsNothing);
+  });
+
+  testWidgets('Filter tabs on Home screen have accent color splash and hover properties', (tester) async {
+    final mockRepo = MockBudgetRepository();
+    await tester.pumpWidget(LyhvarApp(repository: mockRepo));
+    await tester.pumpAndSettle();
+
+    // Verify filter tabs exist and InkWell has colored splash/hover
+    final expenseTabInkWell = tester.widget<InkWell>(find.byKey(const ValueKey('filter_expense')));
+    expect(expenseTabInkWell.splashColor, equals(const Color(0xFFEF4444).withOpacity(0.24)));
+    expect(expenseTabInkWell.hoverColor, equals(const Color(0xFFEF4444).withOpacity(0.12)));
+
+    final incomeTabInkWell = tester.widget<InkWell>(find.byKey(const ValueKey('filter_income')));
+    expect(incomeTabInkWell.splashColor, equals(const Color(0xFF10B981).withOpacity(0.24)));
+    expect(incomeTabInkWell.hoverColor, equals(const Color(0xFF10B981).withOpacity(0.12)));
+
+    final transferTabInkWell = tester.widget<InkWell>(find.byKey(const ValueKey('filter_transfer')));
+    expect(transferTabInkWell.splashColor, equals(const Color(0xFF3B82F6).withOpacity(0.24)));
+    expect(transferTabInkWell.hoverColor, equals(const Color(0xFF3B82F6).withOpacity(0.12)));
   });
 }
 

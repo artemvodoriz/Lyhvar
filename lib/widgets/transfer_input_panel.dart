@@ -6,6 +6,8 @@ import '../services/localization_service.dart';
 import 'app_icon.dart';
 import 'transfer_icon.dart';
 import 'numpad_widget.dart';
+import 'vfd_display.dart';
+import 'button_dot_grid.dart';
 
 /// Input panel for transferring funds in Step 1 or Step 2 within the persistent shell.
 /// Matches the exact pixel-perfect layout and animations of the original transfer screen.
@@ -305,14 +307,14 @@ class TransferInputPanel extends StatelessWidget {
                     boxShadow: [
                       if (_canProceedToStep2)
                         BoxShadow(
-                          color: buttonColor.withOpacity(0.35),
-                          blurRadius: 10,
-                          spreadRadius: 0.5,
+                          color: buttonColor.withOpacity(0.22),
+                          blurRadius: 18,
+                          spreadRadius: 0.8,
                         ),
                       const BoxShadow(
-                        color: Colors.black45,
-                        blurRadius: 6,
-                        offset: Offset(0, 2),
+                        color: Colors.black54,
+                        blurRadius: 12,
+                        offset: Offset(0, 4),
                       ),
                     ],
                   ),
@@ -333,38 +335,41 @@ class TransferInputPanel extends StatelessWidget {
                       shadowColor: Colors.transparent,
                     ),
                     onPressed: _canProceedToStep2 ? onNext : null,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    child: Stack(
+                      fit: StackFit.expand,
                       children: [
-                        Flexible(
-                          child: Text(
-                            'transfer_step1_next'.tr(),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 16.5,
-                              fontWeight: FontWeight.bold,
+                        ButtonDotGrid(
+                          color: buttonColor,
+                          maxAlpha: _canProceedToStep2 ? 0.28 : 0.08,
+                        ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                'transfer_step1_next'.tr(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 16.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: activeColor,
+                                  shadows: _canProceedToStep2
+                                      ? VfdDisplay.createButtonGlow(buttonColor, 16.5)
+                                      : null,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Icon(
+                              Icons.arrow_forward,
+                              size: 20,
                               color: activeColor,
                               shadows: _canProceedToStep2
-                                  ? [
-                                      Shadow(color: buttonColor.withOpacity(0.70), blurRadius: 4.0),
-                                      Shadow(color: buttonColor.withOpacity(0.25), blurRadius: 8.0),
-                                    ]
+                                  ? VfdDisplay.createButtonGlow(buttonColor, 20.0)
                                   : null,
                             ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Icon(
-                          Icons.arrow_forward,
-                          size: 20,
-                          color: activeColor,
-                          shadows: _canProceedToStep2
-                              ? [
-                                  Shadow(color: buttonColor.withOpacity(0.85), blurRadius: 4.0),
-                                  Shadow(color: buttonColor.withOpacity(0.35), blurRadius: 10.0),
-                                ]
-                              : null,
+                          ],
                         ),
                       ],
                     ),
@@ -699,14 +704,14 @@ class TransferInputPanel extends StatelessWidget {
                     boxShadow: [
                       if (_canSaveTransfer)
                         BoxShadow(
-                          color: buttonColor.withOpacity(0.35),
-                          blurRadius: 10,
-                          spreadRadius: 0.5,
+                          color: buttonColor.withOpacity(0.22),
+                          blurRadius: 18,
+                          spreadRadius: 0.8,
                         ),
                       const BoxShadow(
-                        color: Colors.black45,
-                        blurRadius: 6,
-                        offset: Offset(0, 2),
+                        color: Colors.black54,
+                        blurRadius: 12,
+                        offset: Offset(0, 4),
                       ),
                     ],
                   ),
@@ -727,33 +732,36 @@ class TransferInputPanel extends StatelessWidget {
                       shadowColor: Colors.transparent,
                     ),
                     onPressed: _canSaveTransfer ? onSubmit : null,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    child: Stack(
+                      fit: StackFit.expand,
                       children: [
-                        TransferIcon(
-                          size: 20,
-                          color: activeColor,
-                          shadows: _canSaveTransfer
-                              ? [
-                                  Shadow(color: buttonColor.withOpacity(0.85), blurRadius: 4.0),
-                                  Shadow(color: buttonColor.withOpacity(0.35), blurRadius: 10.0),
-                                ]
-                              : null,
+                        ButtonDotGrid(
+                          color: buttonColor,
+                          maxAlpha: _canSaveTransfer ? 0.28 : 0.08,
                         ),
-                        const SizedBox(width: 8),
-                        Text(
-                          isEditing ? 'save_changes'.tr() : 'record_transfer'.tr(),
-                          style: TextStyle(
-                            fontSize: 16.5,
-                            fontWeight: FontWeight.bold,
-                            color: activeColor,
-                            shadows: _canSaveTransfer
-                                ? [
-                                    Shadow(color: buttonColor.withOpacity(0.70), blurRadius: 4.0),
-                                    Shadow(color: buttonColor.withOpacity(0.25), blurRadius: 8.0),
-                                  ]
-                                : null,
-                          ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            TransferIcon(
+                              size: 20,
+                              color: activeColor,
+                              shadows: _canSaveTransfer
+                                  ? VfdDisplay.createButtonGlow(buttonColor, 20.0)
+                                  : null,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              isEditing ? 'save_changes'.tr() : 'record_transfer'.tr(),
+                              style: TextStyle(
+                                fontSize: 16.5,
+                                fontWeight: FontWeight.bold,
+                                color: activeColor,
+                                shadows: _canSaveTransfer
+                                    ? VfdDisplay.createButtonGlow(buttonColor, 16.5)
+                                    : null,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),

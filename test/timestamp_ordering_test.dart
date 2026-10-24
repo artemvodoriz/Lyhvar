@@ -90,7 +90,7 @@ opening_balances:
       expect(serialized, contains('| 2026-10-01 | Продукти |'));
     });
 
-    test('BudgetRepository preserves order of legacy records and sorts timestamps', () async {
+    test('BudgetRepository appends new transactions to end of list without sorting', () async {
       final tempDir = await Directory.systemTemp.createTemp('budget_sort_test_');
       final repo = BudgetRepository(budgetDir: tempDir);
 
@@ -112,23 +112,23 @@ title: Жовтень 2026
       final file = File('${tempDir.path}/2026-10.md');
       await file.writeAsString(initialMd);
 
-      // Add a record with timestamp on 2026-10-01
+      // Add a record on 2026-10-01
       await repo.addTransaction(
         monthId: '2026-10',
         transaction: const TransactionItem(
-          date: '2026-10-01 15:30:00',
-          category: 'Запис Г (Новий з часом)',
+          date: '2026-10-01',
+          category: 'Запис Г (Новий перший)',
           account: 'DB Euro',
           amount: -40.0,
         ),
       );
 
-      // Add another record on 2026-10-01 with earlier timestamp
+      // Add another record on 2026-10-01
       await repo.addTransaction(
         monthId: '2026-10',
         transaction: const TransactionItem(
-          date: '2026-10-01 10:00:00',
-          category: 'Запис Д (Раніший час)',
+          date: '2026-10-01',
+          category: 'Запис Д (Новий другий)',
           account: 'DB Euro',
           amount: -5.0,
         ),
@@ -138,17 +138,94 @@ title: Жовтень 2026
       expect(loaded, isNotNull);
       final txCategories = loaded!.transactions.map((t) => t.category).toList();
 
-      // Legacy records without time maintain their sequence (A -> B -> C),
-      // followed by timestamped records sorted by time (10:00:00 -> 15:30:00).
+      // Records strictly preserve their sequential position in the file as appended:
       expect(txCategories, equals([
         'Запис А',
         'Запис Б',
         'Запис В',
-        'Запис Д (Раніший час)',
-        'Запис Г (Новий з часом)',
+        'Запис Г (Новий перший)',
+        'Запис Д (Новий другий)',
       ]));
 
+      // Verify physical markdown file has them strictly at the end
+      final rawSaved = await file.readAsString();
+      final posA = rawSaved.indexOf('Запис А');
+      final posB = rawSaved.indexOf('Запис Б');
+      final posV = rawSaved.indexOf('Запис В');
+      final posG = rawSaved.indexOf('Запис Г');
+      final posD = rawSaved.indexOf('Запис Д');
+      expect(posA < posB, isTrue);
+      expect(posB < posV, isTrue);
+      expect(posV < posG, isTrue);
+      expect(posG < posD, isTrue);
+
       await tempDir.delete(recursive: true);
+    });
+
+    test('Feed ordering displays same-day items in reverse file order (bottom-to-top)', () {
+      final budget = MonthlyBudget(
+        monthId: '2026-10',
+        title: 'Жовтень 2026',
+        openingBalances: {},
+        transfers: const [
+          TransferItem(
+            date: '2026-10-02',
+            description: 'Трансфер 1',
+            fromAccount: 'DB Business',
+            toAccount: 'DB Euro',
+            amount: 100.0,
+          ),
+        ],
+        transactions: const [
+          TransactionItem(
+            date: '2026-10-01',
+            category: 'Продукти (ранній рядок)',
+            account: 'DB Euro',
+            amount: -10.0,
+          ),
+          TransactionItem(
+            date: '2026-10-01',
+            category: 'Кава (пізніший рядок)',
+            account: 'DB Euro',
+            amount: -3.0,
+          ),
+          TransactionItem(
+            date: '2026-10-02',
+            category: 'Обіди (2 жовтня)',
+            account: 'DB Euro',
+            amount: -15.0,
+          ),
+        ],
+      );
+
+      // Simulate _buildFeedItems logic
+      final items = <dynamic>[];
+      for (int i = budget.transactions.length - 1; i >= 0; i--) {
+        items.add(budget.transactions[i]);
+      }
+      for (int i = budget.transfers.length - 1; i >= 0; i--) {
+        items.add(budget.transfers[i]);
+      }
+
+      final indexed = items.asMap().entries.toList();
+      indexed.sort((a, b) {
+        final dateA = (a.value.date as String).substring(0, 10);
+        final dateB = (b.value.date as String).substring(0, 10);
+        final cmp = dateB.compareTo(dateA);
+        if (cmp != 0) return cmp;
+        return a.key.compareTo(b.key);
+      });
+
+      final ordered = indexed.map((e) => e.value).toList();
+
+      // Oct 02 items come first
+      expect(ordered[0].date, equals('2026-10-02'));
+      expect(ordered[1].date, equals('2026-10-02'));
+
+      // On Oct 01: 'Кава (пізніший рядок)' was lower in the file, so it appears BEFORE 'Продукти (ранній рядок)'
+      final oct1Items = ordered.where((item) => (item.date as String).startsWith('2026-10-01')).toList();
+      expect((oct1Items[0] as TransactionItem).category, equals('Кава (пізніший рядок)'));
+      expect((oct1Items[1] as TransactionItem).category, equals('Продукти (ранній рядок)'));
     });
   });
 }

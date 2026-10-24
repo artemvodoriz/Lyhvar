@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import '../services/budget_repository_interface.dart';
 import '../services/localization_service.dart';
-import '../services/mobile_budget_init.dart';
 
-/// Dialog allowing the user to view and change the local data directory
-/// containing monthly .md files, categories.json, and accounts.json.
+/// Clean and concise dialog for choosing or creating a budget data folder.
 class SettingsDialog extends StatefulWidget {
   final IBudgetRepository repository;
 
@@ -22,133 +20,60 @@ class SettingsDialog extends StatefulWidget {
 }
 
 class _SettingsDialogState extends State<SettingsDialog> {
-  final _pathController = TextEditingController();
-  bool _isLoading = true;
-  bool _isSaving = false;
+  bool _isLoading = false;
   String? _errorMessage;
 
-  String _currentPath = '';
-  int _monthsCount = 0;
-  bool _hasCategories = false;
-  bool _hasAccounts = false;
+  Future<void> _handleCreateDefault() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
 
-  @override
-  void initState() {
-    super.initState();
-    _loadCurrentSettings();
-  }
-
-  @override
-  void dispose() {
-    _pathController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _loadCurrentSettings() async {
-    setState(() => _isLoading = true);
     try {
-      final current = await widget.repository.getDataDirectory();
-      final months = await widget.repository.listAvailableMonths();
-      final cats = await widget.repository.loadCategories();
-      final accs = await widget.repository.loadAccounts();
-
-      if (mounted) {
+      final success = await widget.repository.createDefaultDirectory();
+      if (!mounted) return;
+      if (success) {
+        Navigator.pop(context, true);
+      } else {
         setState(() {
-          _currentPath = current;
-          _pathController.text = current;
-          _monthsCount = months.length;
-          _hasCategories = cats.isNotEmpty;
-          _hasAccounts = accs.isNotEmpty;
+          _errorMessage = 'folder_reset_failed'.tr();
           _isLoading = false;
         });
       }
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = '${'error_loading_settings'.tr()}: $e';
+          _errorMessage = '${'error_prefix'.tr()}$e';
           _isLoading = false;
         });
       }
     }
   }
 
-  Future<void> _resetToDefault() async {
+  Future<void> _handlePickDevice() async {
     setState(() {
-      _isSaving = true;
+      _isLoading = true;
       _errorMessage = null;
     });
 
     try {
-      await MobileBudgetInit.resetToDefaultDirectory();
-      final defaultDir = await MobileBudgetInit.getDefaultDirectory();
-      final res = await widget.repository.setDataDirectory(defaultDir.path);
-      if (res['success'] == true) {
-        if (mounted) {
-          Navigator.pop(context, true);
-        }
+      final success = await widget.repository.pickDirectoryOnDevice();
+      if (!mounted) return;
+      if (success) {
+        Navigator.pop(context, true);
       } else {
+        // User cancelled or no directory selected
         setState(() {
-          _errorMessage = res['error']?.toString() ?? 'folder_reset_failed'.tr();
-          _isSaving = false;
+          _isLoading = false;
         });
       }
     } catch (e) {
-      setState(() {
-        _errorMessage = '${'error_prefix'.tr()}$e';
-        _isSaving = false;
-      });
-    }
-  }
-
-  Future<void> _saveDirectory() async {
-    final newPath = _pathController.text.trim();
-    if (newPath.isEmpty) {
-      setState(() => _errorMessage = 'specify_folder_path'.tr());
-      return;
-    }
-
-    setState(() {
-      _isSaving = true;
-      _errorMessage = null;
-    });
-
-    try {
-      // Check and request Android storage permissions if external path
-      final hasPermission = await MobileBudgetInit.ensureStoragePermission(newPath);
-      if (!hasPermission) {
+      if (mounted) {
         setState(() {
-          _errorMessage = 'need_permission_settings'.tr();
-          _isSaving = false;
-        });
-        return;
-      }
-
-      final res = await widget.repository.setDataDirectory(newPath);
-      if (res['success'] == true) {
-        await MobileBudgetInit.persistCustomDirectory(newPath);
-        if (mounted) {
-          Navigator.pop(context, true);
-        }
-      } else {
-        setState(() {
-          _errorMessage = res['error']?.toString() ?? 'folder_switch_failed'.tr();
-          _isSaving = false;
+          _errorMessage = '${'error_prefix'.tr()}$e';
+          _isLoading = false;
         });
       }
-    } catch (e) {
-      setState(() {
-        _errorMessage = '${'error_prefix'.tr()}$e';
-        _isSaving = false;
-      });
-    }
-  }
-
-  Future<void> _pickWithSystemDialog() async {
-    final picked = await MobileBudgetInit.pickDirectoryWithNativePicker();
-    if (picked != null && picked.isNotEmpty) {
-      setState(() {
-        _pathController.text = picked;
-      });
     }
   }
 
@@ -163,202 +88,122 @@ class _SettingsDialogState extends State<SettingsDialog> {
             borderRadius: BorderRadius.circular(16),
             side: const BorderSide(color: Color(0xFF334155), width: 1),
           ),
-          title: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.folder_special_outlined, color: Color(0xFF6366F1), size: 24),
-              const SizedBox(width: 10),
-              Text('data_folder_title'.tr(), style: const TextStyle(fontSize: 18, color: Colors.white)),
-            ],
+          titlePadding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+          title: Center(
+            child: Text(
+              'data_folder_title'.tr(),
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+              textAlign: TextAlign.center,
+            ),
           ),
+          contentPadding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
           content: SizedBox(
-            width: 500,
-            child: _isLoading
-                ? const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 24),
-                    child: Center(child: CircularProgressIndicator()),
+            width: 360,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'select_or_create_folder_desc'.tr(),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: Colors.white70,
+                    height: 1.4,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 20),
+                if (_isLoading)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 20),
+                    child: Center(
+                      child: CircularProgressIndicator(color: Color(0xFF6366F1)),
+                    ),
                   )
-                : SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          'data_folder_desc'.tr(),
-                          style: const TextStyle(fontSize: 13, color: Colors.white70, height: 1.4),
-                        ),
-                        const SizedBox(height: 16),
-                        OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFF818CF8),
-                            side: const BorderSide(color: Color(0xFF6366F1), width: 1.5),
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                          ),
-                          onPressed: _isSaving ? null : _pickWithSystemDialog,
-                          icon: const Icon(Icons.folder_open, size: 20, color: Color(0xFF818CF8)),
-                          label: Text(
-                            'pick_via_android_files'.tr(),
-                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        TextField(
-                          controller: _pathController,
-                          style: const TextStyle(fontSize: 13, color: Colors.white, fontFamily: 'monospace'),
-                          decoration: InputDecoration(
-                            labelText: 'working_folder_path'.tr(),
-                            hintText: '/storage/emulated/0/...',
-                            border: const OutlineInputBorder(),
-                            suffixIcon: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  icon: const Icon(Icons.folder_open, color: Color(0xFF6366F1)),
-                                  tooltip: 'pick_system_folder_tooltip'.tr(),
-                                  onPressed: _isSaving ? null : _pickWithSystemDialog,
-                                ),
-                                IconButton(
-                                  icon: const Icon(Icons.clear, size: 18),
-                                  tooltip: 'clear_tooltip'.tr(),
-                                  onPressed: () => _pathController.clear(),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            TextButton.icon(
-                              onPressed: () {
-                                _pathController.text = 'budget_data';
-                              },
-                              icon: const Icon(Icons.restore, size: 16, color: Color(0xFF818CF8)),
-                              label: Text(
-                                'default_folder_label'.tr(),
-                                style: const TextStyle(fontSize: 12, color: Color(0xFF818CF8)),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF0F172A),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: const Color(0xFF334155)),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'current_data_status'.tr(),
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.white),
-                              ),
-                              const SizedBox(height: 8),
-                              Row(
-                                children: [
-                                  const Icon(Icons.description_outlined, size: 16, color: Colors.white70),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    'months_found_count'.tr(params: {'count': '$_monthsCount'}),
-                                    style: const TextStyle(fontSize: 12.5, color: Colors.white70),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 4),
-                              Row(
-                                children: [
-                                  Icon(
-                                    _hasCategories ? Icons.check_circle_outline : Icons.help_outline,
-                                    size: 16,
-                                    color: _hasCategories ? const Color(0xFF10B981) : Colors.amber,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    _hasCategories
-                                        ? 'categories_file_found'.tr()
-                                        : 'categories_file_auto'.tr(),
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      color: _hasCategories ? const Color(0xFF10B981) : Colors.amberAccent,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 4),
-                              Row(
-                                children: [
-                                  Icon(
-                                    _hasAccounts ? Icons.check_circle_outline : Icons.help_outline,
-                                    size: 16,
-                                    color: _hasAccounts ? const Color(0xFF10B981) : Colors.amber,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    _hasAccounts
-                                        ? 'accounts_file_found'.tr()
-                                        : 'accounts_file_auto'.tr(),
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      color: _hasAccounts ? const Color(0xFF10B981) : Colors.amberAccent,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (_errorMessage != null) ...[
-                          const SizedBox(height: 12),
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: Colors.redAccent.withOpacity(0.15),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: Colors.redAccent.withOpacity(0.4)),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(Icons.error_outline, color: Colors.redAccent, size: 18),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    _errorMessage!,
-                                    style: const TextStyle(fontSize: 12, color: Colors.redAccent),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ],
+                else ...[
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF0F766E),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    icon: const Icon(Icons.create_new_folder_outlined, color: Colors.white, size: 20),
+                    label: Text(
+                      'create_default_folder'.tr(),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                    onPressed: _handleCreateDefault,
+                  ),
+                  const SizedBox(height: 12),
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF6366F1),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    icon: const Icon(Icons.folder_open_rounded, color: Colors.white, size: 20),
+                    label: Text(
+                      'pick_folder_on_device'.tr(),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                    onPressed: _handlePickDevice,
+                  ),
+                ],
+                if (_errorMessage != null) ...[
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.redAccent.withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.redAccent.withOpacity(0.4)),
+                    ),
+                    child: Text(
+                      _errorMessage!,
+                      style: const TextStyle(fontSize: 12, color: Colors.redAccent),
+                      textAlign: TextAlign.center,
                     ),
                   ),
+                ],
+              ],
+            ),
           ),
+          actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          actionsAlignment: MainAxisAlignment.center,
           actions: [
-            TextButton(
-              onPressed: _isSaving ? null : _resetToDefault,
-              child: Text('reset_to_default'.tr(), style: const TextStyle(color: Colors.amberAccent)),
-            ),
-            TextButton(
-              onPressed: _isSaving ? null : () => Navigator.pop(context, false),
-              child: Text('cancel'.tr()),
-            ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF6366F1),
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                backgroundColor: const Color(0xFF334155),
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                minimumSize: const Size(110, 42),
               ),
-              onPressed: _isSaving ? null : _saveDirectory,
-              child: _isSaving
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                    )
-                  : Text('save_and_apply'.tr(), style: const TextStyle(color: Colors.white)),
+              onPressed: _isLoading ? null : () => Navigator.pop(context, false),
+              child: Text(
+                'cancel'.tr(),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+              ),
             ),
           ],
         );

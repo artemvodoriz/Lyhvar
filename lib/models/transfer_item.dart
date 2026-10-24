@@ -1,6 +1,6 @@
 /// Represents a fund transfer between accounts or debt settlement.
 class TransferItem {
-  final String date; // Format: YYYY-MM-DD
+  final String date; // Format: YYYY-MM-DD or YYYY-MM-DD HH:mm:ss
   final String description;
   final String fromAccount;
   final String toAccount;
@@ -15,6 +15,9 @@ class TransferItem {
     required this.amount,
     this.currency = 'EUR',
   });
+
+  /// Returns only the date part (YYYY-MM-DD) for UI display, hiding any appended timestamp.
+  String get displayDate => date.length >= 10 ? date.substring(0, 10) : date;
 
   /// Formats the transfer as a Markdown table row.
   String toMarkdownRow() {

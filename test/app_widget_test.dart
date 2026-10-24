@@ -973,6 +973,83 @@ void main() {
     expect(find.text('Покупки'), findsOneWidget);
     expect(find.text('Одяг'), findsOneWidget);
   });
+
+  testWidgets('Tapping account on Home screen opens full transactions list filtered for that account', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = MockBudgetRepository();
+    await tester.pumpWidget(LyhvarApp(repository: repo));
+    await tester.pump();
+    await tester.pump();
+
+    // Verify account 'DB Euro' card is on Home screen
+    expect(find.text('DB Euro'), findsWidgets);
+    expect(find.byKey(const ValueKey('full_transactions_view')), findsNothing);
+
+    // Tap account card
+    await tester.tap(find.text('DB Euro').first);
+    await tester.pumpAndSettle();
+
+    // Opens full transactions view filtered by 'DB Euro'
+    expect(find.byKey(const ValueKey('full_transactions_view')), findsOneWidget);
+    expect(find.byKey(const ValueKey('full_transactions_back_button')), findsOneWidget);
+    // Shows transaction and transfer involving DB Euro
+    expect(find.text('Харчові та побутові продукти'), findsWidgets);
+    expect(find.text('Трансфер'), findsOneWidget);
+
+    // Tap back button returns to Home
+    await tester.tap(find.byKey(const ValueKey('full_transactions_back_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('full_transactions_view')), findsNothing);
+    expect(find.text('Калита'), findsOneWidget);
+  });
+
+  testWidgets('Delete transaction dialog shows centered title, no second line, and symmetrical buttons with white text', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = MockBudgetRepository();
+    await tester.pumpWidget(LyhvarApp(repository: repo));
+    await tester.pump();
+    await tester.pump();
+
+    // Tap transaction to enter edit mode
+    await tester.tap(find.text('Харчові та побутові продукти').first);
+    await tester.pumpAndSettle();
+
+    // Tap delete icon in AppBar
+    await tester.tap(find.byIcon(Icons.delete_outline));
+    await tester.pumpAndSettle();
+
+    // Verify dialog title is present
+    expect(find.text('Видалити запис?'), findsOneWidget);
+    // Verify second line is removed
+    expect(find.textContaining('Ви впевнені'), findsNothing);
+
+    // Verify buttons
+    final cancelBtnFinder = find.widgetWithText(ElevatedButton, 'Скасувати');
+    final deleteBtnFinder = find.widgetWithText(ElevatedButton, 'Видалити');
+    expect(cancelBtnFinder, findsOneWidget);
+    expect(deleteBtnFinder, findsOneWidget);
+
+    final cancelBtn = tester.widget<ElevatedButton>(cancelBtnFinder);
+    final deleteBtn = tester.widget<ElevatedButton>(deleteBtnFinder);
+
+    expect(cancelBtn.style?.backgroundColor?.resolve({}), const Color(0xFF334155));
+    expect(deleteBtn.style?.backgroundColor?.resolve({}), const Color(0xFFEF4444));
+
+    // Cancel dismisses dialog
+    await tester.tap(cancelBtnFinder);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Видалити запис?'), findsNothing);
+  });
 }
 
 class MockBudgetRepositoryWithSubcategory extends MockBudgetRepository {

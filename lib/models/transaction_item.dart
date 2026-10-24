@@ -1,6 +1,6 @@
 /// Represents a single budget transaction (expense or income).
 class TransactionItem {
-  final String date; // Format: YYYY-MM-DD
+  final String date; // Format: YYYY-MM-DD or YYYY-MM-DD HH:mm:ss
   final String category;
   final String subcategory;
   final String note;
@@ -20,6 +20,9 @@ class TransactionItem {
 
   bool get isExpense => amount < 0;
   bool get isIncome => amount > 0;
+
+  /// Returns only the date part (YYYY-MM-DD) for UI display, hiding any appended timestamp.
+  String get displayDate => date.length >= 10 ? date.substring(0, 10) : date;
 
   /// Formats the transaction as a Markdown table row.
   String toMarkdownRow() {

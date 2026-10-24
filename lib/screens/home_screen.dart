@@ -132,6 +132,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   bool _showTotalBalanceOnVfd = false;
 
   String _selectedFilter = 'all';
+  /// Optional account name filter for full screen transactions list.
+  /// When non-null, shows all income, expense, and transfers related to this account.
+  String? _selectedAccountFilter;
   bool _isAccountsExpanded = false;
   late final ScrollController _feedScrollController;
   late final ScrollController _fullFeedScrollController;
@@ -224,6 +227,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           _availableMonths = months;
           _userAccounts = accounts;
           _userCategories = categories;
+          if ((_shellMode == AppShellMode.addExpense || _shellMode == AppShellMode.addIncome) &&
+              _txAccount.isEmpty &&
+              _userAccounts.isNotEmpty) {
+            _txAccount = _userAccounts.first.name;
+          }
           if (_availableMonths.isNotEmpty && !_availableMonths.contains(_selectedMonthId)) {
             _selectedMonthId = _availableMonths.first;
           }
@@ -261,6 +269,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           _currentBudget = budget;
           _userAccounts = accounts;
           _userCategories = categories;
+          if ((_shellMode == AppShellMode.addExpense || _shellMode == AppShellMode.addIncome) &&
+              _txAccount.isEmpty &&
+              _userAccounts.isNotEmpty) {
+            _txAccount = _userAccounts.first.name;
+          }
           _isLoading = false;
           _animateVfdRoll = true;
         });
@@ -554,7 +567,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       _shellMode = isExpense ? AppShellMode.addExpense : AppShellMode.addIncome;
       _txIsExpense = isExpense;
       _txAmountString = '0.00';
-      _txAccount = '';
+      _txAccount = _userAccounts.isNotEmpty ? _userAccounts.first.name : '';
       _txCategory = '';
       _txSubcategory = '';
       _txNoteController.clear();
@@ -666,6 +679,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       _editingTransfer = null;
       _editingTransferIndex = null;
       _animateVfdRoll = true;
+      if (targetMode == AppShellMode.home) {
+        _selectedAccountFilter = null;
+      }
     });
     if (wasAccountsOrCategories) {
       _loadMonthData(_selectedMonthId);
@@ -681,7 +697,38 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       return;
     }
 
-    final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
+    String dateStr;
+    if (_editingTx != null) {
+      final oldDateOnly = _editingTx!.date.length >= 10
+          ? _editingTx!.date.substring(0, 10)
+          : _editingTx!.date;
+      final selectedDateOnly = DateFormat('yyyy-MM-dd').format(_selectedDate);
+      if (selectedDateOnly == oldDateOnly) {
+        dateStr = _editingTx!.date;
+      } else {
+        final now = DateTime.now();
+        final dt = DateTime(
+          _selectedDate.year,
+          _selectedDate.month,
+          _selectedDate.day,
+          now.hour,
+          now.minute,
+          now.second,
+        );
+        dateStr = DateFormat('yyyy-MM-dd HH:mm:ss').format(dt);
+      }
+    } else {
+      final now = DateTime.now();
+      final dt = DateTime(
+        _selectedDate.year,
+        _selectedDate.month,
+        _selectedDate.day,
+        now.hour,
+        now.minute,
+        now.second,
+      );
+      dateStr = DateFormat('yyyy-MM-dd HH:mm:ss').format(dt);
+    }
     final targetMonthId = '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}';
     final tx = TransactionItem(
       date: dateStr,
@@ -724,14 +771,44 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF1E293B),
-        title: Center(child: Text('delete_tx_confirm'.tr())),
-        content: Text('${'delete_tx_question'.tr()} «${_editingTx!.category}»?'),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+        actionsAlignment: MainAxisAlignment.center,
+        title: Center(
+          child: Text(
+            'delete_tx_confirm'.tr(),
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
+          ),
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('cancel'.tr())),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF334155),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              minimumSize: const Size(110, 42),
+            ),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(
+              'cancel'.tr(),
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+            ),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFEF4444),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              minimumSize: const Size(110, 42),
+            ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text('delete'.tr()),
+            child: Text(
+              'delete'.tr(),
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+            ),
           ),
         ],
       ),
@@ -790,7 +867,38 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       return;
     }
 
-    final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
+    String dateStr;
+    if (_editingTransfer != null) {
+      final oldDateOnly = _editingTransfer!.date.length >= 10
+          ? _editingTransfer!.date.substring(0, 10)
+          : _editingTransfer!.date;
+      final selectedDateOnly = DateFormat('yyyy-MM-dd').format(_selectedDate);
+      if (selectedDateOnly == oldDateOnly) {
+        dateStr = _editingTransfer!.date;
+      } else {
+        final now = DateTime.now();
+        final dt = DateTime(
+          _selectedDate.year,
+          _selectedDate.month,
+          _selectedDate.day,
+          now.hour,
+          now.minute,
+          now.second,
+        );
+        dateStr = DateFormat('yyyy-MM-dd HH:mm:ss').format(dt);
+      }
+    } else {
+      final now = DateTime.now();
+      final dt = DateTime(
+        _selectedDate.year,
+        _selectedDate.month,
+        _selectedDate.day,
+        now.hour,
+        now.minute,
+        now.second,
+      );
+      dateStr = DateFormat('yyyy-MM-dd HH:mm:ss').format(dt);
+    }
     final targetMonthId = '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}';
     final note = _transferNoteController.text.trim();
     final description = note.isNotEmpty ? '$_transferType: $note' : _transferType;
@@ -843,14 +951,44 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF1E293B),
-        title: Center(child: Text('delete_transfer_confirm'.tr())),
-        content: Text('delete_transfer_question'.tr()),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+        actionsAlignment: MainAxisAlignment.center,
+        title: Center(
+          child: Text(
+            'delete_transfer_confirm'.tr(),
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
+          ),
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('cancel'.tr())),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF334155),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              minimumSize: const Size(110, 42),
+            ),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(
+              'cancel'.tr(),
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+            ),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFEF4444),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              minimumSize: const Size(110, 42),
+            ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text('delete'.tr()),
+            child: Text(
+              'delete'.tr(),
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+            ),
           ),
         ],
       ),
@@ -2746,8 +2884,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           child: InkWell(
                             onTap: () {
                               setState(() {
-                                _shellMode = AppShellMode.accounts;
+                                _selectedAccountFilter = acc.name;
+                                _shellMode = AppShellMode.fullTransactions;
                               });
+                              if (_fullFeedScrollController.hasClients) {
+                                _fullFeedScrollController.jumpTo(0.0);
+                              }
                             },
                             borderRadius: BorderRadius.circular(10),
                             child: Container(
@@ -3014,6 +3156,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                   }
                                 } else {
                                   setState(() {
+                                    _selectedAccountFilter = null;
                                     _shellMode = AppShellMode.fullTransactions;
                                   });
                                   if (_fullFeedScrollController.hasClients) {
@@ -3080,25 +3223,45 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   List<_FeedItem> _buildFeedItems(MonthlyBudget budget) {
     final items = <_FeedItem>[];
 
-    for (int i = 0; i < budget.transactions.length; i++) {
-      final tx = budget.transactions[i];
-      if (_selectedFilter == 'all') {
-        items.add(_TransactionFeedItem(tx, i));
-      } else if (_selectedFilter == 'expense' && tx.isExpense) {
-        items.add(_TransactionFeedItem(tx, i));
-      } else if (_selectedFilter == 'income' && !tx.isExpense) {
-        items.add(_TransactionFeedItem(tx, i));
+    if (_selectedAccountFilter != null) {
+      for (int i = 0; i < budget.transactions.length; i++) {
+        final tx = budget.transactions[i];
+        if (tx.account == _selectedAccountFilter) {
+          items.add(_TransactionFeedItem(tx, i));
+        }
       }
-    }
-
-    if (_selectedFilter == 'all' || _selectedFilter == 'transfer') {
       for (int i = 0; i < budget.transfers.length; i++) {
-        items.add(_TransferFeedItem(budget.transfers[i], i));
+        final tr = budget.transfers[i];
+        if (tr.fromAccount == _selectedAccountFilter || tr.toAccount == _selectedAccountFilter) {
+          items.add(_TransferFeedItem(tr, i));
+        }
+      }
+    } else {
+      for (int i = 0; i < budget.transactions.length; i++) {
+        final tx = budget.transactions[i];
+        if (_selectedFilter == 'all') {
+          items.add(_TransactionFeedItem(tx, i));
+        } else if (_selectedFilter == 'expense' && tx.isExpense) {
+          items.add(_TransactionFeedItem(tx, i));
+        } else if (_selectedFilter == 'income' && !tx.isExpense) {
+          items.add(_TransactionFeedItem(tx, i));
+        }
+      }
+
+      if (_selectedFilter == 'all' || _selectedFilter == 'transfer') {
+        for (int i = 0; i < budget.transfers.length; i++) {
+          items.add(_TransferFeedItem(budget.transfers[i], i));
+        }
       }
     }
 
-    items.sort((a, b) => b.date.compareTo(a.date));
-    return items;
+    final indexed = items.asMap().entries.toList();
+    indexed.sort((a, b) {
+      final cmp = b.value.date.compareTo(a.value.date);
+      if (cmp != 0) return cmp;
+      return a.key.compareTo(b.key);
+    });
+    return indexed.map((e) => e.value).toList();
   }
 
   Widget _buildTransactionCard(TransactionItem tx, int index) {
@@ -3190,7 +3353,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         ),
         subtitle: Row(
           children: [
-            Text(tx.date, style: const TextStyle(fontSize: 12, color: Colors.white54)),
+            Text(tx.displayDate, style: const TextStyle(fontSize: 12, color: Colors.white54)),
             if (tx.note.isNotEmpty) ...[
               const SizedBox(width: 6),
               Expanded(
@@ -3326,7 +3489,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         ),
         subtitle: Row(
           children: [
-            Text(tr.date, style: const TextStyle(fontSize: 12, color: Colors.white54)),
+            Text(tr.displayDate, style: const TextStyle(fontSize: 12, color: Colors.white54)),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -3458,43 +3621,70 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
       case AppShellMode.fullTransactions:
         final feedItems = _currentBudget != null ? _buildFeedItems(_currentBudget!) : <_FeedItem>[];
-        final IconData tabIcon;
-        final Color tabColor;
-        final String tabTitle;
+        final Widget titleWidget;
 
-        switch (_selectedFilter) {
-          case 'expense':
-            tabIcon = Icons.remove_circle_outline;
-            tabColor = const Color(0xFFEF4444);
-            tabTitle = 'expenses'.tr();
-            break;
-          case 'income':
-            tabIcon = Icons.add_circle_outline;
-            tabColor = const Color(0xFF10B981);
-            tabTitle = 'income'.tr();
-            break;
-          case 'transfer':
-            tabIcon = Icons.sync_alt;
-            tabColor = const Color(0xFF3B82F6);
-            tabTitle = 'transfers'.tr();
-            break;
-          case 'all':
-          default:
-            tabIcon = Icons.format_list_bulleted_rounded;
-            tabColor = const Color(0xFFF97316);
-            tabTitle = 'all_operations'.tr();
-            break;
-        }
+        if (_selectedAccountFilter != null) {
+          AccountModel? accModel;
+          try {
+            accModel = _userAccounts.firstWhere((a) => a.name == _selectedAccountFilter);
+          } catch (_) {}
+          final accIconId = accModel?.icon != null && accModel!.icon!.isNotEmpty
+              ? accModel.icon!
+              : IconCatalog.suggestIconForName(_selectedAccountFilter!);
+          const accColor = Color(0xFFFB923C);
 
-        return AppBar(
-          centerTitle: true,
-          leading: IconButton(
-            key: const ValueKey('full_transactions_back_button'),
-            icon: const Icon(Icons.arrow_back),
-            tooltip: 'back'.tr(),
-            onPressed: _cancelToHome,
-          ),
-          title: Row(
+          titleWidget = Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AppIcon(iconId: accIconId, size: 20, color: accColor),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  _selectedAccountFilter!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ),
+              if (_currentBudget != null) ...[
+                const SizedBox(width: 8),
+                Text(
+                  '• ${_currentBudget!.title}',
+                  style: const TextStyle(fontSize: 13, color: Colors.white54, fontWeight: FontWeight.normal),
+                ),
+              ],
+            ],
+          );
+        } else {
+          final IconData tabIcon;
+          final Color tabColor;
+          final String tabTitle;
+
+          switch (_selectedFilter) {
+            case 'expense':
+              tabIcon = Icons.remove_circle_outline;
+              tabColor = const Color(0xFFEF4444);
+              tabTitle = 'expenses'.tr();
+              break;
+            case 'income':
+              tabIcon = Icons.add_circle_outline;
+              tabColor = const Color(0xFF10B981);
+              tabTitle = 'income'.tr();
+              break;
+            case 'transfer':
+              tabIcon = Icons.sync_alt;
+              tabColor = const Color(0xFF3B82F6);
+              tabTitle = 'transfers'.tr();
+              break;
+            case 'all':
+            default:
+              tabIcon = Icons.format_list_bulleted_rounded;
+              tabColor = const Color(0xFFF97316);
+              tabTitle = 'all_operations'.tr();
+              break;
+          }
+
+          titleWidget = Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(tabIcon, color: tabColor, size: 20),
@@ -3508,7 +3698,18 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 ),
               ],
             ],
+          );
+        }
+
+        return AppBar(
+          centerTitle: true,
+          leading: IconButton(
+            key: const ValueKey('full_transactions_back_button'),
+            icon: const Icon(Icons.arrow_back),
+            tooltip: 'back'.tr(),
+            onPressed: _cancelToHome,
           ),
+          title: titleWidget,
           actions: [
             Padding(
               padding: const EdgeInsets.only(right: 16.0),

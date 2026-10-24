@@ -7,6 +7,7 @@ import '../models/transaction_item.dart';
 import '../services/budget_repository_interface.dart';
 import '../services/color_catalog.dart';
 import '../services/icon_catalog.dart';
+import '../services/localization_service.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/metal_background.dart';
 import '../widgets/numpad_widget.dart';
@@ -756,20 +757,44 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF1E293B),
-        title: const Center(child: Text('Видалити запис?')),
-        content: Text(
-          'Ви дійсно бажаєте видалити цей запис:\n\n${widget.initialTransaction?.date} | ${widget.initialTransaction?.category} | ${widget.initialTransaction?.amount.toStringAsFixed(2)} €?',
-          style: const TextStyle(color: Colors.white70, fontSize: 13),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+        actionsAlignment: MainAxisAlignment.center,
+        title: Center(
+          child: Text(
+            'delete_tx_confirm'.tr(),
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
+          ),
         ),
         actions: [
-          TextButton(
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF334155),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              minimumSize: const Size(110, 42),
+            ),
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Скасувати'),
+            child: Text(
+              'cancel'.tr(),
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+            ),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFEF4444),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              minimumSize: const Size(110, 42),
+            ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Видалити', style: TextStyle(color: Colors.white)),
+            child: Text(
+              'delete'.tr(),
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+            ),
           ),
         ],
       ),
@@ -818,7 +843,38 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
     }
 
     final finalAmount = _isExpense ? -amountVal : amountVal;
-    final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
+    String dateStr;
+    if (_isEditing && widget.initialTransaction != null) {
+      final oldDateOnly = widget.initialTransaction!.date.length >= 10
+          ? widget.initialTransaction!.date.substring(0, 10)
+          : widget.initialTransaction!.date;
+      final selectedDateOnly = DateFormat('yyyy-MM-dd').format(_selectedDate);
+      if (selectedDateOnly == oldDateOnly) {
+        dateStr = widget.initialTransaction!.date;
+      } else {
+        final now = DateTime.now();
+        final dt = DateTime(
+          _selectedDate.year,
+          _selectedDate.month,
+          _selectedDate.day,
+          now.hour,
+          now.minute,
+          now.second,
+        );
+        dateStr = DateFormat('yyyy-MM-dd HH:mm:ss').format(dt);
+      }
+    } else {
+      final now = DateTime.now();
+      final dt = DateTime(
+        _selectedDate.year,
+        _selectedDate.month,
+        _selectedDate.day,
+        now.hour,
+        now.minute,
+        now.second,
+      );
+      dateStr = DateFormat('yyyy-MM-dd HH:mm:ss').format(dt);
+    }
 
     final tx = TransactionItem(
       date: dateStr,

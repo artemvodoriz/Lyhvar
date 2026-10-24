@@ -6,6 +6,7 @@ import '../models/transfer_item.dart';
 import '../services/budget_repository_interface.dart';
 import '../services/color_catalog.dart';
 import '../services/icon_catalog.dart';
+import '../services/localization_service.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/metal_background.dart';
 import '../widgets/numpad_widget.dart';
@@ -691,7 +692,38 @@ class _AddTransferScreenState extends State<AddTransferScreen>
       return;
     }
 
-    final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
+    String dateStr;
+    if (_isEditing && widget.initialTransfer != null) {
+      final oldDateOnly = widget.initialTransfer!.date.length >= 10
+          ? widget.initialTransfer!.date.substring(0, 10)
+          : widget.initialTransfer!.date;
+      final selectedDateOnly = DateFormat('yyyy-MM-dd').format(_selectedDate);
+      if (selectedDateOnly == oldDateOnly) {
+        dateStr = widget.initialTransfer!.date;
+      } else {
+        final now = DateTime.now();
+        final dt = DateTime(
+          _selectedDate.year,
+          _selectedDate.month,
+          _selectedDate.day,
+          now.hour,
+          now.minute,
+          now.second,
+        );
+        dateStr = DateFormat('yyyy-MM-dd HH:mm:ss').format(dt);
+      }
+    } else {
+      final now = DateTime.now();
+      final dt = DateTime(
+        _selectedDate.year,
+        _selectedDate.month,
+        _selectedDate.day,
+        now.hour,
+        now.minute,
+        now.second,
+      );
+      dateStr = DateFormat('yyyy-MM-dd HH:mm:ss').format(dt);
+    }
     final note = _noteController.text.trim();
     final description = note.isNotEmpty ? '$_selectedType: $note' : _selectedType;
 
@@ -737,20 +769,44 @@ class _AddTransferScreenState extends State<AddTransferScreen>
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF1E293B),
-        title: const Center(child: Text('Видалити трансфер?', style: TextStyle(color: Colors.white))),
-        content: const Text(
-          'Цей запис трансферу буде видалено з файлу цього місяця. Залишки рахунків перерахуються відповідно.',
-          style: TextStyle(color: Colors.white70),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+        actionsAlignment: MainAxisAlignment.center,
+        title: Center(
+          child: Text(
+            'delete_transfer_confirm'.tr(),
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
+          ),
         ),
         actions: [
-          TextButton(
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF334155),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              minimumSize: const Size(110, 42),
+            ),
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Скасувати'),
+            child: Text(
+              'cancel'.tr(),
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+            ),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFEF4444),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              minimumSize: const Size(110, 42),
+            ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Видалити', style: TextStyle(color: Colors.white)),
+            child: Text(
+              'delete'.tr(),
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+            ),
           ),
         ],
       ),

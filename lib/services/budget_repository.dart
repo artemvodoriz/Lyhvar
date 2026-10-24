@@ -92,8 +92,8 @@ class BudgetRepository implements IBudgetRepository {
       );
     } else {
       final updatedTxs = List<TransactionItem>.from(budget.transactions)..add(transaction);
-      // Sort transactions chronologically
-      updatedTxs.sort((a, b) => a.date.compareTo(b.date));
+      // Sort transactions chronologically while preserving relative order for identical dates
+      _sortTransactionsChronologically(updatedTxs);
 
       budget = MonthlyBudget(
         monthId: budget.monthId,
@@ -149,7 +149,7 @@ class BudgetRepository implements IBudgetRepository {
       } else {
         txs.add(newTransaction);
       }
-      txs.sort((a, b) => a.date.compareTo(b.date));
+      _sortTransactionsChronologically(txs);
 
       final updatedBudget = MonthlyBudget(
         monthId: oldBudget.monthId,
@@ -244,7 +244,7 @@ class BudgetRepository implements IBudgetRepository {
       );
     } else {
       final updatedTransfers = List<TransferItem>.from(budget.transfers)..add(transfer);
-      updatedTransfers.sort((a, b) => a.date.compareTo(b.date));
+      _sortTransfersChronologically(updatedTransfers);
 
       budget = MonthlyBudget(
         monthId: budget.monthId,
@@ -270,7 +270,9 @@ class BudgetRepository implements IBudgetRepository {
     final oldBudget = await loadMonth(monthId);
     if (oldBudget == null) return;
 
-    final targetMonthId = newTransfer.date.substring(0, 7);
+    final targetMonthId = newTransfer.date.length >= 7
+        ? newTransfer.date.substring(0, 7)
+        : monthId;
 
     if (targetMonthId == monthId) {
       final trs = List<TransferItem>.from(oldBudget.transfers);
@@ -292,7 +294,7 @@ class BudgetRepository implements IBudgetRepository {
         trs.add(newTransfer);
       }
 
-      trs.sort((a, b) => a.date.compareTo(b.date));
+      _sortTransfersChronologically(trs);
 
       final updatedBudget = MonthlyBudget(
         monthId: oldBudget.monthId,
@@ -730,6 +732,28 @@ class BudgetRepository implements IBudgetRepository {
       }
     } catch (_) {}
     return Directory(fallbackPath);
+  }
+
+  /// Chronologically sorts transactions while preserving the relative order of items with identical dates.
+  void _sortTransactionsChronologically(List<TransactionItem> list) {
+    final indexed = list.asMap().entries.toList();
+    indexed.sort((a, b) {
+      final cmp = a.value.date.compareTo(b.value.date);
+      if (cmp != 0) return cmp;
+      return a.key.compareTo(b.key);
+    });
+    list.setAll(0, indexed.map((e) => e.value));
+  }
+
+  /// Chronologically sorts transfers while preserving the relative order of items with identical dates.
+  void _sortTransfersChronologically(List<TransferItem> list) {
+    final indexed = list.asMap().entries.toList();
+    indexed.sort((a, b) {
+      final cmp = a.value.date.compareTo(b.value.date);
+      if (cmp != 0) return cmp;
+      return a.key.compareTo(b.key);
+    });
+    list.setAll(0, indexed.map((e) => e.value));
   }
 
   String _getPreviousMonthId(String monthId) {

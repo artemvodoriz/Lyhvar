@@ -8,6 +8,7 @@ import 'app_icon.dart';
 import 'numpad_widget.dart';
 import 'vfd_display.dart';
 import 'button_dot_grid.dart';
+import '../services/app_haptics.dart';
 
 /// Input panel for adding or editing a transaction within the persistent shell.
 /// Matches the exact pixel-perfect layout and animations of the original add screen.
@@ -592,7 +593,12 @@ class TransactionInputPanel extends StatelessWidget {
                                   elevation: 0,
                                   shadowColor: Colors.transparent,
                                 ),
-                                onPressed: _canSubmit ? onSubmit : null,
+                                onPressed: _canSubmit
+                                    ? () {
+                                        AppHaptics.buttonClick();
+                                        onSubmit();
+                                      }
+                                    : null,
                                 child: Stack(
                                   fit: StackFit.expand,
                                   children: [

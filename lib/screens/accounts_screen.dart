@@ -13,6 +13,7 @@ import '../widgets/confirm_delete_dialog.dart';
 import '../widgets/dialog_editable_icon.dart';
 import '../widgets/vfd_display.dart';
 import '../widgets/button_dot_grid.dart';
+import '../services/app_haptics.dart';
 
 const List<Map<String, String>> _kMajorCurrencies = [
   {'code': 'EUR', 'symbol': '€', 'label': 'EUR (€)'},
@@ -54,6 +55,7 @@ class AccountsScreen extends StatefulWidget {
 class AccountsScreenState extends State<AccountsScreen> {
   List<AccountModel> _accounts = [];
   Map<String, double> _currentMonthBalances = {};
+  Map<String, double> _openingBalances = {};
   bool _isLoading = true;
 
   @override
@@ -71,17 +73,20 @@ class AccountsScreenState extends State<AccountsScreen> {
       if (months.isNotEmpty) mId = months.first;
     }
     _effectiveMonthId = mId;
-    Map<String, double> balances = {};
+    Map<String, double> currentBalances = {};
+    Map<String, double> openingBalances = {};
     if (mId != null && mId.isNotEmpty) {
       final budget = await widget.repository.loadMonth(mId);
       if (budget != null) {
-        balances = Map<String, double>.from(budget.openingBalances);
+        currentBalances = Map<String, double>.from(budget.closingBalances);
+        openingBalances = Map<String, double>.from(budget.openingBalances);
       }
     }
     if (mounted) {
       setState(() {
         _accounts = accs;
-        _currentMonthBalances = balances;
+        _currentMonthBalances = currentBalances;
+        _openingBalances = openingBalances;
         _isLoading = false;
       });
     }
@@ -343,9 +348,9 @@ class AccountsScreenState extends State<AccountsScreen> {
 
   Future<void> _showEditAccountDialog(AccountModel account) async {
     final nameController = TextEditingController(text: account.name);
-    final initialBalance = _currentMonthBalances[account.name];
+    final currentBalance = _currentMonthBalances[account.name];
     final balanceController = TextEditingController(
-      text: initialBalance != null ? initialBalance.toStringAsFixed(2) : '',
+      text: currentBalance != null ? currentBalance.toStringAsFixed(2) : '',
     );
     final formKey = GlobalKey<FormState>();
     String selectedCurrency = account.currency;
@@ -477,7 +482,7 @@ class AccountsScreenState extends State<AccountsScreen> {
                       keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
                       style: const TextStyle(color: Colors.white, fontSize: 15),
                       decoration: InputDecoration(
-                        hintText: 'initial_balance'.tr(),
+                        hintText: 'balance'.tr(),
                         hintStyle: const TextStyle(color: Colors.white38, fontSize: 14),
                         suffixText: _getCurrencySymbol(selectedCurrency),
                         suffixStyle: const TextStyle(color: Colors.white54, fontSize: 14),
@@ -577,7 +582,7 @@ class AccountsScreenState extends State<AccountsScreen> {
         final iconChanged = selectedIcon != account.icon;
         final colorChanged = account.color != ColorCatalog.accountHex;
         final balanceChanged = parsedBalance != null &&
-            parsedBalance != (_currentMonthBalances[account.name] ?? 0.0);
+            (currentBalance == null || (parsedBalance - currentBalance).abs() > 0.001);
 
         RefactoringResult? refactorResult;
 
@@ -603,12 +608,15 @@ class AccountsScreenState extends State<AccountsScreen> {
           await widget.repository.saveAccounts(currentAccounts);
         }
 
-        // 3. Update opening balance in the month's markdown file
-        if (_effectiveMonthId != null && parsedBalance != null) {
+        // 3. Update opening balance in the month's markdown file to match new current balance
+        if (_effectiveMonthId != null && parsedBalance != null && balanceChanged) {
+          final oldOpening = _openingBalances[account.name] ?? 0.0;
+          final diff = parsedBalance - (currentBalance ?? 0.0);
+          final newOpening = oldOpening + diff;
           await widget.repository.updateAccountOpeningBalance(
             monthId: _effectiveMonthId!,
             accountName: targetName,
-            openingBalance: parsedBalance,
+            openingBalance: newOpening,
           );
         }
 
@@ -737,7 +745,7 @@ class AccountsScreenState extends State<AccountsScreen> {
                           ),
                         ),
                         child: Text(
-                          account.currency == 'USD' ? 'USD (\$)' : 'EUR (€)',
+                          '${account.currency} (${_getCurrencySymbol(account.currency)})',
                           style: TextStyle(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w600,
@@ -750,7 +758,7 @@ class AccountsScreenState extends State<AccountsScreen> {
                       if (_currentMonthBalances.containsKey(account.name)) ...[
                         const SizedBox(width: 8),
                         Text(
-                          '${'balance'.tr()}: ${_currentMonthBalances[account.name]!.toStringAsFixed(2)} ${account.currency == 'USD' ? '\$' : '€'}',
+                          '${'balance'.tr()}: ${_currentMonthBalances[account.name]!.toStringAsFixed(2)} ${_getCurrencySymbol(account.currency)}',
                           style: const TextStyle(fontSize: 12, color: Colors.white70),
                         ),
                       ],
@@ -876,7 +884,10 @@ class AccountsScreenState extends State<AccountsScreen> {
                       elevation: 0,
                       shadowColor: Colors.transparent,
                     ),
-                    onPressed: _showAddAccountDialog,
+                    onPressed: () {
+                      AppHaptics.buttonClick();
+                      _showAddAccountDialog();
+                    },
                     child: Stack(
                       fit: StackFit.expand,
                       children: [

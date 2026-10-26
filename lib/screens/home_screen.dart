@@ -29,6 +29,7 @@ import 'settings_dialog.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../services/mobile_budget_init.dart';
 import '../services/localization_service.dart';
+import '../services/app_haptics.dart';
 
 /// App shell operational modes.
 enum AppShellMode {
@@ -4522,7 +4523,12 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
                                 elevation: 0,
                                 shadowColor: Colors.transparent,
                               ),
-                              onPressed: leftOnPressed,
+                              onPressed: leftOnPressed != null
+                                  ? () {
+                                      AppHaptics.buttonClick();
+                                      leftOnPressed?.call();
+                                    }
+                                  : null,
                               child: Stack(
                                 fit: StackFit.expand,
                                 children: [
@@ -4609,9 +4615,16 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
                                 elevation: 0,
                                 shadowColor: Colors.transparent,
                               ),
-                              onPressed: isHome
-                                  ? widget.onAddIncome
-                                  : (isIncomeActive ? widget.onSaveIncome : null),
+                              onPressed: (isHome ? widget.onAddIncome : (isIncomeActive ? widget.onSaveIncome : null)) != null
+                                  ? () {
+                                      AppHaptics.buttonClick();
+                                      if (isHome) {
+                                        widget.onAddIncome();
+                                      } else if (isIncomeActive) {
+                                        widget.onSaveIncome?.call();
+                                      }
+                                    }
+                                  : null,
                               child: Stack(
                                 fit: StackFit.expand,
                                 children: [
@@ -4697,11 +4710,24 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
                                 elevation: 0,
                                 shadowColor: Colors.transparent,
                               ),
-                              onPressed: isHome
-                                  ? widget.onAddTransfer
-                                  : (isTransferActive
-                                      ? (isStep1 ? widget.onTransferStep1Next : widget.onSaveTransfer)
-                                      : null),
+                              onPressed: (isHome
+                                      ? widget.onAddTransfer
+                                      : (isTransferActive
+                                          ? (isStep1 ? widget.onTransferStep1Next : widget.onSaveTransfer)
+                                          : null)) != null
+                                  ? () {
+                                      AppHaptics.buttonClick();
+                                      if (isHome) {
+                                        widget.onAddTransfer();
+                                      } else if (isTransferActive) {
+                                        if (isStep1) {
+                                          widget.onTransferStep1Next?.call();
+                                        } else {
+                                          widget.onSaveTransfer?.call();
+                                        }
+                                      }
+                                    }
+                                  : null,
                               child: Stack(
                                 fit: StackFit.expand,
                                 children: [

@@ -8,6 +8,7 @@ import 'transfer_icon.dart';
 import 'numpad_widget.dart';
 import 'vfd_display.dart';
 import 'button_dot_grid.dart';
+import '../services/app_haptics.dart';
 
 /// Input panel for transferring funds in Step 1 or Step 2 within the persistent shell.
 /// Matches the exact pixel-perfect layout and animations of the original transfer screen.
@@ -334,7 +335,12 @@ class TransferInputPanel extends StatelessWidget {
                       elevation: 0,
                       shadowColor: Colors.transparent,
                     ),
-                    onPressed: _canProceedToStep2 ? onNext : null,
+                    onPressed: _canProceedToStep2
+                        ? () {
+                            AppHaptics.buttonClick();
+                            onNext?.call();
+                          }
+                        : null,
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
@@ -731,7 +737,12 @@ class TransferInputPanel extends StatelessWidget {
                       elevation: 0,
                       shadowColor: Colors.transparent,
                     ),
-                    onPressed: _canSaveTransfer ? onSubmit : null,
+                    onPressed: _canSaveTransfer
+                        ? () {
+                            AppHaptics.buttonClick();
+                            onSubmit?.call();
+                          }
+                        : null,
                     child: Stack(
                       fit: StackFit.expand,
                       children: [

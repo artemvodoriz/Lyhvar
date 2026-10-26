@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Background color matching the app and icon edge: #171A24 -->
+    <color name="splash_color">#171A24</color>
+    <color name="ic_launcher_background">#171A24</color>
+</resources>

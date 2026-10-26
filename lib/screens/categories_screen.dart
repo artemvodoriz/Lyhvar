@@ -11,6 +11,7 @@ import '../widgets/confirm_delete_dialog.dart';
 import '../widgets/dialog_editable_icon.dart';
 import '../widgets/vfd_display.dart';
 import '../widgets/button_dot_grid.dart';
+import '../services/app_haptics.dart';
 
 /// Screen for managing categories, subcategories, custom icons, color palettes, and refactoring history.
 class CategoriesScreen extends StatefulWidget {
@@ -1014,7 +1015,10 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
                           elevation: 0,
                         ),
-                        onPressed: () => _showAddCategoryDialog(isIncomeDefault: _isIncomeTab),
+                        onPressed: () {
+                          AppHaptics.buttonClick();
+                          _showAddCategoryDialog(isIncomeDefault: _isIncomeTab);
+                        },
                         child: Stack(
                           fit: StackFit.expand,
                           children: [

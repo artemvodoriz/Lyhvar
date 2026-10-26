@@ -457,6 +457,8 @@ class LocalizationService extends ChangeNotifier {
       'create_default_folder': 'Створити дефолтну папку',
       'pick_folder_on_device': 'Обрати папку на пристрої',
       'select_or_create_folder_desc': 'Оберіть папку на пристрої або створіть чисту за замовчуванням.',
+      'category_transactions': 'Операції категорії',
+      'records_count': '{count} записів',
     };
     _translations['en'] = {
       'app_name': 'Lyhvar',
@@ -759,6 +761,8 @@ class LocalizationService extends ChangeNotifier {
       'create_default_folder': 'Create default folder',
       'pick_folder_on_device': 'Pick folder on device',
       'select_or_create_folder_desc': 'Select a folder on your device or create a default clean folder.',
+      'category_transactions': 'Category transactions',
+      'records_count': '{count} records',
     };
   }
 }

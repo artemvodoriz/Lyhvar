@@ -68,15 +68,15 @@ class TransferInputPanel extends StatelessWidget {
     return parsed != null && parsed > 0;
   }
 
-  /// Save button in Step 2 is active as long as amount is entered.
+  /// Save button in Step 2 is active as long as destination is 'without account' (-) or amount > 0 is entered.
   bool get _canSaveTransfer {
+    final fromParsed = double.tryParse(fromAmountString);
+    if (fromParsed == null || fromParsed <= 0) return false;
     if (toAccount == '-') {
-      final fromParsed = double.tryParse(fromAmountString);
-      return fromParsed != null && fromParsed > 0;
+      return true;
     }
     final toParsed = double.tryParse(toAmountString);
-    final fromParsed = double.tryParse(fromAmountString);
-    return (toParsed != null && toParsed > 0) || (fromParsed != null && fromParsed > 0);
+    return toParsed != null && toParsed > 0;
   }
 
   Color _getAccountColor(String name) {

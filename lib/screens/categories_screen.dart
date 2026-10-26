@@ -11,6 +11,7 @@ import '../widgets/confirm_delete_dialog.dart';
 import '../widgets/dialog_editable_icon.dart';
 import '../widgets/vfd_display.dart';
 import '../widgets/button_dot_grid.dart';
+import '../widgets/sentence_capitalization_formatter.dart';
 import '../services/app_haptics.dart';
 
 /// Screen for managing categories, subcategories, custom icons, color palettes, and refactoring history.
@@ -18,12 +19,14 @@ class CategoriesScreen extends StatefulWidget {
   final IBudgetRepository repository;
   final bool isEmbedded;
   final ValueChanged<bool>? onTabChanged;
+  final VoidCallback? onCategoriesChanged;
 
   const CategoriesScreen({
     super.key,
     required this.repository,
     this.isEmbedded = false,
     this.onTabChanged,
+    this.onCategoriesChanged,
   });
 
   @override
@@ -145,6 +148,8 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
                     TextFormField(
                       controller: nameController,
                       autofocus: true,
+                      textCapitalization: TextCapitalization.sentences,
+                      inputFormatters: const [SentenceCapitalizationFormatter()],
                       style: const TextStyle(color: Colors.white, fontSize: 15),
                       decoration: InputDecoration(
                         hintText: 'category_name'.tr(),
@@ -354,6 +359,8 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
                   TextFormField(
                     controller: controller,
                     autofocus: true,
+                    textCapitalization: TextCapitalization.sentences,
+                    inputFormatters: const [SentenceCapitalizationFormatter()],
                     style: const TextStyle(color: Colors.white, fontSize: 15),
                     decoration: InputDecoration(
                       hintText: 'subcategory_name'.tr(),
@@ -541,6 +548,8 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
                   TextFormField(
                     controller: controller,
                     autofocus: true,
+                    textCapitalization: TextCapitalization.sentences,
+                    inputFormatters: const [SentenceCapitalizationFormatter()],
                     style: const TextStyle(color: Colors.white, fontSize: 15),
                     onChanged: (text) {
                       if (selectedSubIcon == null) {
@@ -739,6 +748,8 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
                     TextFormField(
                       controller: catController,
                       autofocus: true,
+                      textCapitalization: TextCapitalization.sentences,
+                      inputFormatters: const [SentenceCapitalizationFormatter()],
                       style: const TextStyle(color: Colors.white, fontSize: 15),
                       onChanged: (text) {
                         if (selectedIcon == 'tag' || selectedIcon == 'cash') {
@@ -853,6 +864,45 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
       }
     });
     await widget.repository.reorderCategories(_categories);
+    widget.onCategoriesChanged?.call();
+  }
+
+  Future<void> _onReorderSubcategory(CategoryModel category, int oldIndex, int newIndex) async {
+    if (oldIndex == newIndex) return;
+
+    final catIndex = _categories.indexWhere((c) => c.name == category.name);
+    if (catIndex == -1) return;
+
+    final currentSubList = List<SubcategoryModel>.from(_categories[catIndex].subcategoryItems);
+    if (oldIndex < 0 || oldIndex >= currentSubList.length) return;
+    if (newIndex < 0 || newIndex >= currentSubList.length) return;
+
+    final item = currentSubList.removeAt(oldIndex);
+    currentSubList.insert(newIndex, item);
+
+    final updatedCategory = _categories[catIndex].copyWith(
+      subcategories: currentSubList,
+    );
+
+    setState(() {
+      _categories[catIndex] = updatedCategory;
+    });
+
+    AppHaptics.buttonClick();
+
+    try {
+      await widget.repository.saveCategories(_categories);
+      widget.onCategoriesChanged?.call();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: Colors.redAccent,
+            content: Text('${'error_saving_category'.tr()}: $e'),
+          ),
+        );
+      }
+    }
   }
 
   void showAddCategoryDialog({bool? isIncomeDefault}) {
@@ -1155,32 +1205,13 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
                 runSpacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  ...cat.subcategoryItems.map((subItem) {
-                    final subColor = catColor;
-                    final subIconId = subItem.icon;
-
-                    return InputChip(
-                      avatar: subIconId != null && subIconId.isNotEmpty
-                          ? AppIcon(iconId: subIconId, size: 15, color: subColor)
-                          : null,
-                      label: Text(
-                        subItem.name,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: Colors.white.withOpacity(0.92),
-                        ),
-                      ),
-                      backgroundColor: subColor.withOpacity(0.2),
-                      side: BorderSide(color: subColor.withOpacity(0.6), width: 1),
-                      deleteIcon: const Icon(Icons.close, size: 14, color: Colors.white54),
-                      tooltip: 'tap_to_edit_subcat'.tr(),
-                      onPressed: () => _showEditSubcategoryDialog(cat, subItem),
-                      onDeleted: () => _confirmDeleteSubcategory(cat, subItem.name),
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    );
-                  }),
+                  for (int subIndex = 0; subIndex < cat.subcategoryItems.length; subIndex++)
+                    _buildDraggableSubcategoryChip(
+                      cat: cat,
+                      subItem: cat.subcategoryItems[subIndex],
+                      subIndex: subIndex,
+                      catColor: catColor,
+                    ),
                 ],
               ),
             ],
@@ -1189,4 +1220,131 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
       ),
     );
   }
+
+  Widget _buildDraggableSubcategoryChip({
+    required CategoryModel cat,
+    required SubcategoryModel subItem,
+    required int subIndex,
+    required Color catColor,
+  }) {
+    final subColor = catColor;
+    final subIconId = subItem.icon;
+    final canReorder = cat.subcategoryItems.length > 1;
+
+    Widget buildChipContent({required bool isTarget, required bool isDragging}) {
+      return InputChip(
+        avatar: subIconId != null && subIconId.isNotEmpty
+            ? AppIcon(iconId: subIconId, size: 15, color: subColor)
+            : null,
+        label: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              subItem.name,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: Colors.white.withOpacity(0.92),
+              ),
+            ),
+            if (canReorder) ...[
+              const SizedBox(width: 4),
+              Icon(
+                Icons.drag_indicator,
+                size: 13,
+                color: isTarget ? Colors.white : Colors.white38,
+              ),
+            ],
+          ],
+        ),
+        backgroundColor: isTarget
+            ? subColor.withOpacity(0.45)
+            : subColor.withOpacity(0.2),
+        side: BorderSide(
+          color: isTarget ? Colors.white70 : subColor.withOpacity(0.6),
+          width: isTarget ? 1.5 : 1,
+        ),
+        deleteIcon: const Icon(Icons.close, size: 14, color: Colors.white54),
+        tooltip: 'tap_to_edit_subcat'.tr(),
+        onPressed: isDragging ? null : () => _showEditSubcategoryDialog(cat, subItem),
+        onDeleted: isDragging ? null : () => _confirmDeleteSubcategory(cat, subItem.name),
+        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      );
+    }
+
+    if (!canReorder) {
+      return buildChipContent(isTarget: false, isDragging: false);
+    }
+
+    final dragData = _SubcategoryDragData(
+      categoryName: cat.name,
+      fromIndex: subIndex,
+      subcategory: subItem,
+    );
+
+    return DragTarget<_SubcategoryDragData>(
+      key: ValueKey('${cat.name}_sub_${subItem.name}_target'),
+      onWillAcceptWithDetails: (details) {
+        return details.data.categoryName == cat.name && details.data.fromIndex != subIndex;
+      },
+      onAcceptWithDetails: (details) {
+        _onReorderSubcategory(cat, details.data.fromIndex, subIndex);
+      },
+      builder: (context, candidateData, rejectedData) {
+        final isTarget = candidateData.isNotEmpty;
+
+        return LongPressDraggable<_SubcategoryDragData>(
+          key: ValueKey('${cat.name}_sub_${subItem.name}_drag'),
+          data: dragData,
+          delay: const Duration(milliseconds: 150),
+          onDragStarted: () => AppHaptics.buttonClick(),
+          feedback: Material(
+            color: Colors.transparent,
+            elevation: 8,
+            borderRadius: BorderRadius.circular(8),
+            child: Transform.scale(
+              scale: 1.06,
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(8),
+                  boxShadow: [
+                    BoxShadow(
+                      color: catColor.withOpacity(0.5),
+                      blurRadius: 16,
+                      spreadRadius: 1,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: buildChipContent(isTarget: false, isDragging: true),
+              ),
+            ),
+          ),
+          childWhenDragging: Opacity(
+            opacity: 0.25,
+            child: buildChipContent(isTarget: false, isDragging: false),
+          ),
+          child: AnimatedScale(
+            scale: isTarget ? 1.08 : 1.0,
+            duration: const Duration(milliseconds: 150),
+            curve: Curves.easeOutCubic,
+            child: buildChipContent(isTarget: isTarget, isDragging: false),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _SubcategoryDragData {
+  final String categoryName;
+  final int fromIndex;
+  final SubcategoryModel subcategory;
+
+  const _SubcategoryDragData({
+    required this.categoryName,
+    required this.fromIndex,
+    required this.subcategory,
+  });
 }

@@ -22,6 +22,7 @@ import '../widgets/confirm_delete_dialog.dart';
 import '../widgets/dialog_editable_icon.dart';
 import '../widgets/vfd_display.dart';
 import '../widgets/button_dot_grid.dart';
+import '../widgets/sentence_capitalization_formatter.dart';
 import 'accounts_screen.dart';
 import 'categories_screen.dart';
 import 'charts_screen.dart';
@@ -145,12 +146,27 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   bool _isAccountsExpanded = false;
   late final ScrollController _feedScrollController;
   late final ScrollController _fullFeedScrollController;
+  final PageStorageBucket _feedPageStorageBucket = PageStorageBucket();
+  double _savedFeedScrollOffset = 0.0;
+  double _savedFullFeedScrollOffset = 0.0;
 
   @override
   void initState() {
     super.initState();
     _feedScrollController = ScrollController();
     _fullFeedScrollController = ScrollController();
+
+    _feedScrollController.addListener(() {
+      if (_feedScrollController.hasClients && _feedScrollController.position.haveDimensions) {
+        _savedFeedScrollOffset = _feedScrollController.offset;
+      }
+    });
+    _fullFeedScrollController.addListener(() {
+      if (_fullFeedScrollController.hasClients && _fullFeedScrollController.position.haveDimensions) {
+        _savedFullFeedScrollOffset = _fullFeedScrollController.offset;
+      }
+    });
+
     _blinkController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 700),
@@ -260,6 +276,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   Future<void> _loadMonthData(String monthId) async {
+    if (monthId != _selectedMonthId) {
+      _savedFeedScrollOffset = 0.0;
+      _savedFullFeedScrollOffset = 0.0;
+    }
     if (_currentBudget == null) {
       setState(() => _isLoading = true);
     }
@@ -516,7 +536,37 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   // Navigation handlers within persistent shell
+  void _saveFeedOffsets() {
+    if (_feedScrollController.hasClients && _feedScrollController.position.haveDimensions) {
+      _savedFeedScrollOffset = _feedScrollController.offset;
+    }
+    if (_fullFeedScrollController.hasClients && _fullFeedScrollController.position.haveDimensions) {
+      _savedFullFeedScrollOffset = _fullFeedScrollController.offset;
+    }
+  }
+
+  void _restoreScrollPositions() {
+    void applyOffset() {
+      if (!mounted) return;
+      if (_shellMode == AppShellMode.home && _savedFeedScrollOffset > 0) {
+        if (_feedScrollController.hasClients) {
+          final maxExtent = _feedScrollController.position.maxScrollExtent;
+          _feedScrollController.jumpTo(_savedFeedScrollOffset.clamp(0.0, maxExtent));
+        }
+      } else if (_shellMode == AppShellMode.fullTransactions && _savedFullFeedScrollOffset > 0) {
+        if (_fullFeedScrollController.hasClients) {
+          final maxExtent = _fullFeedScrollController.position.maxScrollExtent;
+          _fullFeedScrollController.jumpTo(_savedFullFeedScrollOffset.clamp(0.0, maxExtent));
+        }
+      }
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) => applyOffset());
+    Future.delayed(const Duration(milliseconds: 270), applyOffset);
+  }
+
   void _startAddTransaction({required bool isExpense}) {
+    _saveFeedOffsets();
     setState(() {
       _returnShellMode = _shellMode;
       _shellMode = isExpense ? AppShellMode.addExpense : AppShellMode.addIncome;
@@ -537,6 +587,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   void _startEditTransaction(TransactionItem tx, int index) {
+    _saveFeedOffsets();
     setState(() {
       _returnShellMode = _shellMode;
       _shellMode = AppShellMode.editTransaction;
@@ -563,6 +614,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   void _startAddTransfer() {
+    _saveFeedOffsets();
     setState(() {
       _returnShellMode = _shellMode;
       _shellMode = AppShellMode.transferStep1;
@@ -583,6 +635,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   void _startEditTransfer(TransferItem tr, int index) {
+    _saveFeedOffsets();
     setState(() {
       _returnShellMode = _shellMode;
       _shellMode = AppShellMode.transferStep1;
@@ -642,6 +695,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     if (wasAccountsOrCategories) {
       _loadMonthData(_selectedMonthId);
     }
+    _restoreScrollPositions();
   }
 
   Future<void> _saveTransaction() async {
@@ -688,6 +742,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       _editingTxIndex = null;
       _animateVfdRoll = true;
     });
+    _restoreScrollPositions();
   }
 
   Future<void> _deleteCurrentTransaction() async {
@@ -713,6 +768,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         _editingTxIndex = null;
         _animateVfdRoll = true;
       });
+      _restoreScrollPositions();
     }
   }
 
@@ -795,6 +851,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       _editingTransferIndex = null;
       _animateVfdRoll = true;
     });
+    _restoreScrollPositions();
   }
 
   Future<void> _deleteCurrentTransfer() async {
@@ -821,6 +878,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         _editingTransferIndex = null;
         _animateVfdRoll = true;
       });
+      _restoreScrollPositions();
     }
   }
 
@@ -1104,6 +1162,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       TextFormField(
                         controller: catController,
                         autofocus: true,
+                        textCapitalization: TextCapitalization.sentences,
+                        inputFormatters: const [SentenceCapitalizationFormatter()],
                         style: const TextStyle(color: Colors.white, fontSize: 15),
                         onChanged: (text) {
                           if (selectedIcon == 'tag' || selectedIcon == 'cash') {
@@ -1266,6 +1326,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       TextFormField(
                         controller: controller,
                         autofocus: true,
+                        textCapitalization: TextCapitalization.sentences,
+                        inputFormatters: const [SentenceCapitalizationFormatter()],
                         style: const TextStyle(color: Colors.white, fontSize: 15),
                         decoration: InputDecoration(
                           hintText: 'subcategory_name'.tr(),
@@ -1744,6 +1806,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         content: TextField(
           controller: _txNoteController,
           autofocus: true,
+          textCapitalization: TextCapitalization.sentences,
+          inputFormatters: const [SentenceCapitalizationFormatter()],
           style: const TextStyle(color: Colors.white),
           decoration: InputDecoration(hintText: 'enter_comment'.tr()),
         ),
@@ -1986,6 +2050,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         content: TextField(
           controller: _transferNoteController,
           autofocus: true,
+          textCapitalization: TextCapitalization.sentences,
+          inputFormatters: const [SentenceCapitalizationFormatter()],
           style: const TextStyle(color: Colors.white),
           decoration: InputDecoration(hintText: 'enter_comment'.tr()),
         ),
@@ -2444,7 +2510,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       if (_toAccount == _fromAccount) {
         _toAccount = '';
       }
-      if (_toAmountString.isEmpty || _toAmountString == '0.00') {
+      if (_toAccount != '-' && (_toAmountString.isEmpty || _toAmountString == '0.00')) {
         _toAmountString = _fromAmountString;
       }
       _shellMode = AppShellMode.transferStep2;
@@ -2762,6 +2828,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   minHeight: 20.0,
                   maxHeight: 64.0,
                   child: ListView.builder(
+                    key: const PageStorageKey('home_feed_list_key'),
                     controller: _feedScrollController,
                     padding: const EdgeInsets.fromLTRB(16.0, 18.0, 16.0, 14.0),
                     itemCount: feedItems.length,
@@ -2799,6 +2866,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               minHeight: 20.0,
               maxHeight: 64.0,
               child: ListView.builder(
+                key: const PageStorageKey('full_feed_list_key'),
                 controller: _fullFeedScrollController,
                 padding: const EdgeInsets.fromLTRB(16.0, 18.0, 16.0, 16.0),
                 itemCount: feedItems.length,
@@ -3534,6 +3602,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           key: _categoriesScreenKey,
           repository: widget.repository,
           isEmbedded: true,
+          onCategoriesChanged: _reloadCategoriesOnly,
           onTabChanged: (isIncome) {
             if (_categoriesIsIncome != isIncome && mounted) {
               setState(() {
@@ -3662,8 +3731,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     iconColor: const Color(0xFF38BDF8),
                     title: 'menu_accounts'.tr(),
                     onTap: () {
+                      _saveFeedOffsets();
                       Navigator.pop(context);
                       setState(() {
+                        _returnShellMode = _shellMode;
                         _shellMode = AppShellMode.accounts;
                       });
                     },
@@ -3673,8 +3744,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     iconColor: const Color(0xFF10B981),
                     title: 'menu_categories'.tr(),
                     onTap: () {
+                      _saveFeedOffsets();
                       Navigator.pop(context);
                       setState(() {
+                        _returnShellMode = _shellMode;
                         _categoriesIsIncome = false;
                         _shellMode = AppShellMode.categories;
                       });
@@ -3907,9 +3980,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             ? const Center(child: CircularProgressIndicator())
             : (_initErrorMessage != null || budget == null)
                 ? _buildEmptyOrErrorView()
-                : AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 250),
-                    child: _buildMainBody(budget),
+                : PageStorage(
+                    bucket: _feedPageStorageBucket,
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 250),
+                      child: _buildMainBody(budget),
+                    ),
                   ),
         bottomNavigationBar: (_isLoading || _initErrorMessage != null || budget == null)
             ? null
@@ -3935,7 +4011,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final canProceedTransfer = parsedFrom != null && parsedFrom > 0;
 
     final parsedTo = double.tryParse(_toAmountString);
-    final canSaveTransfer = parsedTo != null && parsedTo > 0;
+    final canSaveTransfer = canProceedTransfer &&
+        _toAccount.isNotEmpty &&
+        (_toAccount == '-' || (parsedTo != null && parsedTo > 0));
     final isEditingTransfer = _editingTransfer != null;
 
     return _PersistentAnimatedBottomBar(

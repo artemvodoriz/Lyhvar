@@ -14,6 +14,7 @@ import '../widgets/numpad_widget.dart';
 import '../widgets/transfer_icon.dart';
 import '../widgets/vfd_display.dart';
 import '../widgets/button_dot_grid.dart';
+import '../widgets/sentence_capitalization_formatter.dart';
 
 /// Screen for adding and editing account-to-account fund transfers, currency exchanges,
 /// and withdrawals in a clean two-step workflow adhering to the unified design language.
@@ -626,6 +627,8 @@ class _AddTransferScreenState extends State<AddTransferScreen>
               TextField(
                 controller: _noteController,
                 autofocus: true,
+                textCapitalization: TextCapitalization.sentences,
+                inputFormatters: const [SentenceCapitalizationFormatter()],
                 style: const TextStyle(color: Colors.white),
                 decoration: InputDecoration(
                   hintText: 'Додайте примітку до трансферу...',

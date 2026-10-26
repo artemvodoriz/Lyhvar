@@ -13,6 +13,7 @@ import '../widgets/confirm_delete_dialog.dart';
 import '../widgets/dialog_editable_icon.dart';
 import '../widgets/vfd_display.dart';
 import '../widgets/button_dot_grid.dart';
+import '../widgets/sentence_capitalization_formatter.dart';
 import '../services/app_haptics.dart';
 
 const List<Map<String, String>> _kMajorCurrencies = [
@@ -163,6 +164,8 @@ class AccountsScreenState extends State<AccountsScreen> {
                   TextField(
                     controller: nameController,
                     autofocus: true,
+                    textCapitalization: TextCapitalization.sentences,
+                    inputFormatters: const [SentenceCapitalizationFormatter()],
                     style: const TextStyle(color: Colors.white, fontSize: 15),
                     onChanged: (text) {
                       if (selectedIcon == 'wallet') {
@@ -411,6 +414,8 @@ class AccountsScreenState extends State<AccountsScreen> {
                     TextFormField(
                       controller: nameController,
                       autofocus: true,
+                      textCapitalization: TextCapitalization.sentences,
+                      inputFormatters: const [SentenceCapitalizationFormatter()],
                       style: const TextStyle(color: Colors.white, fontSize: 15),
                       decoration: InputDecoration(
                         hintText: 'account_name'.tr(),

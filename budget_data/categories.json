@@ -23,13 +23,13 @@
     "isIncome": false,
     "subcategories": [
       {
-        "name": "Ігри",
-        "icon": "device_gamepad_2",
+        "name": "Амазон",
+        "icon": "shopping_bag",
         "color": "#EF4444"
       },
       {
-        "name": "Різне",
-        "icon": "tag",
+        "name": "Ігри",
+        "icon": "device_gamepad_2",
         "color": "#EF4444"
       },
       {
@@ -38,8 +38,8 @@
         "color": "#EF4444"
       },
       {
-        "name": "Амазон",
-        "icon": "shopping_bag",
+        "name": "Різне",
+        "icon": "tag",
         "color": "#EF4444"
       }
     ]

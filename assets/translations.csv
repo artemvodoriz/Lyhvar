@@ -203,7 +203,7 @@ no_income_categories_found,Категорій прибутків не знайд
 no_expense_categories_found,Категорій витрат не знайдено,No expense categories found
 edit_category_tooltip,"Редагувати категорію (назву, іконку, колір)","Edit category (name, icon, color)"
 delete_category_tooltip,Видалити категорію зі списку,Delete category from list
-tap_to_edit_subcat,Натисніть, щоб змінити назву чи іконку,Tap to edit name or icon
+tap_to_edit_subcat,"Натисніть для редагування, затисніть для перетягування","Tap to edit, hold to drag"
 data_folder_desc,"Вкажіть локальну папку, де зберігатимуться всі файли для роботи: помісячні звіти (.md), categories.json та accounts.json.","Specify a local folder where all working files are stored: monthly reports (.md), categories.json, and accounts.json."
 pick_via_android_files,Обрати через додаток Файли Android,Choose via Android Files app
 pick_system_folder_tooltip,Обрати папку в системі,Choose folder in system
@@ -298,3 +298,5 @@ category,Категорія,Category
 create_default_folder,Створити дефолтну папку,Create default folder
 pick_folder_on_device,Обрати папку на пристрої,Pick folder on device
 select_or_create_folder_desc,Оберіть папку на пристрої або створіть чисту за замовчуванням.,Select a folder on your device or create a default clean folder.
+category_transactions,Операції категорії,Category transactions
+records_count,"{count} записів","{count} records"

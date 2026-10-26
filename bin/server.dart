@@ -26,6 +26,7 @@ void main() async {
     request.response.headers.add('Access-Control-Allow-Origin', '*');
     request.response.headers.add('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     request.response.headers.add('Access-Control-Allow-Headers', 'Origin, Content-Type, Accept');
+    request.response.headers.add('Cache-Control', 'no-cache, no-store, must-revalidate');
 
     if (request.method == 'OPTIONS') {
       request.response.statusCode = HttpStatus.ok;

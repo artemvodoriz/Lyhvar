@@ -14,6 +14,7 @@ import '../widgets/confirm_delete_dialog.dart';
 import '../widgets/numpad_widget.dart';
 import '../widgets/vfd_display.dart';
 import '../widgets/button_dot_grid.dart';
+import '../widgets/sentence_capitalization_formatter.dart';
 
 /// Ergonomic transaction entry and editing screen with customizable Numpad,
 /// dedicated quick-selector sheets for Account, Category, and Note, and large amount display.
@@ -507,6 +508,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
                       const SizedBox(height: 8),
                       TextField(
                         onChanged: (val) => setSheetState(() => searchFilter = val),
+                        textCapitalization: TextCapitalization.sentences,
+                        inputFormatters: const [SentenceCapitalizationFormatter()],
                         decoration: InputDecoration(
                           hintText: 'Пошук категорії або підкатегорії...',
                           prefixIcon: const Icon(Icons.search, size: 20),
@@ -666,6 +669,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
           controller: noteCtrl,
           autofocus: true,
           maxLines: 3,
+          textCapitalization: TextCapitalization.sentences,
+          inputFormatters: const [SentenceCapitalizationFormatter()],
           decoration: const InputDecoration(
             hintText: 'наприклад: Kaufland, продукти Ванді, подарунок...',
             border: OutlineInputBorder(),
@@ -712,11 +717,15 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
             TextField(
               controller: catController,
               autofocus: true,
+              textCapitalization: TextCapitalization.sentences,
+              inputFormatters: const [SentenceCapitalizationFormatter()],
               decoration: const InputDecoration(labelText: 'Назва категорії'),
             ),
             const SizedBox(height: 10),
             TextField(
               controller: subcatController,
+              textCapitalization: TextCapitalization.sentences,
+              inputFormatters: const [SentenceCapitalizationFormatter()],
               decoration: const InputDecoration(labelText: 'Підкатегорія (необов\'язково)'),
             ),
           ],

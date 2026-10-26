@@ -155,8 +155,8 @@ no_transactions_filter,Немає операцій за вибраним філ�
 select_expense_category,Оберіть категорію витрат,Select expense category
 select_income_category,Оберіть категорію прибутку,Select income category
 without_subcat,(Без підкат.),(No subcat.)
-add_category_tile,"Додати\nкатегорію","Add\ncategory"
-add_subcategory_tile,"Додати\nпідкатегорію","Add\nsubcategory"
+add_category_tile,Додати категорію,Add category
+add_subcategory_tile,Додати підкатегорію,Add subcategory
 new_subcategory,Нова підкатегорія,New Subcategory
 comment,Коментар,Comment
 comment_transfer,Коментар до трансферу,Transfer comment

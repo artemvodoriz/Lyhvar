@@ -97,7 +97,7 @@ class LocalizationService extends ChangeNotifier {
 
       for (int i = 1; i < tokens.length && i <= langCodes.length; i++) {
         final lang = langCodes[i - 1];
-        _translations[lang]![key] = tokens[i].trim();
+        _translations[lang]![key] = tokens[i].trim().replaceAll(r'\n', '\n');
       }
     }
   }
@@ -314,8 +314,8 @@ class LocalizationService extends ChangeNotifier {
       'select_expense_category': 'Оберіть категорію витрат',
       'select_income_category': 'Оберіть категорію прибутку',
       'without_subcat': '(Без підкат.)',
-      'add_category_tile': 'Додати\nкатегорію',
-      'add_subcategory_tile': 'Додати\nпідкатегорію',
+      'add_category_tile': 'Додати категорію',
+      'add_subcategory_tile': 'Додати підкатегорію',
       'new_subcategory': 'Нова підкатегорія',
       'comment': 'Коментар',
       'comment_transfer': 'Коментар до трансферу',
@@ -616,8 +616,8 @@ class LocalizationService extends ChangeNotifier {
       'select_expense_category': 'Select expense category',
       'select_income_category': 'Select income category',
       'without_subcat': '(No subcat.)',
-      'add_category_tile': 'Add\ncategory',
-      'add_subcategory_tile': 'Add\nsubcategory',
+      'add_category_tile': 'Add category',
+      'add_subcategory_tile': 'Add subcategory',
       'new_subcategory': 'New Subcategory',
       'comment': 'Comment',
       'comment_transfer': 'Transfer comment',

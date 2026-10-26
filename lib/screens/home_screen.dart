@@ -1470,24 +1470,27 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                           width: 1,
                                         ),
                                       ),
-                                      child: Column(
-                                        mainAxisAlignment: MainAxisAlignment.center,
-                                        children: [
-                                          Icon(Icons.add_rounded, size: 24, color: themeColor),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            'add_category_tile'.tr(),
-                                            textAlign: TextAlign.center,
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.w600,
-                                              fontSize: 10.5,
-                                              color: Colors.white70,
-                                              height: 1.1,
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                                        child: Column(
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            Icon(Icons.add_rounded, size: 24, color: themeColor),
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              'add_category_tile'.tr(),
+                                              textAlign: TextAlign.center,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.w600,
+                                                fontSize: 10.5,
+                                                color: Colors.white70,
+                                                height: 1.1,
+                                              ),
                                             ),
-                                          ),
-                                        ],
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   );
@@ -1643,24 +1646,27 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                           width: 1,
                                         ),
                                       ),
-                                      child: Column(
-                                        mainAxisAlignment: MainAxisAlignment.center,
-                                        children: [
-                                          Icon(Icons.add_rounded, size: 24, color: themeColor),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            'add_subcategory_tile'.tr(),
-                                            textAlign: TextAlign.center,
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontWeight: FontWeight.w600,
-                                              fontSize: 10.0,
-                                              color: Colors.white70,
-                                              height: 1.1,
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                                        child: Column(
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            Icon(Icons.add_rounded, size: 24, color: themeColor),
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              'add_subcategory_tile'.tr(),
+                                              textAlign: TextAlign.center,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.w600,
+                                                fontSize: 10.0,
+                                                color: Colors.white70,
+                                                height: 1.1,
+                                              ),
                                             ),
-                                          ),
-                                        ],
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   );

@@ -1463,20 +1463,61 @@ class AccountsScreenState extends State<AccountsScreen> {
     );
   }
 
-  Future<void> _confirmDeleteAccount(AccountModel account) async {
+  Future<void> _confirmArchiveAccount(AccountModel account) async {
     final confirmed = await ConfirmDeleteDialog.show(
       context,
-      title: 'delete_account_confirm'.tr(),
+      title: 'archive_account_confirm'.tr(),
+      confirmLabel: 'archive_account'.tr(),
+      confirmColor: const Color(0xFFF59E0B),
     );
 
     if (confirmed == true && mounted) {
-      await widget.repository.deleteAccount(account.name);
+      final updatedAccounts = _accounts.map((a) {
+        if (a.name == account.name) {
+          return a.copyWith(isArchived: true);
+        }
+        return a;
+      }).toList();
+
+      await widget.repository.saveAccounts(updatedAccounts);
       await _loadAccounts();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            backgroundColor: const Color(0xFFEF4444),
-            content: Text('account_deleted'.tr(params: {'name': account.name})),
+            backgroundColor: const Color(0xFFF59E0B),
+            content: Text('account_archived'.tr(params: {'name': account.name})),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _confirmUnarchiveAccount(AccountModel account, [StateSetter? dialogSetState]) async {
+    final confirmed = await ConfirmDeleteDialog.show(
+      context,
+      title: 'unarchive_account_confirm'.tr(),
+      confirmLabel: 'unarchive_account'.tr(),
+      confirmColor: const Color(0xFF38BDF8),
+    );
+
+    if (confirmed == true && mounted) {
+      final updatedAccounts = _accounts.map((a) {
+        if (a.name == account.name) {
+          return a.copyWith(isArchived: false);
+        }
+        return a;
+      }).toList();
+
+      await widget.repository.saveAccounts(updatedAccounts);
+      await _loadAccounts();
+      if (dialogSetState != null) {
+        dialogSetState(() {});
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: const Color(0xFF38BDF8),
+            content: Text('account_unarchived'.tr(params: {'name': account.name})),
           ),
         );
       }
@@ -1484,14 +1525,19 @@ class AccountsScreenState extends State<AccountsScreen> {
   }
 
   Future<void> _onReorder(int oldIndex, int newIndex) async {
+    final active = _accounts.where((a) => !a.isArchived).toList();
+    if (newIndex > oldIndex) {
+      newIndex -= 1;
+    }
+    final item = active.removeAt(oldIndex);
+    active.insert(newIndex, item);
+
+    final archived = _accounts.where((a) => a.isArchived).toList();
+    final newAll = <AccountModel>[...active, ...archived];
     setState(() {
-      if (newIndex > oldIndex) {
-        newIndex -= 1;
-      }
-      final item = _accounts.removeAt(oldIndex);
-      _accounts.insert(newIndex, item);
+      _accounts = newAll;
     });
-    await widget.repository.saveAccounts(_accounts);
+    await widget.repository.saveAccounts(newAll);
   }
 
   Widget _proxyDecorator(Widget child, int index, Animation<double> animation) {
@@ -1503,7 +1549,13 @@ class AccountsScreenState extends State<AccountsScreen> {
     );
   }
 
-  Widget _buildAccountCard(AccountModel account, int index, {bool isReorderable = true}) {
+  Widget _buildAccountCard(
+    AccountModel account,
+    int index, {
+    bool isReorderable = true,
+    bool isArchivedView = false,
+    StateSetter? setDialogState,
+  }) {
     final accColor = _getAccountColor(account);
     final accIconId = _getAccountIconId(account);
     final isCredit = account.isCredit;
@@ -1523,7 +1575,7 @@ class AccountsScreenState extends State<AccountsScreen> {
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(color: accColor.withOpacity(0.35), width: 1),
       ),
-      color: const Color(0xFF1E293B),
+      color: isArchivedView ? const Color(0xFF0F172A) : const Color(0xFF1E293B),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Row(
@@ -1580,9 +1632,12 @@ class AccountsScreenState extends State<AccountsScreen> {
                     ],
                   ),
                   const SizedBox(height: 4),
-                  Row(
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      if (isCredit) ...[
+                      if (isCredit)
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                           decoration: BoxDecoration(
@@ -1599,9 +1654,7 @@ class AccountsScreenState extends State<AccountsScreen> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 6),
-                      ],
-                      if (account.isCard) ...[
+                      if (account.isCard)
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                           decoration: BoxDecoration(
@@ -1618,9 +1671,7 @@ class AccountsScreenState extends State<AccountsScreen> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 6),
-                      ],
-                      if (account.isCash) ...[
+                      if (account.isCash)
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                           decoration: BoxDecoration(
@@ -1637,9 +1688,7 @@ class AccountsScreenState extends State<AccountsScreen> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 6),
-                      ],
-                      if (account.isPaymentSystem) ...[
+                      if (account.isPaymentSystem)
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                           decoration: BoxDecoration(
@@ -1656,9 +1705,7 @@ class AccountsScreenState extends State<AccountsScreen> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 6),
-                      ],
-                      if (isArchived) ...[
+                      if (isArchived)
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                           decoration: BoxDecoration(
@@ -1675,19 +1722,16 @@ class AccountsScreenState extends State<AccountsScreen> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 6),
-                      ],
-                      if (isCredit) ...[
+                      if (isCredit)
                         Text(
                           '${'remaining_short'.tr()}: ${remaining.toStringAsFixed(2)} ${_getCurrencySymbol(account.currency)}',
                           style: const TextStyle(fontSize: 12, color: Color(0xFFF59E0B), fontWeight: FontWeight.w600),
-                        ),
-                      ] else if (_currentMonthBalances.containsKey(account.name)) ...[
+                        )
+                      else if (_currentMonthBalances.containsKey(account.name))
                         Text(
                           '${'balance'.tr()}: ${_currentMonthBalances[account.name]!.toStringAsFixed(2)} ${_getCurrencySymbol(account.currency)}',
                           style: const TextStyle(fontSize: 12, color: Colors.white70),
                         ),
-                      ],
                     ],
                   ),
                 ],
@@ -1698,16 +1742,30 @@ class AccountsScreenState extends State<AccountsScreen> {
               tooltip: 'edit_account'.tr(),
               padding: const EdgeInsets.all(6),
               constraints: const BoxConstraints(),
-              onPressed: () => _showEditAccountDialog(account),
+              onPressed: () async {
+                await _showEditAccountDialog(account);
+                if (setDialogState != null) {
+                  setDialogState(() {});
+                }
+              },
             ),
             const SizedBox(width: 4),
-            IconButton(
-              icon: const Icon(Icons.delete_outline, size: 20, color: Colors.redAccent),
-              tooltip: 'delete_account'.tr(),
-              padding: const EdgeInsets.all(6),
-              constraints: const BoxConstraints(),
-              onPressed: () => _confirmDeleteAccount(account),
-            ),
+            if (isArchivedView)
+              IconButton(
+                icon: const Icon(Icons.unarchive_outlined, size: 20, color: Color(0xFF38BDF8)),
+                tooltip: 'unarchive_account'.tr(),
+                padding: const EdgeInsets.all(6),
+                constraints: const BoxConstraints(),
+                onPressed: () => _confirmUnarchiveAccount(account, setDialogState),
+              )
+            else
+              IconButton(
+                icon: const Icon(Icons.archive_outlined, size: 20, color: Color(0xFFF59E0B)),
+                tooltip: 'archive_account'.tr(),
+                padding: const EdgeInsets.all(6),
+                constraints: const BoxConstraints(),
+                onPressed: () => _confirmArchiveAccount(account),
+              ),
             if (isReorderable) ...[
               const SizedBox(width: 4),
               ReorderableDragStartListener(
@@ -1729,12 +1787,89 @@ class AccountsScreenState extends State<AccountsScreen> {
 
   void showAddAccountDialog() => _showAddAccountDialog();
 
+  Future<void> showArchivedAccountsDialog() async {
+    await showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          final archivedList = _accounts.where((a) => a.isArchived).toList();
+          return AlertDialog(
+            backgroundColor: const Color(0xFF1E293B),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            titlePadding: const EdgeInsets.fromLTRB(20, 18, 12, 12),
+            contentPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            title: Row(
+              children: [
+                const Icon(Icons.inventory_2_outlined, color: Color(0xFFF59E0B), size: 22),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'archived_accounts'.tr(),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 18,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close, color: Colors.white70),
+                  onPressed: () => Navigator.pop(ctx),
+                ),
+              ],
+            ),
+            content: SizedBox(
+              width: 440,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.of(context).size.height * 0.7,
+                ),
+                child: archivedList.isEmpty
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 16),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.inventory_2_outlined, size: 48, color: Colors.white24),
+                            const SizedBox(height: 12),
+                            Text(
+                              'no_archived_accounts'.tr(),
+                              style: const TextStyle(color: Colors.white54, fontSize: 15),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
+                      )
+                    : ListView.builder(
+                        shrinkWrap: true,
+                        itemCount: archivedList.length,
+                        itemBuilder: (context, index) {
+                          final acc = archivedList[index];
+                          return _buildAccountCard(
+                            acc,
+                            index,
+                            isReorderable: false,
+                            isArchivedView: true,
+                            setDialogState: setDialogState,
+                          );
+                        },
+                      ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Widget _buildBody() {
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
 
-    if (_accounts.isEmpty) {
+    final activeAccounts = _accounts.where((a) => !a.isArchived).toList();
+
+    if (activeAccounts.isEmpty) {
       return Center(
         child: Text(
           'no_accounts_found'.tr(),
@@ -1745,12 +1880,12 @@ class AccountsScreenState extends State<AccountsScreen> {
 
     return ReorderableListView.builder(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      itemCount: _accounts.length,
+      itemCount: activeAccounts.length,
       onReorder: _onReorder,
       buildDefaultDragHandles: false,
       proxyDecorator: _proxyDecorator,
       itemBuilder: (context, index) {
-        final acc = _accounts[index];
+        final acc = activeAccounts[index];
         return _buildAccountCard(acc, index, isReorderable: true);
       },
     );
@@ -1774,6 +1909,13 @@ class AccountsScreenState extends State<AccountsScreen> {
             appBar: AppBar(
               title: Text('accounts_management'.tr()),
               centerTitle: true,
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.inventory_2_outlined),
+                  tooltip: 'archived_accounts'.tr(),
+                  onPressed: showArchivedAccountsDialog,
+                ),
+              ],
             ),
             body: _buildBody(),
           bottomNavigationBar: SafeArea(

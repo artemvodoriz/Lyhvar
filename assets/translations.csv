@@ -332,4 +332,12 @@ account_types_standard_note,Кошти на звичайних рахунках 
 account_type_credit_desc,"Кредити, розстрочки або позики з визначеною сумою боргу та щомісячним платежем.","Credits, installments, or loans with a set debt amount and monthly payment."
 account_types_credit_note,Переказ на кредитний рахунок вважається погашенням боргу та зменшує залишок заборгованості.,Transfers to a credit account act as debt repayment and reduce your remaining debt.
 got_it,Зрозуміло,Got it
+archive_account,Архівувати,Archive
+archive_account_confirm,Архівувати рахунок?,Archive account?
+account_archived,Рахунок «{name}» архівовано,Account "{name}" archived
+unarchive_account,Розархівувати,Unarchive
+unarchive_account_confirm,Розархівувати рахунок?,Unarchive account?
+account_unarchived,Рахунок «{name}» розархівовано,Account "{name}" unarchived
+archived_accounts,Архівні рахунки,Archived Accounts
+no_archived_accounts,Немає архівних рахунків,No archived accounts
 

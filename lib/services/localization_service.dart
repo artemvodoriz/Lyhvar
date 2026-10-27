@@ -491,6 +491,14 @@ class LocalizationService extends ChangeNotifier {
       'account_type_credit_desc': 'Кредити, розстрочки або позики з визначеною сумою боргу та щомісячним платежем.',
       'account_types_credit_note': 'Переказ на кредитний рахунок вважається погашенням боргу та зменшує залишок заборгованості.',
       'got_it': 'Зрозуміло',
+      'archive_account': 'Архівувати',
+      'archive_account_confirm': 'Архівувати рахунок?',
+      'account_archived': 'Рахунок «{name}» архівовано',
+      'unarchive_account': 'Розархівувати',
+      'unarchive_account_confirm': 'Розархівувати рахунок?',
+      'account_unarchived': 'Рахунок «{name}» розархівовано',
+      'archived_accounts': 'Архівні рахунки',
+      'no_archived_accounts': 'Немає архівних рахунків',
     };
     _translations['en'] = {
       'app_name': 'Lyhvar',
@@ -827,6 +835,14 @@ class LocalizationService extends ChangeNotifier {
       'account_type_credit_desc': 'Credits, installments, or loans with a set debt amount and monthly payment.',
       'account_types_credit_note': 'Transfers to a credit account act as debt repayment and reduce your remaining debt.',
       'got_it': 'Got it',
+      'archive_account': 'Archive',
+      'archive_account_confirm': 'Archive account?',
+      'account_archived': 'Account "{name}" archived',
+      'unarchive_account': 'Unarchive',
+      'unarchive_account_confirm': 'Unarchive account?',
+      'account_unarchived': 'Account "{name}" unarchived',
+      'archived_accounts': 'Archived Accounts',
+      'no_archived_accounts': 'No archived accounts',
     };
   }
 }

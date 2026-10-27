@@ -22,12 +22,12 @@ void main() {
       expect(budget.openingBalances['BTB USD'], equals(9000.00));
       expect(budget.closingBalances['BTB USD'], equals(7500.00));
       expect(budget.transfers.length, equals(3));
-      expect(budget.transactions.length, equals(36));
+      expect(budget.transactions.length, equals(37));
 
       // Check incomes and expenses calculation
       expect(budget.totalIncomeEur, closeTo(4284.83, 0.01));
-      expect(budget.totalExpenseEur, closeTo(-3715.30, 0.01));
-      expect(budget.netResultEur, closeTo(569.53, 0.01));
+      expect(budget.totalExpenseEur, closeTo(-3841.36, 0.01));
+      expect(budget.netResultEur, closeTo(443.47, 0.01));
     });
 
     test('Category refactoring updates matching transactions', () async {

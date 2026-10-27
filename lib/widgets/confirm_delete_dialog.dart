@@ -10,6 +10,7 @@ class ConfirmDeleteDialog {
     required String title,
     String? cancelLabel,
     String? confirmLabel,
+    Color? confirmColor,
   }) {
     return showDialog<bool>(
       context: context,
@@ -47,7 +48,7 @@ class ConfirmDeleteDialog {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFEF4444),
+              backgroundColor: confirmColor ?? const Color(0xFFEF4444),
               foregroundColor: Colors.white,
               elevation: 0,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),

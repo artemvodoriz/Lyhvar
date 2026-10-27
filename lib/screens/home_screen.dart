@@ -617,12 +617,20 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     _saveFeedOffsets();
     AccountModel? creditAcc;
     for (final acc in _userAccounts) {
-      if (acc.isCredit &&
-          (tx.category == 'Виплата за ${acc.name}' ||
-           tx.category == 'Payment for ${acc.name}' ||
-           tx.subcategory == acc.name)) {
-        creditAcc = acc;
-        break;
+      if (acc.isCredit) {
+        final target = acc.name.trim().toLowerCase();
+        final cat = tx.category.trim().toLowerCase();
+        final sub = tx.subcategory.trim().toLowerCase();
+        final accName = tx.account.trim().toLowerCase();
+        if (accName == target ||
+            (sub.isNotEmpty && sub == target) ||
+            cat == 'виплата за $target' ||
+            cat == 'payment for $target' ||
+            (cat.startsWith('виплата за ') && cat.endsWith(target)) ||
+            (cat.startsWith('payment for ') && cat.endsWith(target))) {
+          creditAcc = acc;
+          break;
+        }
       }
     }
 
@@ -3359,10 +3367,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       final isCreditFilter = _userAccounts.any((a) => a.name == _selectedAccountFilter && a.isCredit);
       for (int i = budget.transactions.length - 1; i >= 0; i--) {
         final tx = budget.transactions[i];
+        final target = _selectedAccountFilter!.trim().toLowerCase();
+        final cat = tx.category.trim().toLowerCase();
+        final sub = tx.subcategory.trim().toLowerCase();
         final matchesCredit = isCreditFilter &&
-            (tx.category == 'Виплата за $_selectedAccountFilter' ||
-             tx.category == 'Payment for $_selectedAccountFilter' ||
-             tx.subcategory == _selectedAccountFilter);
+            (sub == target ||
+             cat == 'виплата за $target' ||
+             cat == 'payment for $target' ||
+             (cat.startsWith('виплата за ') && cat.endsWith(target)) ||
+             (cat.startsWith('payment for ') && cat.endsWith(target)));
         if (tx.account == _selectedAccountFilter || matchesCredit) {
           items.add(_TransactionFeedItem(tx, i));
         }
@@ -3405,7 +3418,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   Widget _buildTransactionCard(TransactionItem tx, int index) {
     final isExpense = tx.isExpense;
-    final curr = tx.amount < 0 ? '€' : '€';
 
     CategoryModel? category;
     try {
@@ -3434,15 +3446,44 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       account = _userAccounts.firstWhere((a) => a.name == tx.account);
     } catch (_) {}
 
+    AccountModel? creditAcc;
+    for (final acc in _userAccounts) {
+      if (acc.isCredit) {
+        final target = acc.name.trim().toLowerCase();
+        final cat = tx.category.trim().toLowerCase();
+        final sub = tx.subcategory.trim().toLowerCase();
+        final accName = tx.account.trim().toLowerCase();
+        if (accName == target ||
+            (sub.isNotEmpty && sub == target) ||
+            cat == 'виплата за $target' ||
+            cat == 'payment for $target' ||
+            (cat.startsWith('виплата за ') && cat.endsWith(target)) ||
+            (cat.startsWith('payment for ') && cat.endsWith(target))) {
+          creditAcc = acc;
+          break;
+        }
+      }
+    }
+    final isCreditTx = creditAcc != null;
+    const creditColor = Color(0xFFF59E0B);
+
+    final curr = (account?.currency == 'USD' || creditAcc?.currency == 'USD')
+        ? '\$'
+        : ((account?.currency == 'UAH' || creditAcc?.currency == 'UAH') ? '₴' : '€');
+
     final hasSubcategory = tx.subcategory.isNotEmpty;
     final subIcon = subcategory?.icon;
-    final iconColor = isExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981);
+    final iconColor = isCreditTx
+        ? creditColor
+        : (isExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981));
 
-    final txIconId = (hasSubcategory && subIcon != null && subIcon.isNotEmpty)
-        ? subIcon
-        : (category != null && category.icon != null && category.icon!.isNotEmpty
-            ? category.icon!
-            : (isExpense ? 'arrow-down' : 'arrow-up'));
+    final txIconId = isCreditTx
+        ? ((creditAcc.icon != null && creditAcc.icon!.isNotEmpty) ? creditAcc.icon! : 'credit-card')
+        : ((hasSubcategory && subIcon != null && subIcon.isNotEmpty)
+            ? subIcon
+            : (category != null && category.icon != null && category.icon!.isNotEmpty
+                ? category.icon!
+                : (isExpense ? 'arrow-down' : 'arrow-up')));
 
     final accIconId = account != null && account.icon != null && account.icon!.isNotEmpty
         ? account.icon!
@@ -3450,6 +3491,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
     return Card(
       margin: const EdgeInsets.only(bottom: 6),
+      shape: isCreditTx
+          ? RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(
+                color: creditColor.withOpacity(0.35),
+                width: 1,
+              ),
+            )
+          : null,
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
         onTap: () => _startEditTransaction(tx, index),
@@ -3505,7 +3555,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               style: TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 14,
-                color: isExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981),
+                color: isCreditTx
+                    ? creditColor
+                    : (isExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981)),
               ),
             ),
           ],
@@ -3773,6 +3825,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             onPressed: _cancelToHome,
           ),
           title: Text('accounts_management'.tr()),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.inventory_2_outlined),
+              tooltip: 'archived_accounts'.tr(),
+              onPressed: () => _accountsScreenKey.currentState?.showArchivedAccountsDialog(),
+            ),
+          ],
         );
 
       case AppShellMode.categories:

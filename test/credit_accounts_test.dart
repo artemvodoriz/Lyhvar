@@ -10,6 +10,7 @@ import 'package:lyhvar/models/custom_svg_icon.dart';
 import 'package:lyhvar/services/budget_repository.dart';
 import 'package:lyhvar/services/budget_repository_interface.dart';
 import 'package:lyhvar/services/localization_service.dart';
+import 'package:lyhvar/widgets/app_icon.dart';
 import 'package:lyhvar/widgets/vfd_display.dart';
 
 class MockCreditBudgetRepository implements IBudgetRepository {
@@ -430,6 +431,155 @@ void main() {
       expect(find.text('Типи рахунків'), findsNothing);
       expect(find.text('Новий рахунок'), findsOneWidget);
     });
+
+    testWidgets('Credit payment transaction in feed shows credit account icon and amber color for icon and amount', (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(800, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final debitAcc = const AccountModel(name: 'DB Euro', currency: 'EUR');
+      final creditAcc = const AccountModel(
+        name: 'MacBook Air',
+        currency: 'EUR',
+        icon: 'device-laptop',
+        isCredit: true,
+        totalCreditAmount: 1000.0,
+      );
+
+      final budget = MonthlyBudget(
+        monthId: '2026-10',
+        title: 'Жовтень 2026',
+        openingBalances: {'DB Euro': 3000.0},
+        transfers: [],
+        transactions: [
+          TransactionItem(
+            date: '2026-10-27',
+            category: 'Виплата за MacBook Air',
+            subcategory: 'MacBook Air',
+            account: 'DB Euro',
+            amount: -150.0,
+          ),
+        ],
+      );
+
+      final repo = MockCreditBudgetRepository(
+        budget: budget,
+        accounts: [debitAcc, creditAcc],
+      );
+
+      await tester.pumpWidget(LyhvarApp(repository: repo));
+      await tester.pumpAndSettle();
+
+      // Verify the transaction card displays with credit account icon 'device-laptop'
+      final appIconFinder = find.descendant(
+        of: find.byType(ListTile),
+        matching: find.byWidgetPredicate((w) => w is AppIcon && w.iconId == 'device-laptop'),
+      );
+      expect(appIconFinder, findsOneWidget);
+      final appIcon = tester.widget<AppIcon>(appIconFinder);
+      expect(appIcon.color, equals(const Color(0xFFF59E0B)));
+
+      // Verify the amount text is colored amber
+      final amountTextFinder = find.text('-150.00 €');
+      expect(amountTextFinder, findsOneWidget);
+      final amountText = tester.widget<Text>(amountTextFinder);
+      expect(amountText.style?.color, equals(const Color(0xFFF59E0B)));
+    });
+
+    testWidgets('Archiving and unarchiving accounts via top-right archive window', (WidgetTester tester) async {
+      final debitAcc = AccountModel(name: 'DB Euro', currency: 'EUR', isCredit: false);
+      final creditAcc = AccountModel(
+        name: 'MacBook M3',
+        currency: 'EUR',
+        isCredit: true,
+        totalCreditAmount: 1800.0,
+        monthlyPayment: 150.0,
+      );
+
+      final repo = MockCreditBudgetRepository(
+        budget: MonthlyBudget(
+          monthId: '2026-10',
+          title: 'Жовтень 2026',
+          openingBalances: {'DB Euro': 3000.0},
+          transfers: [],
+          transactions: [],
+        ),
+        accounts: [debitAcc, creditAcc],
+      );
+
+      await tester.pumpWidget(LyhvarApp(repository: repo));
+      await tester.pumpAndSettle();
+
+      // Open Accounts screen via Drawer
+      await tester.tap(find.byIcon(Icons.menu));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.account_balance_outlined));
+      await tester.pumpAndSettle();
+
+      // Both active accounts should be displayed
+      expect(find.text('DB Euro'), findsOneWidget);
+      expect(find.text('MacBook M3'), findsOneWidget);
+
+      // Tap top-right archive icon
+      expect(find.byIcon(Icons.inventory_2_outlined), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.inventory_2_outlined));
+      await tester.pumpAndSettle();
+
+      // Verify empty archive state
+      expect(find.text('Архівні рахунки'), findsOneWidget);
+      expect(find.text('Немає архівних рахунків'), findsOneWidget);
+
+      // Close archive dialog
+      await tester.tap(find.byIcon(Icons.close));
+      await tester.pumpAndSettle();
+
+      // Archive 'MacBook M3' (second card)
+      final archiveButtons = find.byIcon(Icons.archive_outlined);
+      expect(archiveButtons, findsNWidgets(2));
+      await tester.tap(archiveButtons.at(1));
+      await tester.pumpAndSettle();
+
+      // Confirm dialog appears
+      expect(find.text('Архівувати рахунок?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Архівувати'));
+      await tester.pumpAndSettle();
+
+      // MacBook M3 is now removed from active accounts list
+      expect(find.text('DB Euro'), findsOneWidget);
+      expect(find.text('MacBook M3'), findsNothing);
+
+      // Open archive dialog again
+      await tester.tap(find.byIcon(Icons.inventory_2_outlined));
+      await tester.pumpAndSettle();
+
+      // MacBook M3 is in the archive dialog
+      expect(find.text('Архівні рахунки'), findsOneWidget);
+      expect(find.text('MacBook M3'), findsOneWidget);
+
+      // Unarchive 'MacBook M3'
+      final unarchiveButton = find.byIcon(Icons.unarchive_outlined);
+      expect(unarchiveButton, findsOneWidget);
+      await tester.tap(unarchiveButton);
+      await tester.pumpAndSettle();
+
+      // Confirm unarchive dialog
+      expect(find.text('Розархівувати рахунок?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Розархівувати'));
+      await tester.pumpAndSettle();
+
+      // Archive is now empty again
+      expect(find.text('Немає архівних рахунків'), findsOneWidget);
+
+      // Close dialog
+      await tester.tap(find.byIcon(Icons.close));
+      await tester.pumpAndSettle();
+
+      // MacBook M3 is restored to active accounts
+      expect(find.text('DB Euro'), findsOneWidget);
+      expect(find.text('MacBook M3'), findsOneWidget);
+    });
   });
 }
+
 

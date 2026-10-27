@@ -53,7 +53,7 @@
   {
     "name": "Макбук",
     "currency": "EUR",
-    "icon": "credit-card",
+    "icon": "device_laptop",
     "color": "#F59E0B",
     "isCredit": true,
     "totalCreditAmount": 3200.0,

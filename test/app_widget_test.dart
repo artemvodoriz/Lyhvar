@@ -1066,7 +1066,7 @@ void main() {
     expect(find.text('Видалити запис?'), findsNothing);
   });
 
-  testWidgets('Delete account dialog shows centered title, no explanation text, and symmetrical buttons', (WidgetTester tester) async {
+  testWidgets('Archive account dialog shows centered title, no explanation text, and symmetrical buttons', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(800, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -1083,32 +1083,32 @@ void main() {
     await tester.tap(find.byIcon(Icons.account_balance_outlined));
     await tester.pumpAndSettle();
 
-    // Tap delete on first account
-    await tester.tap(find.byIcon(Icons.delete_outline).first);
+    // Tap archive on first account
+    await tester.tap(find.byIcon(Icons.archive_outlined).first);
     await tester.pumpAndSettle();
 
     // Verify dialog title is present
-    expect(find.text('Видалити рахунок?'), findsOneWidget);
+    expect(find.text('Архівувати рахунок?'), findsOneWidget);
     // Verify no explanation text or second line
     expect(find.textContaining('Рахунок буде видалено'), findsNothing);
     expect(find.textContaining('Ви дійсно бажаєте'), findsNothing);
 
     // Verify buttons
     final cancelBtnFinder = find.widgetWithText(ElevatedButton, 'Скасувати');
-    final deleteBtnFinder = find.widgetWithText(ElevatedButton, 'Видалити');
+    final archiveBtnFinder = find.widgetWithText(ElevatedButton, 'Архівувати');
     expect(cancelBtnFinder, findsOneWidget);
-    expect(deleteBtnFinder, findsOneWidget);
+    expect(archiveBtnFinder, findsOneWidget);
 
     final cancelBtn = tester.widget<ElevatedButton>(cancelBtnFinder);
-    final deleteBtn = tester.widget<ElevatedButton>(deleteBtnFinder);
+    final archiveBtn = tester.widget<ElevatedButton>(archiveBtnFinder);
     expect(cancelBtn.style?.backgroundColor?.resolve({}), const Color(0xFF334155));
-    expect(deleteBtn.style?.backgroundColor?.resolve({}), const Color(0xFFEF4444));
+    expect(archiveBtn.style?.backgroundColor?.resolve({}), const Color(0xFFF59E0B));
 
     // Cancel dismisses dialog
     await tester.tap(cancelBtnFinder);
     await tester.pumpAndSettle();
 
-    expect(find.text('Видалити рахунок?'), findsNothing);
+    expect(find.text('Архівувати рахунок?'), findsNothing);
   });
 
   testWidgets('Delete category dialog shows centered title, no explanation text, and symmetrical buttons', (WidgetTester tester) async {

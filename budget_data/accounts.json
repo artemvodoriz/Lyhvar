@@ -15,7 +15,8 @@
     "name": "Гаманець",
     "currency": "EUR",
     "icon": "wallet",
-    "color": "#38BDF8"
+    "color": "#10B981",
+    "isCash": true
   },
   {
     "name": "Vanda DB",
@@ -27,7 +28,8 @@
     "name": "PayPal",
     "currency": "EUR",
     "icon": "svg_paypal_2022",
-    "color": "#38BDF8"
+    "color": "#A78BFA",
+    "isPaymentSystem": true
   },
   {
     "name": "BTB USD",
@@ -39,12 +41,23 @@
     "name": "Скарбничка EUR",
     "currency": "EUR",
     "icon": "pig_money",
-    "color": "#38BDF8"
+    "color": "#10B981",
+    "isCash": true
   },
   {
     "name": "Bar USD",
     "currency": "USD",
     "icon": "currency_dollar",
     "color": "#38BDF8"
+  },
+  {
+    "name": "Макбук",
+    "currency": "EUR",
+    "icon": "credit-card",
+    "color": "#F59E0B",
+    "isCredit": true,
+    "totalCreditAmount": 3200.0,
+    "monthlyPayment": 126.06,
+    "initialPaidAmount": 1254.0
   }
 ]

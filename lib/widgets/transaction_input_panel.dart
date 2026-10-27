@@ -32,6 +32,9 @@ class TransactionInputPanel extends StatelessWidget {
   final ValueChanged<String> onKeyPress;
   final VoidCallback onDelete;
   final VoidCallback onClear;
+  final bool isCreditAccount;
+  final String paymentSourceAccount;
+  final VoidCallback? onPickPaymentSourceAccount;
   final VoidCallback onSubmit;
   final bool showSubmitButton;
 
@@ -57,6 +60,9 @@ class TransactionInputPanel extends StatelessWidget {
     required this.onDelete,
     required this.onClear,
     required this.onSubmit,
+    this.isCreditAccount = false,
+    this.paymentSourceAccount = '',
+    this.onPickPaymentSourceAccount,
     this.showSubmitButton = true,
   });
 
@@ -68,6 +74,19 @@ class TransactionInputPanel extends StatelessWidget {
   }
 
   Color _getAccountColor(String name) {
+    final acc = accounts.firstWhere(
+      (a) => a.name == name,
+      orElse: () => AccountModel(name: name, currency: 'EUR'),
+    );
+    if (acc.isCredit) {
+      return const Color(0xFFF59E0B);
+    }
+    if (acc.isPaymentSystem) {
+      return const Color(0xFFA78BFA);
+    }
+    if (acc.isCash) {
+      return const Color(0xFF10B981);
+    }
     return const Color(0xFF38BDF8);
   }
 
@@ -215,7 +234,26 @@ class TransactionInputPanel extends StatelessWidget {
                                         },
                                       ),
                                     ),
-                                    if (selectedAccount.isNotEmpty)
+                                    if (selectedAccount.isNotEmpty) ...[
+                                      if (isCreditAccount) ...[
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFF59E0B).withOpacity(0.2),
+                                            borderRadius: BorderRadius.circular(6),
+                                            border: Border.all(color: const Color(0xFFF59E0B).withOpacity(0.5)),
+                                          ),
+                                          child: Text(
+                                            'credit_badge'.tr(),
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.bold,
+                                              color: Color(0xFFF59E0B),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                      ],
                                       Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                         decoration: BoxDecoration(
@@ -230,6 +268,75 @@ class TransactionInputPanel extends StatelessWidget {
                                             color: _getAccountColor(selectedAccount),
                                           ),
                                         ),
+                                      ),
+                                    ] else
+                                      const Icon(Icons.chevron_right, size: 20, color: Colors.white38),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+
+                          if (isCreditAccount) ...[
+                            const Divider(color: Color(0xFF334155), height: 12),
+                            InkWell(
+                              onTap: onPickPaymentSourceAccount,
+                              borderRadius: BorderRadius.circular(8),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 4.5, horizontal: 8),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.account_balance_wallet_outlined,
+                                      size: 24,
+                                      color: Color(0xFF38BDF8),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            'source_account'.tr(),
+                                            style: const TextStyle(
+                                              fontSize: 11.5,
+                                              color: Colors.white54,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                          Text(
+                                            paymentSourceAccount.isNotEmpty
+                                                ? paymentSourceAccount
+                                                : 'select_account'.tr(),
+                                            style: TextStyle(
+                                              fontSize: 15,
+                                              fontWeight: paymentSourceAccount.isNotEmpty
+                                                  ? FontWeight.w600
+                                                  : FontWeight.bold,
+                                              color: paymentSourceAccount.isNotEmpty
+                                                  ? Colors.white
+                                                  : const Color(0xFFFBBF24),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    if (paymentSourceAccount.isNotEmpty)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF38BDF8).withOpacity(0.18),
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                        child: Text(
+                                          _getAccountCurrency(paymentSourceAccount),
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.bold,
+                                            color: Color(0xFF38BDF8),
+                                          ),
+                                        ),
                                       )
                                     else
                                       const Icon(Icons.chevron_right, size: 20, color: Colors.white38),
@@ -237,7 +344,7 @@ class TransactionInputPanel extends StatelessWidget {
                                 ),
                               ),
                             ),
-                          ),
+                          ],
 
                           const Divider(color: Color(0xFF334155), height: 12),
 
@@ -262,7 +369,7 @@ class TransactionInputPanel extends StatelessWidget {
                               );
                             },
                             child: InkWell(
-                              onTap: onPickCategory,
+                              onTap: isCreditAccount ? null : onPickCategory,
                               borderRadius: BorderRadius.circular(8),
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(vertical: 4.5, horizontal: 8),
@@ -345,7 +452,10 @@ class TransactionInputPanel extends StatelessWidget {
                                         ],
                                       ),
                                     ),
-                                    const Icon(Icons.chevron_right, size: 20, color: Colors.white38),
+                                    if (isCreditAccount)
+                                      const Icon(Icons.lock_outline, size: 18, color: Colors.white38)
+                                    else
+                                      const Icon(Icons.chevron_right, size: 20, color: Colors.white38),
                                   ],
                                 ),
                               ),
@@ -457,16 +567,18 @@ class TransactionInputPanel extends StatelessWidget {
                             borderRadius: BorderRadius.circular(12),
                             child: InkWell(
                               borderRadius: BorderRadius.circular(12),
-                              onTap: onPickCategory,
+                              onTap: isCreditAccount ? null : onPickCategory,
                               child: AnimatedBuilder(
                                 animation: blinkAnimation,
                                 builder: (context, _) {
                                   final t = highlightCategory ? blinkAnimation.value : 0.0;
-                                  final borderColor = selectedCategory.isNotEmpty
-                                      ? catColor.withOpacity(0.5)
-                                      : (t > 0.05
-                                          ? Color.lerp(const Color(0xFF334155), const Color(0xFFEF4444).withOpacity(0.85), t)!
-                                          : const Color(0xFF334155));
+                                  final borderColor = isCreditAccount
+                                      ? Colors.white12
+                                      : (selectedCategory.isNotEmpty
+                                          ? catColor.withOpacity(0.5)
+                                          : (t > 0.05
+                                              ? Color.lerp(const Color(0xFF334155), const Color(0xFFEF4444).withOpacity(0.85), t)!
+                                              : const Color(0xFF334155)));
                                   final bgColor = t > 0
                                       ? Color.lerp(Colors.transparent, const Color(0xFFEF4444).withOpacity(0.18), t)!
                                       : Colors.transparent;
@@ -482,16 +594,18 @@ class TransactionInputPanel extends StatelessWidget {
                                       ),
                                     ),
                                     child: Center(
-                                      child: AppIcon(
-                                        iconId: selectedCategory.isNotEmpty ? catIconId : null,
-                                        fallback: Icons.category_outlined,
-                                        size: 24,
-                                        color: selectedCategory.isNotEmpty
-                                            ? catColor
-                                            : (t > 0
-                                                ? Color.lerp(Colors.white54, const Color(0xFFF87171), t)!
-                                                : Colors.white54),
-                                      ),
+                                      child: isCreditAccount
+                                          ? const Icon(Icons.lock_outline, size: 22, color: Colors.white38)
+                                          : AppIcon(
+                                              iconId: selectedCategory.isNotEmpty ? catIconId : null,
+                                              fallback: Icons.category_outlined,
+                                              size: 24,
+                                              color: selectedCategory.isNotEmpty
+                                                  ? catColor
+                                                  : (t > 0
+                                                      ? Color.lerp(Colors.white54, const Color(0xFFF87171), t)!
+                                                      : Colors.white54),
+                                            ),
                                     ),
                                   );
                                 },

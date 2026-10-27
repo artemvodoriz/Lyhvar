@@ -80,6 +80,14 @@ class TransferInputPanel extends StatelessWidget {
   }
 
   Color _getAccountColor(String name) {
+    if (name.isEmpty || name == '-') return const Color(0xFF38BDF8);
+    final acc = accounts.firstWhere(
+      (a) => a.name == name,
+      orElse: () => AccountModel(name: name, currency: 'EUR'),
+    );
+    if (acc.isCredit) return const Color(0xFFF59E0B);
+    if (acc.isPaymentSystem) return const Color(0xFFA78BFA);
+    if (acc.isCash) return const Color(0xFF10B981);
     return const Color(0xFF38BDF8);
   }
 

@@ -73,6 +73,7 @@ abstract class IBudgetRepository {
     required String accountName,
     required double openingBalance,
   });
+  Future<double> getCreditPaidAmount(String creditAccountName);
   Future<List<CustomSvgIcon>> loadCustomIcons();
   Future<void> saveCustomIcons(List<CustomSvgIcon> icons);
   Future<String?> fetchSvgFromAddress(String address);

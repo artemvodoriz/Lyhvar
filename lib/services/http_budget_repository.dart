@@ -364,6 +364,16 @@ class HttpBudgetRepository implements IBudgetRepository {
   }
 
   @override
+  Future<double> getCreditPaidAmount(String creditAccountName) async {
+    final res = await http.get(Uri.parse(_url('/api/credit-paid?name=${Uri.encodeComponent(creditAccountName)}')));
+    if (res.statusCode == 200) {
+      final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+      return (data['paid'] as num?)?.toDouble() ?? 0.0;
+    }
+    return 0.0;
+  }
+
+  @override
   Future<List<CustomSvgIcon>> loadCustomIcons() async {
     final res = await http.get(Uri.parse(_url('/api/custom-icons')));
     if (res.statusCode == 200) {

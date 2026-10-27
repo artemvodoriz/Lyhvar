@@ -115,7 +115,9 @@ class BudgetRepository implements IBudgetRepository {
 
     await saveMonth(budget);
 
-    if (autoRegisterCategory) {
+    final isCreditPayment = transaction.category.trim().toLowerCase().startsWith('виплата за ') ||
+        transaction.category.trim().toLowerCase().startsWith('payment for ');
+    if (autoRegisterCategory && !isCreditPayment) {
       await registerCategory(
         category: transaction.category,
         subcategory: transaction.subcategory.isNotEmpty ? transaction.subcategory : null,
@@ -607,6 +609,34 @@ class BudgetRepository implements IBudgetRepository {
       transactions: budget.transactions,
     );
     await saveMonth(updatedBudget);
+  }
+
+  @override
+  Future<double> getCreditPaidAmount(String creditAccountName) async {
+    final months = await listAvailableMonths();
+    double totalPaid = 0.0;
+    for (final monthId in months) {
+      final budget = await loadMonth(monthId);
+      if (budget == null) continue;
+      for (final tx in budget.transactions) {
+        if (_isCreditPaymentFor(tx, creditAccountName)) {
+          totalPaid += tx.amount.abs();
+        }
+      }
+    }
+    return totalPaid;
+  }
+
+  bool _isCreditPaymentFor(TransactionItem tx, String creditAccountName) {
+    final cat = tx.category.trim();
+    final sub = tx.subcategory.trim();
+    final target = creditAccountName.trim().toLowerCase();
+    if (sub.isNotEmpty && sub.toLowerCase() == target) return true;
+    if (cat.toLowerCase() == 'виплата за $target' || cat.toLowerCase() == 'payment for $target') return true;
+    if (cat.toLowerCase().startsWith('виплата за ') || cat.toLowerCase().startsWith('payment for ')) {
+      return cat.toLowerCase().endsWith(target);
+    }
+    return false;
   }
 
   @override

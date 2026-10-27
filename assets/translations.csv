@@ -300,3 +300,36 @@ pick_folder_on_device,Обрати папку на пристрої,Pick folder 
 select_or_create_folder_desc,Оберіть папку на пристрої або створіть чисту за замовчуванням.,Select a folder on your device or create a default clean folder.
 category_transactions,Операції категорії,Category transactions
 records_count,"{count} записів","{count} records"
+credit_installment,Кредит,Credit
+standard_account,Звичайний,Standard
+account_type,Тип рахунку,Account Type
+account_subtype,Вид рахунку,Account Type
+account_type_card,Банк,Bank
+account_type_bank,Банк,Bank
+account_type_cash,Готівка,Cash
+account_type_payment_system,Платіжна система,Payment System
+total_credit_amount,Повна сума кредиту,Total credit amount
+monthly_payment_hint,Бажаний щомісячний платіж,Preferred monthly payment
+initial_paid_amount,"Вже сплачено раніше (необов'язково)","Already paid previously (optional)"
+remaining_short,Залишок,Remaining
+remaining_debt,Залишок боргу,Remaining debt
+payment_for_account,Виплата за {name},Payment for {name}
+source_account,Списати з рахунку,Deduct from account
+credit_badge,Кредит,Credit
+credit_paid_congrats,🎉 Кредит за «{name}» повністю виплачено!,🎉 Credit for "{name}" is fully paid off!
+archive_credit_account,Архівувати цей кредит,Archive this credit
+archived_badge,Архів,Archived
+credit_auto_category_hint,Категорія підставляється автоматично для виплат за кредитом,Category is set automatically for credit payments
+account_types_info_title,Типи рахунків,Account Types
+account_types_standard_group,Звичайні рахунки,Standard Accounts
+account_types_standard_subtitle,власні кошти,own funds
+account_types_credit_group,Кредитні рахунки,Credit Accounts
+account_types_credit_subtitle,"фінансові зобов'язання",financial obligations
+account_type_bank_desc,"Картки, розрахункові та ощадні рахунки у банках.","Cards, checking, and savings accounts in banks."
+account_type_cash_desc,"Паперові гроші та монети (у гаманці, сейфі тощо).","Paper currency and coins (in wallet, safe, etc.)."
+account_type_payment_system_desc,"Гаманці в онлайн-сервісах (PayPal, Payoneer, Klarna, Revolut, Wise тощо).","Wallets in online services (PayPal, Payoneer, Klarna, Revolut, Wise, etc.)."
+account_types_standard_note,Кошти на звичайних рахунках формують ваш поточний загальний капітал.,Funds in standard accounts make up your current total capital.
+account_type_credit_desc,"Кредити, розстрочки або позики з визначеною сумою боргу та щомісячним платежем.","Credits, installments, or loans with a set debt amount and monthly payment."
+account_types_credit_note,Переказ на кредитний рахунок вважається погашенням боргу та зменшує залишок заборгованості.,Transfers to a credit account act as debt repayment and reduce your remaining debt.
+got_it,Зрозуміло,Got it
+

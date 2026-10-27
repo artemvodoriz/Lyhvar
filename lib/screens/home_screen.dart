@@ -51,6 +51,10 @@ class _AccountDisplayItem {
   final String currency;
   final String? icon;
   final String? color;
+  final bool isCredit;
+  final bool isCash;
+  final bool isPaymentSystem;
+  final double? remainingDebt;
 
   _AccountDisplayItem({
     required this.name,
@@ -58,6 +62,10 @@ class _AccountDisplayItem {
     required this.currency,
     this.icon,
     this.color,
+    this.isCredit = false,
+    this.isCash = false,
+    this.isPaymentSystem = false,
+    this.remainingDebt,
   });
 }
 
@@ -113,6 +121,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   bool _txIsExpense = true;
   String _txAmountString = '0.00';
   String _txAccount = '';
+  String _paymentSourceAccount = '';
+  Map<String, double> _creditPaidAmounts = {};
   String _txCategory = '';
   String _txSubcategory = '';
   final TextEditingController _txNoteController = TextEditingController();
@@ -290,16 +300,28 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       final customIcons = await widget.repository.loadCustomIcons();
       IconCatalog.registerCustomIcons(customIcons);
 
+      final Map<String, double> creditPaid = {};
+      for (final acc in accounts) {
+        if (acc.isCredit) {
+          creditPaid[acc.name] = await widget.repository.getCreditPaidAmount(acc.name);
+        }
+      }
+
       if (mounted) {
         setState(() {
           _selectedMonthId = monthId;
           _currentBudget = budget;
           _userAccounts = accounts;
           _userCategories = categories;
+          _creditPaidAmounts = creditPaid;
           if ((_shellMode == AppShellMode.addExpense || _shellMode == AppShellMode.addIncome) &&
               _txAccount.isEmpty &&
               _userAccounts.isNotEmpty) {
-            _txAccount = _userAccounts.first.name;
+            final firstDebit = _userAccounts.firstWhere(
+              (a) => !a.isCredit && !a.isArchived,
+              orElse: () => _userAccounts.first,
+            );
+            _txAccount = firstDebit.name;
           }
           _isLoading = false;
           _animateVfdRoll = true;
@@ -572,7 +594,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       _shellMode = isExpense ? AppShellMode.addExpense : AppShellMode.addIncome;
       _txIsExpense = isExpense;
       _txAmountString = '0.00';
-      _txAccount = _userAccounts.isNotEmpty ? _userAccounts.first.name : '';
+      final defaultDebit = _userAccounts.firstWhere(
+        (a) => !a.isCredit && !a.isArchived,
+        orElse: () => _userAccounts.isNotEmpty ? _userAccounts.first : AccountModel(name: '', currency: 'EUR'),
+      );
+      _txAccount = defaultDebit.name;
+      _paymentSourceAccount = '';
       _txCategory = '';
       _txSubcategory = '';
       _txNoteController.clear();
@@ -588,6 +615,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   void _startEditTransaction(TransactionItem tx, int index) {
     _saveFeedOffsets();
+    AccountModel? creditAcc;
+    for (final acc in _userAccounts) {
+      if (acc.isCredit &&
+          (tx.category == 'Виплата за ${acc.name}' ||
+           tx.category == 'Payment for ${acc.name}' ||
+           tx.subcategory == acc.name)) {
+        creditAcc = acc;
+        break;
+      }
+    }
+
     setState(() {
       _returnShellMode = _shellMode;
       _shellMode = AppShellMode.editTransaction;
@@ -596,9 +634,19 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       _txAmountString = absAmount % 1 == 0
           ? absAmount.toInt().toString()
           : absAmount.toStringAsFixed(2);
-      _txAccount = tx.account;
-      _txCategory = tx.category;
-      _txSubcategory = tx.subcategory;
+
+      if (creditAcc != null) {
+        _txAccount = creditAcc.name;
+        _paymentSourceAccount = tx.account;
+        _txCategory = tx.category;
+        _txSubcategory = tx.subcategory;
+      } else {
+        _txAccount = tx.account;
+        _paymentSourceAccount = '';
+        _txCategory = tx.category;
+        _txSubcategory = tx.subcategory;
+      }
+
       _txNoteController.text = tx.note;
       _editingTx = tx;
       _editingTxIndex = index;
@@ -707,13 +755,33 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       return;
     }
 
+    final selectedAccModel = _userAccounts.firstWhere(
+      (a) => a.name == _txAccount,
+      orElse: () => AccountModel(name: _txAccount, currency: 'EUR'),
+    );
+    final isCredit = selectedAccModel.isCredit;
+
+    final actualAccount = isCredit
+        ? (_paymentSourceAccount.isNotEmpty
+            ? _paymentSourceAccount
+            : _userAccounts.firstWhere((a) => !a.isCredit && !a.isArchived, orElse: () => _userAccounts.first).name)
+        : _txAccount;
+
+    final actualCategory = isCredit
+        ? 'Виплата за ${selectedAccModel.name}'
+        : _txCategory;
+
+    final actualSubcategory = isCredit
+        ? selectedAccModel.name
+        : _txSubcategory;
+
     final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
     final targetMonthId = '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}';
     final tx = TransactionItem(
       date: dateStr,
-      category: _txCategory,
-      subcategory: _txSubcategory,
-      account: _txAccount,
+      category: actualCategory,
+      subcategory: actualSubcategory,
+      account: actualAccount,
       amount: _txIsExpense ? -amount.abs() : amount.abs(),
       note: _txNoteController.text.trim(),
     );
@@ -732,12 +800,38 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       );
     }
 
+    if (isCredit && !selectedAccModel.isArchived) {
+      final currentPaid = (selectedAccModel.initialPaidAmount ?? 0.0) +
+          (_creditPaidAmounts[selectedAccModel.name] ?? 0.0);
+      final newTotalPaid = currentPaid + amount;
+      final totalCredit = selectedAccModel.totalCreditAmount ?? 0.0;
+      if (totalCredit > 0 && newTotalPaid >= totalCredit) {
+        final updatedAccounts = _userAccounts.map((a) {
+          if (a.name == selectedAccModel.name) {
+            return a.copyWith(isArchived: true);
+          }
+          return a;
+        }).toList();
+        await widget.repository.saveAccounts(updatedAccounts);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('credit_paid_congrats'.tr(params: {'name': selectedAccModel.name})),
+              backgroundColor: const Color(0xFF10B981),
+              duration: const Duration(seconds: 4),
+            ),
+          );
+        }
+      }
+    }
+
     final targetMode = _returnShellMode;
     await _loadMonthData(_selectedMonthId);
     setState(() {
       _shellMode = targetMode;
       _returnShellMode = AppShellMode.home;
       _txAmountString = '0.00';
+      _paymentSourceAccount = '';
       _editingTx = null;
       _editingTxIndex = null;
       _animateVfdRoll = true;
@@ -1032,9 +1126,154 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 ),
                 const SizedBox(height: 12),
                 Flexible(
+                  child: Builder(
+                    builder: (context) {
+                      final availableAccounts = _userAccounts.where((a) => !a.isArchived).toList();
+                      return GridView.builder(
+                        shrinkWrap: true,
+                        itemCount: availableAccounts.length,
+                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 3,
+                          crossAxisSpacing: 8,
+                          mainAxisSpacing: 8,
+                          childAspectRatio: 2.1,
+                        ),
+                        itemBuilder: (context, index) {
+                          final acc = availableAccounts[index];
+                          final isSelected = _txAccount == acc.name;
+                          final isCredit = acc.isCredit;
+                          final accColor = isCredit
+                              ? const Color(0xFFF59E0B)
+                              : (acc.isPaymentSystem
+                                  ? const Color(0xFFA78BFA)
+                                  : (acc.isCash ? const Color(0xFF10B981) : const Color(0xFF38BDF8)));
+                          final accIconId = acc.icon != null && acc.icon!.isNotEmpty
+                              ? acc.icon!
+                              : IconCatalog.suggestIconForName(acc.name);
+
+                          return InkWell(
+                            onTap: () {
+                              _onSelectTxAccount(acc);
+                              Navigator.pop(ctx);
+                            },
+                            borderRadius: BorderRadius.circular(10),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: isSelected ? accColor.withOpacity(0.25) : const Color(0xFF0F172A),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: isSelected ? accColor : accColor.withOpacity(0.3),
+                                  width: isSelected ? 1.5 : 1,
+                                ),
+                              ),
+                              alignment: Alignment.center,
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  AppIcon(iconId: accIconId, size: 14, color: isSelected ? Colors.white : accColor),
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      acc.name,
+                                      textAlign: TextAlign.center,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                        fontSize: 12.0,
+                                        color: isSelected ? Colors.white : Colors.white70,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _onSelectTxAccount(AccountModel acc) {
+    setState(() {
+      _txAccount = acc.name;
+      if (acc.isCredit) {
+        _txIsExpense = true;
+        if (acc.monthlyPayment != null && acc.monthlyPayment! > 0) {
+          _txAmountString = acc.monthlyPayment!.toStringAsFixed(2);
+        }
+        _txCategory = 'Виплата за ${acc.name}';
+        _txSubcategory = acc.name;
+        if (_paymentSourceAccount.isEmpty || _paymentSourceAccount == acc.name) {
+          final firstDebit = _userAccounts.firstWhere(
+            (a) => !a.isCredit && !a.isArchived,
+            orElse: () => _userAccounts.first,
+          );
+          _paymentSourceAccount = firstDebit.name;
+        }
+      } else {
+        if (_txCategory.startsWith('Виплата за ') || _txCategory.startsWith('Payment for ')) {
+          _txCategory = '';
+          _txSubcategory = '';
+        }
+        _paymentSourceAccount = '';
+      }
+    });
+  }
+
+  void _showPaymentSourceAccountPicker() {
+    final debitAccounts = _userAccounts.where((a) => !a.isCredit && !a.isArchived).toList();
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF1E293B),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 14),
+                    decoration: BoxDecoration(
+                      color: Colors.white24,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Center(
+                      child: Text('source_account'.tr(), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white)),
+                    ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: IconButton(icon: const Icon(Icons.close, color: Colors.white70), onPressed: () => Navigator.pop(ctx)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Flexible(
                   child: GridView.builder(
                     shrinkWrap: true,
-                    itemCount: _userAccounts.length,
+                    itemCount: debitAccounts.length,
                     gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 3,
                       crossAxisSpacing: 8,
@@ -1042,16 +1281,18 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       childAspectRatio: 2.1,
                     ),
                     itemBuilder: (context, index) {
-                      final acc = _userAccounts[index];
-                      final isSelected = _txAccount == acc.name;
-                      const accColor = Color(0xFF38BDF8);
+                      final acc = debitAccounts[index];
+                      final isSelected = _paymentSourceAccount == acc.name;
+                      final accColor = acc.isPaymentSystem
+                          ? const Color(0xFFA78BFA)
+                          : (acc.isCash ? const Color(0xFF10B981) : const Color(0xFF38BDF8));
                       final accIconId = acc.icon != null && acc.icon!.isNotEmpty
                           ? acc.icon!
                           : IconCatalog.suggestIconForName(acc.name);
 
                       return InkWell(
                         onTap: () {
-                          setState(() => _txAccount = acc.name);
+                          setState(() => _paymentSourceAccount = acc.name);
                           Navigator.pop(ctx);
                         },
                         borderRadius: BorderRadius.circular(10),
@@ -1417,6 +1658,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   void _showTxCategoryPicker({CategoryModel? initialCategory}) {
+    if (_userAccounts.any((a) => a.name == _txAccount && a.isCredit)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('credit_auto_category_hint'.tr()),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -1828,8 +2078,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       ),
       builder: (ctx) {
         final availableAccounts = isFrom
-            ? _userAccounts
-            : _userAccounts.where((a) => a.name != _fromAccount).toList();
+            ? _userAccounts.where((a) => !a.isCredit && !a.isArchived).toList()
+            : _userAccounts.where((a) => a.name != _fromAccount && !a.isCredit && !a.isArchived).toList();
 
         return SafeArea(
           child: Padding(
@@ -1906,7 +2156,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     itemBuilder: (context, index) {
                       final acc = availableAccounts[index];
                       final isSelected = isFrom ? (_fromAccount == acc.name) : (_toAccount == acc.name);
-                      const accColor = Color(0xFF38BDF8);
+                      final accColor = acc.isPaymentSystem
+                          ? const Color(0xFFA78BFA)
+                          : (acc.isCash ? const Color(0xFF10B981) : const Color(0xFF38BDF8));
                       final accIconId = acc.icon != null && acc.icon!.isNotEmpty
                           ? acc.icon!
                           : IconCatalog.suggestIconForName(acc.name);
@@ -2360,6 +2612,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final accountBalances = _getOrderedAccountBalances(budget);
     double totalEur = 0.0;
     for (final acc in accountBalances) {
+      if (acc.isCredit) continue;
       if (acc.currency != 'USD') {
         totalEur += acc.balance;
       }
@@ -2526,6 +2779,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       case AppShellMode.addExpense:
       case AppShellMode.addIncome:
       case AppShellMode.editTransaction:
+        final isCreditAcc = _userAccounts.any((a) => a.name == _txAccount && a.isCredit);
         return TransactionInputPanel(
           key: const ValueKey('tx_input_panel'),
           isExpense: _txIsExpense,
@@ -2540,6 +2794,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           blinkAnimation: _blinkAnimation,
           accounts: _userAccounts,
           categories: _userCategories,
+          isCreditAccount: isCreditAcc,
+          paymentSourceAccount: _paymentSourceAccount,
+          onPickPaymentSourceAccount: _showPaymentSourceAccountPicker,
           onPickAccount: _showTxAccountPicker,
           onPickCategory: _showTxCategoryPicker,
           onAddNote: _showTxNoteDialog,
@@ -2619,6 +2876,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     bool hasUsd = false;
 
     for (final acc in accountBalances) {
+      if (acc.isCredit) continue;
       if (acc.currency == 'USD') {
         totalUsd += acc.balance;
         hasUsd = true;
@@ -2670,7 +2928,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       ),
                       itemBuilder: (context, index) {
                         final acc = displayedAccounts[index];
-                        const accColor = Color(0xFF38BDF8);
+                        final isCredit = acc.isCredit;
+                        final accColor = isCredit
+                            ? const Color(0xFFF59E0B)
+                            : (acc.isPaymentSystem
+                                ? const Color(0xFFA78BFA)
+                                : (acc.isCash ? const Color(0xFF10B981) : const Color(0xFF38BDF8)));
                         final accIconId = acc.icon != null && acc.icon!.isNotEmpty
                             ? acc.icon!
                             : IconCatalog.suggestIconForName(acc.name);
@@ -2730,16 +2993,18 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                           fit: BoxFit.scaleDown,
                                           alignment: Alignment.centerLeft,
                                           child: Text(
-                                            '${acc.balance.toStringAsFixed(2)} $curr',
+                                            isCredit
+                                                ? '${(acc.remainingDebt ?? acc.balance).toStringAsFixed(2)} $curr'
+                                                : '${acc.balance.toStringAsFixed(2)} $curr',
                                             maxLines: 1,
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               fontSize: 14,
                                               fontWeight: FontWeight.bold,
                                               color: accColor,
                                               height: 1.15,
                                               shadows: [
-                                                Shadow(color: Color(0x9938BDF8), blurRadius: 4.0),
-                                                Shadow(color: Color(0x4038BDF8), blurRadius: 8.0),
+                                                Shadow(color: accColor.withOpacity(0.6), blurRadius: 4.0),
+                                                Shadow(color: accColor.withOpacity(0.25), blurRadius: 8.0),
                                               ],
                                             ),
                                           ),
@@ -3035,23 +3300,52 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final addedNames = <String>{};
 
     for (final acc in _userAccounts) {
-      final bal = closing[acc.name] ?? 0.0;
-      list.add(_AccountDisplayItem(
-        name: acc.name,
-        balance: bal,
-        currency: acc.currency,
-        icon: acc.icon,
-        color: acc.color,
-      ));
+      if (acc.isArchived) continue;
+      if (acc.isCredit) {
+        final paidFromMonths = _creditPaidAmounts[acc.name] ?? 0.0;
+        final totalPaid = (acc.initialPaidAmount ?? 0.0) + paidFromMonths;
+        final remainingDebt = (acc.totalCreditAmount ?? 0.0) - totalPaid;
+        list.add(_AccountDisplayItem(
+          name: acc.name,
+          balance: remainingDebt,
+          currency: acc.currency,
+          icon: acc.icon,
+          color: acc.color,
+          isCredit: true,
+          remainingDebt: remainingDebt > 0 ? remainingDebt : 0.0,
+        ));
+      } else {
+        final bal = closing[acc.name] ?? 0.0;
+        list.add(_AccountDisplayItem(
+          name: acc.name,
+          balance: bal,
+          currency: acc.currency,
+          icon: acc.icon,
+          color: acc.color,
+          isCredit: false,
+          isCash: acc.isCash,
+          isPaymentSystem: acc.isPaymentSystem,
+        ));
+      }
       addedNames.add(acc.name);
     }
 
     for (final entry in closing.entries) {
       if (!addedNames.contains(entry.key)) {
+        final lower = entry.key.toLowerCase();
+        final isPayment = lower.contains('paypal') ||
+            lower.contains('klarna') ||
+            lower.contains('payoneer') ||
+            lower.contains('пейпел') ||
+            lower.contains('пайонір');
+        final isCash = !isPayment && (lower.contains('готівка') || lower == 'гаманець' || lower.contains('cash'));
         list.add(_AccountDisplayItem(
           name: entry.key,
           balance: entry.value,
           currency: entry.key.contains('USD') ? 'USD' : 'EUR',
+          isCredit: false,
+          isCash: isCash,
+          isPaymentSystem: isPayment,
         ));
       }
     }
@@ -3062,9 +3356,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final items = <_FeedItem>[];
 
     if (_selectedAccountFilter != null) {
+      final isCreditFilter = _userAccounts.any((a) => a.name == _selectedAccountFilter && a.isCredit);
       for (int i = budget.transactions.length - 1; i >= 0; i--) {
         final tx = budget.transactions[i];
-        if (tx.account == _selectedAccountFilter) {
+        final matchesCredit = isCreditFilter &&
+            (tx.category == 'Виплата за $_selectedAccountFilter' ||
+             tx.category == 'Payment for $_selectedAccountFilter' ||
+             tx.subcategory == _selectedAccountFilter);
+        if (tx.account == _selectedAccountFilter || matchesCredit) {
           items.add(_TransactionFeedItem(tx, i));
         }
       }
@@ -3264,12 +3563,20 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       orElse: () => AccountModel(name: tr.toAccount, currency: tr.currency),
     );
 
-    const fromColor = Color(0xFF38BDF8);
+    final fromColor = fromAcc.isCredit
+        ? const Color(0xFFF59E0B)
+        : (fromAcc.isPaymentSystem
+            ? const Color(0xFFA78BFA)
+            : (fromAcc.isCash ? const Color(0xFF10B981) : const Color(0xFF38BDF8)));
     final fromIconId = fromAcc.icon != null && fromAcc.icon!.isNotEmpty
         ? fromAcc.icon!
         : IconCatalog.suggestIconForName(fromAcc.name);
 
-    const toColor = Color(0xFF38BDF8);
+    final toColor = toAcc.isCredit
+        ? const Color(0xFFF59E0B)
+        : (toAcc.isPaymentSystem
+            ? const Color(0xFFA78BFA)
+            : (toAcc.isCash ? const Color(0xFF10B981) : const Color(0xFF38BDF8)));
     final toIconId = toAcc.icon != null && toAcc.icon!.isNotEmpty
         ? toAcc.icon!
         : IconCatalog.suggestIconForName(toAcc.name);
@@ -3490,7 +3797,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           final accIconId = accModel?.icon != null && accModel!.icon!.isNotEmpty
               ? accModel.icon!
               : IconCatalog.suggestIconForName(_selectedAccountFilter!);
-          const accColor = Color(0xFF38BDF8);
+          final accColor = (accModel?.isCredit ?? false)
+              ? const Color(0xFFF59E0B)
+              : ((accModel?.isPaymentSystem ?? false)
+                  ? const Color(0xFFA78BFA)
+                  : ((accModel?.isCash ?? false) ? const Color(0xFF10B981) : const Color(0xFF38BDF8)));
 
           titleWidget = Row(
             mainAxisSize: MainAxisSize.min,

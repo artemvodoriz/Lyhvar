@@ -240,6 +240,11 @@ void main() async {
         await repository.deleteAccount(data['name'] as String);
         request.response.headers.contentType = ContentType.json;
         request.response.write(jsonEncode({'success': true}));
+      } else if (path == '/api/credit-paid' && request.method == 'GET') {
+        final name = request.uri.queryParameters['name'] ?? '';
+        final paid = await repository.getCreditPaidAmount(name);
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode({'paid': paid}));
       } else if (path == '/api/refactor-account' && request.method == 'POST') {
         final body = await utf8.decodeStream(request);
         final data = jsonDecode(body) as Map<String, dynamic>;

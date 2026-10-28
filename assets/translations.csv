@@ -5,6 +5,7 @@ section_main,Головне,Main
 menu_accounts,Рахунки,Accounts
 menu_categories,Категорії,Categories
 menu_charts,Графіки,Charts
+menu_export,Експорт даних,Export Data
 section_settings,Налаштування,Settings
 menu_select_folder,Обрати папку даних,Select Data Folder
 menu_refresh_data,Оновити дані,Refresh Data
@@ -340,4 +341,24 @@ unarchive_account_confirm,Розархівувати рахунок?,Unarchive a
 account_unarchived,Рахунок «{name}» розархівовано,Account "{name}" unarchived
 archived_accounts,Архівні рахунки,Archived Accounts
 no_archived_accounts,Немає архівних рахунків,No archived accounts
+export_screen_title,Експорт даних,Export Data
+export_period_section,ЗВІТНИЙ ПЕРІОД,REPORTING PERIOD
+export_period_start,Початковий місяць,Start Month
+export_period_end,Кінцевий місяць,End Month
+export_presets_section,ШВИДКИЙ ВИБІР,QUICK PRESETS
+export_preset_current_month,Поточний місяць,Current Month
+export_preset_last_3_months,Останні 3 місяці,Last 3 Months
+export_preset_this_year,Цей рік,This Year
+export_preset_all_time,Весь час,All Time
+export_preview_section,ПАРАМЕТРИ ЗВІТУ,REPORT PARAMETERS
+export_badge_months,місяців,months
+export_badge_operations,операцій,operations
+export_badge_accounts,рахунків,accounts
+export_action_button,Експортувати в Excel,Export to Excel
+export_generating,Генерація Excel-звіту...,Generating Excel report...
+export_success,Файл успішно експортовано,File exported successfully
+export_failed,Помилка експорту,Export failed
+export_no_data,Немає даних за обраний період,No data for selected period
+export_file_default_name,Експорт_Бюджет,Budget_Export
+export_save_dialog_title,Зберегти Excel-звіт,Save Excel Report
 

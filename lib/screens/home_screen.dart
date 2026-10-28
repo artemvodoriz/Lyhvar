@@ -26,6 +26,7 @@ import '../widgets/sentence_capitalization_formatter.dart';
 import 'accounts_screen.dart';
 import 'categories_screen.dart';
 import 'charts_screen.dart';
+import 'export_screen.dart';
 import 'settings_dialog.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../services/mobile_budget_init.dart';
@@ -4139,6 +4140,23 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         ),
                       );
                       _loadMonthData(_selectedMonthId);
+                    },
+                  ),
+                  _buildDrawerItem(
+                    icon: Icons.table_view_outlined,
+                    iconColor: const Color(0xFF10B981),
+                    title: 'menu_export'.tr(),
+                    onTap: () async {
+                      Navigator.pop(context);
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (ctx) => ExportScreen(
+                            repository: widget.repository,
+                            currentMonthId: _selectedMonthId,
+                          ),
+                        ),
+                      );
                     },
                   ),
 

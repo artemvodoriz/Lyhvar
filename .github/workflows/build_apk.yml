@@ -1,9 +1,10 @@
 name: Build Android APK
 
 on:
-  push:
-    branches:
-      - main
+  # Temporarily disabled automatic build on push
+  # push:
+  #   branches:
+  #     - main
   workflow_dispatch:
 
 jobs:

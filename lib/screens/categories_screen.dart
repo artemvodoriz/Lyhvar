@@ -12,6 +12,7 @@ import '../widgets/dialog_editable_icon.dart';
 import '../widgets/vfd_display.dart';
 import '../widgets/button_dot_grid.dart';
 import '../widgets/sentence_capitalization_formatter.dart';
+import '../widgets/fading_edges_wrapper.dart';
 import '../services/app_haptics.dart';
 
 /// Screen for managing categories, subcategories, custom icons, color palettes, and refactoring history.
@@ -35,18 +36,23 @@ class CategoriesScreen extends StatefulWidget {
 
 class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerProviderStateMixin {
   late final TabController _tabController;
+  late final ScrollController _scrollController;
   List<CategoryModel> _categories = [];
   bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
+    _scrollController = ScrollController();
     _tabController = TabController(length: 2, vsync: this);
     _tabController.addListener(() {
       if (mounted) {
         setState(() {});
         if (!_tabController.indexIsChanging) {
           widget.onTabChanged?.call(_tabController.index == 1);
+          if (_scrollController.hasClients) {
+            _scrollController.jumpTo(0.0);
+          }
         }
       }
     });
@@ -61,6 +67,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
   @override
   void dispose() {
     widget.onTabChanged?.call(false);
+    _scrollController.dispose();
     _tabController.dispose();
     super.dispose();
   }
@@ -911,58 +918,61 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
 
   Widget _buildTabBarWidget(int expenseCount, int incomeCount) {
     return Container(
-      margin: EdgeInsets.fromLTRB(16, widget.isEmbedded ? 8 : 0, 16, 8),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0F172A),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white12),
-      ),
-      child: TabBar(
-        controller: _tabController,
-        onTap: (index) {
-          widget.onTabChanged?.call(index == 1);
-        },
-        indicatorSize: TabBarIndicatorSize.tab,
-        dividerColor: Colors.transparent,
-        indicator: BoxDecoration(
-          color: _tabController.index == 0
-              ? const Color(0xFFEF4444).withOpacity(0.18)
-              : const Color(0xFF10B981).withOpacity(0.18),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: _tabController.index == 0
-                ? const Color(0xFFEF4444)
-                : const Color(0xFF10B981),
-            width: 1.5,
-          ),
+      color: const Color(0xFF171A24),
+      padding: EdgeInsets.fromLTRB(16, widget.isEmbedded ? 8 : 0, 16, 8),
+      child: Container(
+        decoration: BoxDecoration(
+          color: const Color(0xFF0F172A),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.white12),
         ),
-        labelColor: Colors.white,
-        unselectedLabelColor: Colors.white60,
-        labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-        tabs: [
-          Tab(
-            height: 38,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.south_east, size: 15, color: Color(0xFFEF4444)),
-                const SizedBox(width: 8),
-                Text('${'expenses'.tr()} ($expenseCount)'),
-              ],
+        child: TabBar(
+          controller: _tabController,
+          onTap: (index) {
+            widget.onTabChanged?.call(index == 1);
+          },
+          indicatorSize: TabBarIndicatorSize.tab,
+          dividerColor: Colors.transparent,
+          indicator: BoxDecoration(
+            color: _tabController.index == 0
+                ? const Color(0xFFEF4444).withOpacity(0.18)
+                : const Color(0xFF10B981).withOpacity(0.18),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: _tabController.index == 0
+                  ? const Color(0xFFEF4444)
+                  : const Color(0xFF10B981),
+              width: 1.5,
             ),
           ),
-          Tab(
-            height: 38,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.north_east, size: 15, color: Color(0xFF10B981)),
-                const SizedBox(width: 8),
-                Text('${'incomes'.tr()} ($incomeCount)'),
-              ],
+          labelColor: Colors.white,
+          unselectedLabelColor: Colors.white60,
+          labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+          tabs: [
+            Tab(
+              height: 38,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.south_east, size: 15, color: Color(0xFFEF4444)),
+                  const SizedBox(width: 8),
+                  Text('${'expenses'.tr()} ($expenseCount)'),
+                ],
+              ),
             ),
-          ),
-        ],
+            Tab(
+              height: 38,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.north_east, size: 15, color: Color(0xFF10B981)),
+                  const SizedBox(width: 8),
+                  Text('${'incomes'.tr()} ($incomeCount)'),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -981,16 +991,22 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
       );
     }
 
-    return ReorderableListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      itemCount: _currentTabCategories.length,
-      onReorder: _onReorder,
-      buildDefaultDragHandles: false,
-      proxyDecorator: _proxyDecorator,
-      itemBuilder: (context, index) {
-        final cat = _currentTabCategories[index];
-        return _buildCategoryCard(cat, index, isReorderable: true);
-      },
+    return FadingEdgesWrapper(
+      scrollController: _scrollController,
+      minHeight: 20.0,
+      maxHeight: 64.0,
+      child: ReorderableListView.builder(
+        scrollController: _scrollController,
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        itemCount: _currentTabCategories.length,
+        onReorder: _onReorder,
+        buildDefaultDragHandles: false,
+        proxyDecorator: _proxyDecorator,
+        itemBuilder: (context, index) {
+          final cat = _currentTabCategories[index];
+          return _buildCategoryCard(cat, index, isReorderable: true);
+        },
+      ),
     );
   }
 
@@ -1003,34 +1019,63 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
         final incomeCount = _categories.where((c) => c.isIncome).length;
 
         if (widget.isEmbedded) {
+          const double tabBarHeight = 56.0;
           return Material(
-            color: Colors.transparent,
-            child: Column(
+            color: const Color(0xFF171A24),
+            child: Stack(
+              clipBehavior: Clip.none,
               children: [
-                _buildTabBarWidget(expenseCount, incomeCount),
-                Expanded(child: _buildBody()),
+                Positioned(
+                  top: tabBarHeight - 2.0,
+                  left: 0,
+                  right: 0,
+                  bottom: -2.0,
+                  child: _buildBody(),
+                ),
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  height: tabBarHeight,
+                  child: _buildTabBarWidget(expenseCount, incomeCount),
+                ),
               ],
             ),
           );
         }
 
-        return MetalBackground(
-          child: Scaffold(
-            backgroundColor: Colors.transparent,
-            appBar: AppBar(
-              title: Text('menu_categories'.tr()),
-              centerTitle: true,
-              bottom: PreferredSize(
-                preferredSize: const Size.fromHeight(50),
-                child: _buildTabBarWidget(expenseCount, incomeCount),
-              ),
+        return Scaffold(
+          backgroundColor: const Color(0xFF171A24),
+          appBar: AppBar(
+            title: Text('menu_categories'.tr()),
+            centerTitle: true,
+            backgroundColor: const Color(0xFF171A24),
+            scrolledUnderElevation: 0,
+            bottom: PreferredSize(
+              preferredSize: const Size.fromHeight(56),
+              child: _buildTabBarWidget(expenseCount, incomeCount),
             ),
-            body: _buildBody(),
-          bottomNavigationBar: SafeArea(
-            child: Container(
-              height: 76,
-              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
-              child: SizedBox(
+          ),
+          body: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned(
+                top: -2.0,
+                left: 0,
+                right: 0,
+                bottom: -2.0,
+                child: _buildBody(),
+              ),
+            ],
+          ),
+          bottomNavigationBar: Container(
+            color: const Color(0xFF171A24),
+            child: SafeArea(
+              top: false,
+              child: Container(
+                height: 76,
+                padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
+                child: SizedBox(
                 width: double.infinity,
                 height: 56,
                 child: Builder(

@@ -23,6 +23,7 @@ import '../widgets/dialog_editable_icon.dart';
 import '../widgets/vfd_display.dart';
 import '../widgets/button_dot_grid.dart';
 import '../widgets/sentence_capitalization_formatter.dart';
+import '../widgets/fading_edges_wrapper.dart';
 import 'accounts_screen.dart';
 import 'categories_screen.dart';
 import 'charts_screen.dart';
@@ -3090,33 +3091,55 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         // 12px bottom spacing before filter tabs
         const SizedBox(height: 12),
 
-        // Universal folder tabs bar (All, Expense, Income, Transfer)
-        _buildFilterTabBar(),
-
-        // Transactions & transfers feed flush with tabs baseline
+        // Universal folder tabs bar and feed with 2px overlap into tabs baseline & bottom bar
         Expanded(
-          child: feedItems.isEmpty
-              ? Center(child: Text('no_transactions_filter'.tr(), style: const TextStyle(color: Colors.white54)))
-              : _FeedWithFadingEdges(
-                  scrollController: _feedScrollController,
-                  minHeight: 20.0,
-                  maxHeight: 64.0,
-                  child: ListView.builder(
-                    key: const PageStorageKey('home_feed_list_key'),
-                    controller: _feedScrollController,
-                    padding: const EdgeInsets.fromLTRB(16.0, 18.0, 16.0, 14.0),
-                    itemCount: feedItems.length,
-                    itemBuilder: (context, index) {
-                      final item = feedItems[index];
-                      if (item is _TransactionFeedItem) {
-                        return _buildTransactionCard(item.transaction, item.index);
-                      } else if (item is _TransferFeedItem) {
-                        return _buildTransferCard(item.transfer, item.index);
-                      }
-                      return const SizedBox.shrink();
-                    },
-                  ),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              // Transactions & transfers feed flush with tabs baseline,
+              // extending 2px up under the tabs and 2px down under the bottom buttons bar
+              Positioned(
+                top: 42.0 - 2.0,
+                left: 0,
+                right: 0,
+                bottom: -2.0,
+                child: feedItems.isEmpty
+                    ? Center(child: Text('no_transactions_filter'.tr(), style: const TextStyle(color: Colors.white54)))
+                    : _FeedWithFadingEdges(
+                        scrollController: _feedScrollController,
+                        minHeight: 20.0,
+                        maxHeight: 64.0,
+                        child: ListView.builder(
+                          key: const PageStorageKey('home_feed_list_key'),
+                          controller: _feedScrollController,
+                          padding: const EdgeInsets.fromLTRB(16.0, 18.0, 16.0, 14.0),
+                          itemCount: feedItems.length,
+                          itemBuilder: (context, index) {
+                            final item = feedItems[index];
+                            if (item is _TransactionFeedItem) {
+                              return _buildTransactionCard(item.transaction, item.index);
+                            } else if (item is _TransferFeedItem) {
+                              return _buildTransferCard(item.transfer, item.index);
+                            }
+                            return const SizedBox.shrink();
+                          },
+                        ),
+                      ),
+              ),
+
+              // Universal folder tabs bar (All, Expense, Income, Transfer) rendered on top
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 42.0,
+                child: Container(
+                  color: const Color(0xFF171A24),
+                  child: _buildFilterTabBar(),
                 ),
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -3128,6 +3151,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
     return Container(
       key: const ValueKey('full_transactions_view'),
+      color: const Color(0xFF171A24),
       child: feedItems.isEmpty
           ? Center(
               child: Text(
@@ -3135,25 +3159,36 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 style: const TextStyle(color: Colors.white54, fontSize: 15),
               ),
             )
-          : _FeedWithFadingEdges(
-              scrollController: _fullFeedScrollController,
-              minHeight: 20.0,
-              maxHeight: 64.0,
-              child: ListView.builder(
-                key: const PageStorageKey('full_feed_list_key'),
-                controller: _fullFeedScrollController,
-                padding: const EdgeInsets.fromLTRB(16.0, 18.0, 16.0, 16.0),
-                itemCount: feedItems.length,
-                itemBuilder: (context, index) {
-                  final item = feedItems[index];
-                  if (item is _TransactionFeedItem) {
-                    return _buildTransactionCard(item.transaction, item.index);
-                  } else if (item is _TransferFeedItem) {
-                    return _buildTransferCard(item.transfer, item.index);
-                  }
-                  return const SizedBox.shrink();
-                },
-              ),
+          : Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned(
+                  top: -2.0,
+                  left: 0,
+                  right: 0,
+                  bottom: -2.0,
+                  child: _FeedWithFadingEdges(
+                    scrollController: _fullFeedScrollController,
+                    minHeight: 20.0,
+                    maxHeight: 64.0,
+                    child: ListView.builder(
+                      key: const PageStorageKey('full_feed_list_key'),
+                      controller: _fullFeedScrollController,
+                      padding: const EdgeInsets.fromLTRB(16.0, 18.0, 16.0, 16.0),
+                      itemCount: feedItems.length,
+                      itemBuilder: (context, index) {
+                        final item = feedItems[index];
+                        if (item is _TransactionFeedItem) {
+                          return _buildTransactionCard(item.transaction, item.index);
+                        } else if (item is _TransferFeedItem) {
+                          return _buildTransferCard(item.transfer, item.index);
+                        }
+                        return const SizedBox.shrink();
+                      },
+                    ),
+                  ),
+                ),
+              ],
             ),
     );
   }
@@ -3936,6 +3971,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
         return AppBar(
           centerTitle: true,
+          scrolledUnderElevation: 0,
           leading: IconButton(
             key: const ValueKey('full_transactions_back_button'),
             icon: const Icon(Icons.arrow_back),
@@ -4377,11 +4413,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   ),
         bottomNavigationBar: (_isLoading || _initErrorMessage != null || budget == null)
             ? null
-            : SafeArea(
-                child: Container(
-                  height: 76,
-                  padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 10.0),
-                  child: _buildPersistentBottomBar(),
+            : Container(
+                color: const Color(0xFF171A24),
+                child: SafeArea(
+                  top: false,
+                  child: Container(
+                    height: 76,
+                    padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 10.0),
+                    child: _buildPersistentBottomBar(),
+                  ),
                 ),
               ),
         ),
@@ -5273,7 +5313,7 @@ class _FolderTabsPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final double w = size.width;
-    final double h = size.height - 0.5;
+    final double h = size.height;
     final int count = tabColors.length;
     final double tabWidth = (w - (count - 1) * gap) / count;
 
@@ -5394,150 +5434,7 @@ class _FolderTabsPainter extends CustomPainter {
   }
 }
 
-/// A wrapper around the scrollable feed that renders smooth non-blocking fade gradients
-/// at the top and bottom edges with dynamic height expansion (20px to 64px) synchronized with scroll.
-class _FeedWithFadingEdges extends StatefulWidget {
-  final Widget child;
-  final ScrollController scrollController;
-  final double minHeight;
-  final double maxHeight;
-  final double scrollRange;
+/// Backward-compatible alias for the shared [FadingEdgesWrapper].
+typedef _FeedWithFadingEdges = FadingEdgesWrapper;
 
-  const _FeedWithFadingEdges({
-    Key? key,
-    required this.child,
-    required this.scrollController,
-    this.minHeight = 20.0,
-    this.maxHeight = 64.0,
-    this.scrollRange = 64.0,
-  }) : super(key: key);
-
-  @override
-  State<_FeedWithFadingEdges> createState() => _FeedWithFadingEdgesState();
-}
-
-class _FeedWithFadingEdgesState extends State<_FeedWithFadingEdges> {
-  late final ValueNotifier<double> _topHeight;
-  late final ValueNotifier<double> _bottomHeight;
-
-  @override
-  void initState() {
-    super.initState();
-    _topHeight = ValueNotifier<double>(widget.minHeight);
-    _bottomHeight = ValueNotifier<double>(widget.maxHeight);
-    widget.scrollController.addListener(_updateMetrics);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _updateMetrics());
-  }
-
-  @override
-  void didUpdateWidget(covariant _FeedWithFadingEdges oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.scrollController != widget.scrollController) {
-      oldWidget.scrollController.removeListener(_updateMetrics);
-      widget.scrollController.addListener(_updateMetrics);
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _updateMetrics());
-  }
-
-  @override
-  void dispose() {
-    widget.scrollController.removeListener(_updateMetrics);
-    _topHeight.dispose();
-    _bottomHeight.dispose();
-    super.dispose();
-  }
-
-  void _updateMetrics() {
-    if (!mounted || !widget.scrollController.hasClients) return;
-    final pos = widget.scrollController.position;
-    final maxScroll = pos.maxScrollExtent;
-    final offset = pos.pixels;
-
-    double topH = widget.minHeight;
-    double bottomH = widget.maxHeight;
-
-    if (maxScroll > 0) {
-      final effectiveRange = maxScroll < widget.scrollRange ? maxScroll : widget.scrollRange;
-
-      // Top height: 20px at top, expanding smoothly up to 64px as user scrolls down
-      final double tTop = (offset / effectiveRange).clamp(0.0, 1.0);
-      topH = widget.minHeight + (widget.maxHeight - widget.minHeight) * tTop;
-
-      // Bottom height: 64px away from bottom, shrinking smoothly to 20px at the very bottom
-      final double remaining = maxScroll - offset;
-      final double tBottom = (remaining / effectiveRange).clamp(0.0, 1.0);
-      bottomH = widget.minHeight + (widget.maxHeight - widget.minHeight) * tBottom;
-    } else {
-      topH = widget.minHeight;
-      bottomH = widget.minHeight;
-    }
-
-    if ((_topHeight.value - topH).abs() > 0.1) {
-      _topHeight.value = topH;
-    }
-    if ((_bottomHeight.value - bottomH).abs() > 0.1) {
-      _bottomHeight.value = bottomH;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return NotificationListener<ScrollNotification>(
-      onNotification: (notification) {
-        if (notification.metrics.axis == Axis.vertical) {
-          _updateMetrics();
-        }
-        return false;
-      },
-      // Fade the list content itself via an alpha mask (instead of painting solid-color
-      // overlays), so the textured MetalBackground stays visible through the faded edges.
-      child: AnimatedBuilder(
-        animation: Listenable.merge([_topHeight, _bottomHeight]),
-        child: widget.child,
-        builder: (context, child) {
-          return ShaderMask(
-            blendMode: BlendMode.dstIn,
-            shaderCallback: (bounds) => _buildEdgeMask(bounds),
-            child: child,
-          );
-        },
-      ),
-    );
-  }
-
-  /// Vertical alpha mask: transparent at the very edges, fully opaque in the middle.
-  /// Opacity curve matches the previous overlay (0 -> 0.3 -> 0.75 -> 1).
-  Shader _buildEdgeMask(Rect bounds) {
-    final h = bounds.height;
-    if (h <= 0) {
-      return const LinearGradient(colors: [Colors.white, Colors.white]).createShader(bounds);
-    }
-    final top = (_topHeight.value / h).clamp(0.0, 0.5);
-    final bottom = (_bottomHeight.value / h).clamp(0.0, 0.5);
-    return LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: const [
-        Color(0x00FFFFFF),
-        Color(0x4DFFFFFF),
-        Color(0xBFFFFFFF),
-        Color(0xFFFFFFFF),
-        Color(0xFFFFFFFF),
-        Color(0xBFFFFFFF),
-        Color(0x4DFFFFFF),
-        Color(0x00FFFFFF),
-      ],
-      stops: [
-        0.0,
-        top * 0.35,
-        top * 0.75,
-        top,
-        1.0 - bottom,
-        1.0 - bottom * 0.75,
-        1.0 - bottom * 0.35,
-        1.0,
-      ],
-    ).createShader(bounds);
-  }
-}
 

@@ -41,7 +41,7 @@ class MetalBackground extends StatelessWidget {
   final double fadeStartPx;
 
   /// Distance in logical pixels from the top (excluding safe area padding) where the grain
-  /// is completely covered by the solid base color. Defaults to 405.0 (top edge of filter tabs).
+  /// is completely covered by the solid base color. Defaults to 407.0 (2px under filter tabs).
   final double fadeEndPx;
 
   const MetalBackground({
@@ -51,7 +51,7 @@ class MetalBackground extends StatelessWidget {
     this.grainSize = 0.75,
     this.grainTint = const Color(0xFF9EACB8),
     this.fadeStartPx = 295.0,
-    this.fadeEndPx = 405.0,
+    this.fadeEndPx = 407.0,
   });
 
   @override

@@ -14,6 +14,7 @@ import '../widgets/dialog_editable_icon.dart';
 import '../widgets/vfd_display.dart';
 import '../widgets/button_dot_grid.dart';
 import '../widgets/sentence_capitalization_formatter.dart';
+import '../widgets/fading_edges_wrapper.dart';
 import '../services/app_haptics.dart';
 
 const List<Map<String, String>> _kMajorCurrencies = [
@@ -54,6 +55,7 @@ class AccountsScreen extends StatefulWidget {
 }
 
 class AccountsScreenState extends State<AccountsScreen> {
+  late final ScrollController _scrollController;
   List<AccountModel> _accounts = [];
   Map<String, double> _currentMonthBalances = {};
   Map<String, double> _openingBalances = {};
@@ -63,7 +65,14 @@ class AccountsScreenState extends State<AccountsScreen> {
   @override
   void initState() {
     super.initState();
+    _scrollController = ScrollController();
     _loadAccounts();
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadAccounts() async {
@@ -1878,16 +1887,22 @@ class AccountsScreenState extends State<AccountsScreen> {
       );
     }
 
-    return ReorderableListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      itemCount: activeAccounts.length,
-      onReorder: _onReorder,
-      buildDefaultDragHandles: false,
-      proxyDecorator: _proxyDecorator,
-      itemBuilder: (context, index) {
-        final acc = activeAccounts[index];
-        return _buildAccountCard(acc, index, isReorderable: true);
-      },
+    return FadingEdgesWrapper(
+      scrollController: _scrollController,
+      minHeight: 20.0,
+      maxHeight: 64.0,
+      child: ReorderableListView.builder(
+        scrollController: _scrollController,
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        itemCount: activeAccounts.length,
+        onReorder: _onReorder,
+        buildDefaultDragHandles: false,
+        proxyDecorator: _proxyDecorator,
+        itemBuilder: (context, index) {
+          final acc = activeAccounts[index];
+          return _buildAccountCard(acc, index, isReorderable: true);
+        },
+      ),
     );
   }
 
@@ -1898,31 +1913,57 @@ class AccountsScreenState extends State<AccountsScreen> {
       builder: (context, _) {
         if (widget.isEmbedded) {
           return Material(
-            color: Colors.transparent,
-            child: _buildBody(),
-          );
-        }
-
-        return MetalBackground(
-          child: Scaffold(
-            backgroundColor: Colors.transparent,
-            appBar: AppBar(
-              title: Text('accounts_management'.tr()),
-              centerTitle: true,
-              actions: [
-                IconButton(
-                  icon: const Icon(Icons.inventory_2_outlined),
-                  tooltip: 'archived_accounts'.tr(),
-                  onPressed: showArchivedAccountsDialog,
+            color: const Color(0xFF171A24),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned(
+                  top: -2.0,
+                  left: 0,
+                  right: 0,
+                  bottom: -2.0,
+                  child: _buildBody(),
                 ),
               ],
             ),
-            body: _buildBody(),
-          bottomNavigationBar: SafeArea(
-            child: Container(
-              height: 76,
-              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
-              child: SizedBox(
+          );
+        }
+
+        return Scaffold(
+          backgroundColor: const Color(0xFF171A24),
+          appBar: AppBar(
+            title: Text('accounts_management'.tr()),
+            centerTitle: true,
+            backgroundColor: const Color(0xFF171A24),
+            scrolledUnderElevation: 0,
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.inventory_2_outlined),
+                tooltip: 'archived_accounts'.tr(),
+                onPressed: showArchivedAccountsDialog,
+              ),
+            ],
+          ),
+          body: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned(
+                top: -2.0,
+                left: 0,
+                right: 0,
+                bottom: -2.0,
+                child: _buildBody(),
+              ),
+            ],
+          ),
+          bottomNavigationBar: Container(
+            color: const Color(0xFF171A24),
+            child: SafeArea(
+              top: false,
+              child: Container(
+                height: 76,
+                padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
+                child: SizedBox(
                 width: double.infinity,
                 height: 56,
                 child: DecoratedBox(

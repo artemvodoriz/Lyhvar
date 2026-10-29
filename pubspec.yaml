@@ -31,9 +31,6 @@ dependencies:
   flutter:
     sdk: flutter
 
-  # The following adds the Cupertino Icons font to your application.
-  # Use with the CupertinoIcons class for iOS style icons.
-  cupertino_icons: ^1.0.8
   intl: ^0.20.3
   yaml: ^3.1.4
   http: ^1.6.0
@@ -82,9 +79,4 @@ flutter:
       fonts:
         - asset: assets/fonts/DSEG14Classic-Regular.ttf
         - asset: assets/fonts/DSEG14Classic-Bold.ttf
-          weight: 700
-    - family: DSEG14Modern
-      fonts:
-        - asset: assets/fonts/DSEG14Modern-Regular.ttf
-        - asset: assets/fonts/DSEG14Modern-Bold.ttf
           weight: 700

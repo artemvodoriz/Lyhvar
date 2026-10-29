@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../models/account_model.dart';
-import '../services/color_catalog.dart';
 import '../services/icon_catalog.dart';
 import '../services/localization_service.dart';
 import 'app_icon.dart';

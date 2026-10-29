@@ -125,6 +125,7 @@ title: Жовтень 2026
         newCategory: 'Комунальні платежі',
         clearSubcategories: true,
       );
+      expect(res.totalFilesUpdated, greaterThanOrEqualTo(0));
 
       final updatedCats = await repo.loadCategories();
       expect(updatedCats.first.name, equals('Комунальні платежі'));

@@ -6,7 +6,6 @@ import '../services/icon_catalog.dart';
 import '../services/localization_service.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/icon_picker_dialog.dart';
-import '../widgets/metal_background.dart';
 import '../widgets/confirm_delete_dialog.dart';
 import '../widgets/dialog_editable_icon.dart';
 import '../widgets/vfd_display.dart';

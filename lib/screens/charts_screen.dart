@@ -5,7 +5,6 @@ import '../models/monthly_budget.dart';
 import '../models/transaction_item.dart';
 import '../services/app_haptics.dart';
 import '../services/budget_repository_interface.dart';
-import '../services/icon_catalog.dart';
 import '../services/localization_service.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/metal_background.dart';

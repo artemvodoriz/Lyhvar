@@ -781,22 +781,6 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
     }
   }
 
-  void _showError(String message, {SnackBarAction? action}) {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: const Color(0xFFEF4444),
-        duration: const Duration(seconds: 4),
-        content: Text(message),
-        action: action,
-      ),
-    );
-  }
-
-  void _handleBack() {
-    Navigator.pop(context, false);
-  }
-
   Future<void> _saveTransaction() async {
     final amountVal = double.tryParse(_amountString);
     if (amountVal == null || amountVal <= 0) {

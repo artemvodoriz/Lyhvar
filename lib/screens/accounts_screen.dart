@@ -2,13 +2,10 @@ import 'package:flutter/material.dart';
 import '../models/account_model.dart';
 import '../services/budget_repository_interface.dart';
 import '../services/category_refactor_engine.dart';
-import '../services/color_catalog.dart';
 import '../services/icon_catalog.dart';
 import '../services/localization_service.dart';
 import '../widgets/app_icon.dart';
-import '../widgets/color_picker_widget.dart';
 import '../widgets/icon_picker_dialog.dart';
-import '../widgets/metal_background.dart';
 import '../widgets/confirm_delete_dialog.dart';
 import '../widgets/dialog_editable_icon.dart';
 import '../widgets/vfd_display.dart';
@@ -1156,9 +1153,6 @@ class AccountsScreenState extends State<AccountsScreen> {
       setState(() => _isLoading = true);
       try {
         final nameChanged = newName != account.name;
-        final currencyChanged = selectedCurrency != account.currency;
-        final iconChanged = selectedIcon != account.icon;
-        final colorChanged = account.color != ColorCatalog.accountHex;
         final balanceChanged = parsedBalance != null &&
             (currentBalance == null || (parsedBalance - currentBalance).abs() > 0.001);
 

@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_theme.dart';
-
 /// Static anodized-aluminum backdrop: a soft vertical light falloff and a tiled,
 /// pre-generated grain texture localized strictly to the upper portion of the screen.
 ///

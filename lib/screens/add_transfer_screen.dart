@@ -4,7 +4,6 @@ import '../models/account_model.dart';
 import '../models/monthly_budget.dart';
 import '../models/transfer_item.dart';
 import '../services/budget_repository_interface.dart';
-import '../services/color_catalog.dart';
 import '../services/icon_catalog.dart';
 import '../services/localization_service.dart';
 import '../widgets/app_icon.dart';

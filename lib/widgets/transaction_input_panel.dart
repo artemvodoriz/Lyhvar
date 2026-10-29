@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/account_model.dart';
 import '../models/category_model.dart';
-import '../services/color_catalog.dart';
 import '../services/icon_catalog.dart';
 import '../services/localization_service.dart';
 import 'app_icon.dart';
@@ -135,8 +134,6 @@ class TransactionInputPanel extends StatelessWidget {
     final catIconId = catModel != null && catModel.icon != null && catModel.icon!.isNotEmpty
         ? catModel.icon!
         : (isExpense ? 'arrow-down' : 'arrow-up');
-
-    final subColor = catColor;
 
     return LayoutBuilder(
       builder: (context, constraints) {

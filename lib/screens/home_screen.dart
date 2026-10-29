@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io' show Directory;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -30,7 +29,6 @@ import 'charts_screen.dart';
 import 'export_screen.dart';
 import 'settings_dialog.dart';
 import 'package:permission_handler/permission_handler.dart';
-import '../services/mobile_budget_init.dart';
 import '../services/localization_service.dart';
 import '../services/app_haptics.dart';
 
@@ -1522,7 +1520,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       final text = controller.text.trim();
       if (text.isNotEmpty) {
         final suggested = IconCatalog.suggestIconForName(text);
-        if (suggested != null && selectedSubIcon == null) {
+        if (selectedSubIcon == null) {
           selectedSubIcon = suggested;
         }
       }
@@ -4051,7 +4049,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   Widget _buildDrawer() {
-    final availableLanguages = LocalizationService.instance.availableLanguages;
     final currentLanguage = LocalizationService.instance.currentLanguage;
 
     return Drawer(
@@ -4932,7 +4929,6 @@ class _PersistentAnimatedBottomBarState extends State<_PersistentAnimatedBottomB
         final incomeHasGlow = isIncomeActive ? widget.canSubmitTx : true;
 
         final isStep1 = widget.shellMode == AppShellMode.transferStep1;
-        final isStep2 = widget.shellMode == AppShellMode.transferStep2;
         final canProceedTransfer = isStep1 ? widget.canProceedTransfer : widget.canSaveTransfer;
         final transferLabel = isStep1
             ? 'transfer_step1_next'.tr()

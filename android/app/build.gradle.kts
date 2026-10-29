@@ -7,7 +7,29 @@ plugins {
 android {
     namespace = "com.lyhvar.lyhvar"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
+    
+    // Resolve pre-installed NDK version on CI/local machine to prevent sdkmanager downloading
+    // large NDK packages that fail due to network timeouts or zip extraction errors.
+    val preinstalledNdk = run {
+        val envPath = System.getenv("ANDROID_NDK_HOME")
+            ?: System.getenv("ANDROID_NDK")
+            ?: System.getenv("ANDROID_NDK_ROOT")
+        if (envPath != null && java.io.File(envPath).exists()) {
+            return@run java.io.File(envPath).name
+        }
+        val sdkHome = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT")
+        if (sdkHome != null) {
+            val ndkDir = java.io.File(sdkHome, "ndk")
+            if (ndkDir.isDirectory) {
+                val versions = ndkDir.listFiles()?.filter { it.isDirectory }?.map { it.name }?.sorted()
+                if (!versions.isNullOrEmpty()) {
+                    return@run versions.last()
+                }
+            }
+        }
+        "27.3.13750724"
+    }
+    ndkVersion = preinstalledNdk
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

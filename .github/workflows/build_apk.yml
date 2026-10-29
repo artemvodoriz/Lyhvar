@@ -32,6 +32,8 @@ jobs:
         run: flutter test
 
       - name: Build Android Release APK
+        env:
+          ANDROID_NDK_HOME: /usr/local/lib/android/sdk/ndk/27.3.13750724
         run: flutter build apk --release
 
       - name: Upload APK artifact

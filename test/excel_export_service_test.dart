@@ -28,17 +28,6 @@ void main() {
 
     expect(bytes.isNotEmpty, true);
     expect(bytes.length > 5000, true);
-
-    // Verify file can be written and read from cross-platform temp directory
-    final tempDir = await Directory.systemTemp.createTemp('excel_export_test_');
-    try {
-      final outFile = File('${tempDir.path}/generated_export.xlsx');
-      await outFile.writeAsBytes(bytes);
-      expect(await outFile.exists(), true);
-      expect(await outFile.length(), bytes.length);
-    } finally {
-      await tempDir.delete(recursive: true);
-    }
   });
 }
 

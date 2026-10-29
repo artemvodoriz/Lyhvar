@@ -29,10 +29,16 @@ void main() {
     expect(bytes.isNotEmpty, true);
     expect(bytes.length > 5000, true);
 
-    // Write to scratch directory to inspect
-    final outFile = File('/Users/artemvodoriz/.gemini/antigravity/brain/97937e2d-766c-4543-b1fe-fe8d844387f8/scratch/generated_export.xlsx');
-    await outFile.writeAsBytes(bytes);
-    print('Generated test export file: ${outFile.path}, size: ${bytes.length} bytes');
+    // Verify file can be written and read from cross-platform temp directory
+    final tempDir = await Directory.systemTemp.createTemp('excel_export_test_');
+    try {
+      final outFile = File('${tempDir.path}/generated_export.xlsx');
+      await outFile.writeAsBytes(bytes);
+      expect(await outFile.exists(), true);
+      expect(await outFile.length(), bytes.length);
+    } finally {
+      await tempDir.delete(recursive: true);
+    }
   });
 }
 

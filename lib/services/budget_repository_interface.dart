@@ -1,4 +1,5 @@
 import '../models/account_model.dart';
+import '../models/business_asset.dart';
 import '../models/category_model.dart';
 import '../models/custom_svg_icon.dart';
 import '../models/monthly_budget.dart';
@@ -74,6 +75,11 @@ abstract class IBudgetRepository {
     required double openingBalance,
   });
   Future<double> getCreditPaidAmount(String creditAccountName);
+  Future<List<BusinessAsset>> loadAssets();
+  Future<void> saveAssets(List<BusinessAsset> assets);
+  Future<void> addAsset(BusinessAsset asset);
+  Future<void> deleteAsset(String assetId);
+  Future<void> syncBusinessReport(String monthId);
   Future<List<CustomSvgIcon>> loadCustomIcons();
   Future<void> saveCustomIcons(List<CustomSvgIcon> icons);
   Future<String?> fetchSvgFromAddress(String address);

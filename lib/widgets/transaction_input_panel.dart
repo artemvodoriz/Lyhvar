@@ -7,6 +7,8 @@ import 'app_icon.dart';
 import 'numpad_widget.dart';
 import 'vfd_display.dart';
 import 'button_dot_grid.dart';
+import 'custom_business_switch.dart';
+import 'app_dialog.dart';
 import '../services/app_haptics.dart';
 
 /// Input panel for adding or editing a transaction within the persistent shell.
@@ -36,6 +38,10 @@ class TransactionInputPanel extends StatelessWidget {
   final VoidCallback? onPickPaymentSourceAccount;
   final VoidCallback onSubmit;
   final bool showSubmitButton;
+  final bool isBusiness;
+  final int businessPercent;
+  final ValueChanged<bool>? onToggleBusiness;
+  final ValueChanged<int>? onChangeBusinessPercent;
 
   const TransactionInputPanel({
     super.key,
@@ -63,6 +69,10 @@ class TransactionInputPanel extends StatelessWidget {
     this.paymentSourceAccount = '',
     this.onPickPaymentSourceAccount,
     this.showSubmitButton = true,
+    this.isBusiness = false,
+    this.businessPercent = 100,
+    this.onToggleBusiness,
+    this.onChangeBusinessPercent,
   });
 
   /// Submit button is active as long as an amount > 0 is typed.
@@ -125,6 +135,108 @@ class TransactionInputPanel extends StatelessWidget {
     }
   }
 
+  Widget _buildPercentButton({
+    required String label,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: () {
+          AppHaptics.buttonClick();
+          onTap();
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeInOut,
+          height: 28,
+          decoration: BoxDecoration(
+            color: isSelected ? const Color(0xFF10B981) : const Color(0xFF0F172A),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: isSelected ? const Color(0xFF34D399) : const Color(0xFF334155),
+              width: 1.0,
+            ),
+            boxShadow: isSelected
+                ? [
+                    BoxShadow(
+                      color: const Color(0xFF10B981).withOpacity(0.35),
+                      blurRadius: 4,
+                      spreadRadius: 0.5,
+                    ),
+                  ]
+                : null,
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: TextStyle(
+              color: isSelected ? Colors.white : Colors.white70,
+              fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+              fontSize: 12,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showCustomPercentDialog(BuildContext context) {
+    final controller = TextEditingController(text: businessPercent.toString());
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppDialog.backgroundColor,
+        shape: AppDialog.shape,
+        titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        actionsAlignment: MainAxisAlignment.center,
+        title: const Center(
+          child: Text(
+            'Частка для бізнесу (%)',
+            style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+        ),
+        content: TextField(
+          controller: controller,
+          keyboardType: TextInputType.number,
+          autofocus: true,
+          style: const TextStyle(color: Colors.white, fontSize: 16),
+          decoration: AppDialog.inputDecoration(
+            hintText: 'Введіть % (1 - 100)',
+            suffixText: '%',
+            focusedBorderColor: AppDialog.businessColor,
+          ),
+          onSubmitted: (_) {
+            final val = int.tryParse(controller.text.trim());
+            if (val != null && val > 0 && val <= 100 && onChangeBusinessPercent != null) {
+              onChangeBusinessPercent!(val);
+            }
+            Navigator.pop(ctx);
+          },
+        ),
+        actions: [
+          AppDialog.cancelButton(
+            onPressed: () => Navigator.pop(ctx),
+          ),
+          AppDialog.primaryButton(
+            text: 'save'.tr(),
+            backgroundColor: AppDialog.businessColor,
+            onPressed: () {
+              final val = int.tryParse(controller.text.trim());
+              if (val != null && val > 0 && val <= 100 && onChangeBusinessPercent != null) {
+                onChangeBusinessPercent!(val);
+              }
+              Navigator.pop(ctx);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final catModel = _findCategory(selectedCategory);
@@ -150,7 +262,7 @@ class TransactionInputPanel extends StatelessWidget {
                     // Top: 3-Line Summary Card directly under persistent Amount Display
                     Container(
                       margin: const EdgeInsets.only(top: 4),
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
                       decoration: BoxDecoration(
                         color: const Color(0xFF1E293B),
                         borderRadius: BorderRadius.circular(14),
@@ -183,7 +295,7 @@ class TransactionInputPanel extends StatelessWidget {
                               onTap: onPickAccount,
                               borderRadius: BorderRadius.circular(8),
                               child: Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 4.5, horizontal: 8),
+                                padding: const EdgeInsets.symmetric(vertical: 3.0, horizontal: 6),
                                 child: Row(
                                   children: [
                                     AnimatedBuilder(
@@ -193,15 +305,21 @@ class TransactionInputPanel extends StatelessWidget {
                                         final fallbackColor = t > 0
                                             ? Color.lerp(const Color(0xFFFBBF24), const Color(0xFFF87171), t)!
                                             : const Color(0xFFFBBF24);
-                                        return AppIcon(
-                                          iconId: selectedAccount.isNotEmpty
-                                              ? _getAccountIconId(selectedAccount)
-                                              : null,
-                                          fallback: Icons.account_balance_wallet_outlined,
-                                          size: 24,
-                                          color: selectedAccount.isNotEmpty
-                                              ? _getAccountColor(selectedAccount)
-                                              : fallbackColor,
+                                        return SizedBox(
+                                          width: 24,
+                                          height: 24,
+                                          child: Center(
+                                            child: AppIcon(
+                                              iconId: selectedAccount.isNotEmpty
+                                                  ? _getAccountIconId(selectedAccount)
+                                                  : null,
+                                              fallback: Icons.account_balance_wallet_outlined,
+                                              size: 22,
+                                              color: selectedAccount.isNotEmpty
+                                                  ? _getAccountColor(selectedAccount)
+                                                  : fallbackColor,
+                                            ),
+                                          ),
                                         );
                                       },
                                     ),
@@ -221,7 +339,7 @@ class TransactionInputPanel extends StatelessWidget {
                                                 ? selectedAccount
                                                 : 'select_account'.tr(),
                                             style: TextStyle(
-                                              fontSize: 16.5,
+                                              fontSize: 16,
                                               fontWeight: selectedAccount.isNotEmpty
                                                   ? FontWeight.w600
                                                   : FontWeight.bold,
@@ -234,7 +352,7 @@ class TransactionInputPanel extends StatelessWidget {
                                     if (selectedAccount.isNotEmpty) ...[
                                       if (isCreditAccount) ...[
                                         Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                                           decoration: BoxDecoration(
                                             color: const Color(0xFFF59E0B).withOpacity(0.2),
                                             borderRadius: BorderRadius.circular(6),
@@ -252,7 +370,7 @@ class TransactionInputPanel extends StatelessWidget {
                                         const SizedBox(width: 6),
                                       ],
                                       Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
                                         decoration: BoxDecoration(
                                           color: _getAccountColor(selectedAccount).withOpacity(0.18),
                                           borderRadius: BorderRadius.circular(6),
@@ -275,221 +393,343 @@ class TransactionInputPanel extends StatelessWidget {
                           ),
 
                           if (isCreditAccount) ...[
-                            const Divider(color: Color(0xFF334155), height: 12),
-                            InkWell(
-                              onTap: onPickPaymentSourceAccount,
-                              borderRadius: BorderRadius.circular(8),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 4.5, horizontal: 8),
-                                child: Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.account_balance_wallet_outlined,
-                                      size: 24,
-                                      color: Color(0xFF38BDF8),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(
-                                            'source_account'.tr(),
-                                            style: const TextStyle(
-                                              fontSize: 11.5,
-                                              color: Colors.white54,
-                                              fontWeight: FontWeight.w500,
-                                            ),
+                            const Divider(color: Color(0xFF334155), height: 6, thickness: 1),
+                            Container(
+                              decoration: BoxDecoration(
+                                color: Colors.transparent,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: Colors.transparent, width: 1.5),
+                              ),
+                              child: InkWell(
+                                onTap: onPickPaymentSourceAccount,
+                                borderRadius: BorderRadius.circular(8),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 3.0, horizontal: 6),
+                                  child: Row(
+                                    children: [
+                                      SizedBox(
+                                        width: 24,
+                                        height: 24,
+                                        child: Center(
+                                          child: AppIcon(
+                                            iconId: paymentSourceAccount.isNotEmpty
+                                                ? _getAccountIconId(paymentSourceAccount)
+                                                : null,
+                                            fallback: Icons.account_balance_wallet_outlined,
+                                            size: 22,
+                                            color: paymentSourceAccount.isNotEmpty
+                                                ? _getAccountColor(paymentSourceAccount)
+                                                : const Color(0xFFFBBF24),
                                           ),
-                                          Text(
-                                            paymentSourceAccount.isNotEmpty
-                                                ? paymentSourceAccount
-                                                : 'select_account'.tr(),
-                                            style: TextStyle(
-                                              fontSize: 15,
-                                              fontWeight: paymentSourceAccount.isNotEmpty
-                                                  ? FontWeight.w600
-                                                  : FontWeight.bold,
-                                              color: paymentSourceAccount.isNotEmpty
-                                                  ? Colors.white
-                                                  : const Color(0xFFFBBF24),
-                                            ),
-                                          ),
-                                        ],
+                                        ),
                                       ),
-                                    ),
-                                    if (paymentSourceAccount.isNotEmpty)
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFF38BDF8).withOpacity(0.18),
-                                          borderRadius: BorderRadius.circular(6),
-                                        ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
                                         child: Text(
-                                          _getAccountCurrency(paymentSourceAccount),
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.bold,
-                                            color: Color(0xFF38BDF8),
+                                          paymentSourceAccount.isNotEmpty
+                                              ? paymentSourceAccount
+                                              : 'select_account'.tr(),
+                                          style: TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: paymentSourceAccount.isNotEmpty
+                                                ? FontWeight.w600
+                                                : FontWeight.bold,
+                                            color: paymentSourceAccount.isNotEmpty
+                                                ? Colors.white
+                                                : const Color(0xFFFBBF24),
                                           ),
                                         ),
-                                      )
-                                    else
+                                      ),
+                                      if (paymentSourceAccount.isNotEmpty) ...[
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                                          decoration: BoxDecoration(
+                                            color: _getAccountColor(paymentSourceAccount).withOpacity(0.18),
+                                            borderRadius: BorderRadius.circular(6),
+                                          ),
+                                          child: Text(
+                                            _getAccountCurrency(paymentSourceAccount),
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.bold,
+                                              color: _getAccountColor(paymentSourceAccount),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                      ],
                                       const Icon(Icons.chevron_right, size: 20, color: Colors.white38),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
                           ],
 
-                          const Divider(color: Color(0xFF334155), height: 12),
-
-                          // Row 2: Selected Category (gentle red blink when missing)
-                          AnimatedBuilder(
-                            animation: blinkAnimation,
-                            builder: (context, child) {
-                              final t = highlightCategory ? blinkAnimation.value : 0.0;
-                              final rowBg = t > 0
-                                  ? Color.lerp(Colors.transparent, const Color(0xFFEF4444).withOpacity(0.18), t)
-                                  : Colors.transparent;
-                              final borderColor = t > 0
-                                  ? Color.lerp(Colors.transparent, const Color(0xFFEF4444).withOpacity(0.75), t)!
-                                  : Colors.transparent;
-                              return Container(
-                                decoration: BoxDecoration(
-                                  color: rowBg,
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: borderColor, width: 1.5),
-                                ),
-                                child: child,
-                              );
-                            },
-                            child: InkWell(
-                              onTap: isCreditAccount ? null : onPickCategory,
-                              borderRadius: BorderRadius.circular(8),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 4.5, horizontal: 8),
-                                child: Row(
-                                  children: [
-                                    AnimatedBuilder(
-                                      animation: blinkAnimation,
-                                      builder: (context, _) {
-                                        final t = highlightCategory ? blinkAnimation.value : 0.0;
-                                        final fallbackColor = t > 0
-                                            ? Color.lerp(const Color(0xFFFBBF24), const Color(0xFFF87171), t)!
-                                            : const Color(0xFFFBBF24);
-                                        return AppIcon(
-                                          iconId: selectedCategory.isNotEmpty ? catIconId : null,
-                                          fallback: Icons.category_outlined,
-                                          size: 24,
-                                          color: selectedCategory.isNotEmpty ? catColor : fallbackColor,
-                                        );
-                                      },
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Row(
-                                        children: [
-                                          Flexible(
-                                            child: AnimatedBuilder(
-                                              animation: blinkAnimation,
-                                              builder: (context, _) {
-                                                final t = highlightCategory ? blinkAnimation.value : 0.0;
-                                                final textColor = selectedCategory.isNotEmpty
-                                                    ? Colors.white
-                                                    : (t > 0
-                                                        ? Color.lerp(const Color(0xFFFBBF24), const Color(0xFFF87171), t)!
-                                                        : const Color(0xFFFBBF24));
-                                                return Text(
-                                                  selectedCategory.isNotEmpty
-                                                      ? selectedCategory
-                                                      : 'select_category'.tr(),
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
-                                                  style: TextStyle(
-                                                    fontSize: 16.5,
-                                                    fontWeight: selectedCategory.isNotEmpty
-                                                        ? FontWeight.w600
-                                                        : FontWeight.bold,
-                                                    color: textColor,
-                                                  ),
-                                                );
-                                              },
-                                            ),
-                                          ),
-                                          if (selectedSubcategory.isNotEmpty) ...[
-                                            const SizedBox(width: 8),
-                                            Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                              decoration: BoxDecoration(
-                                                color: catColor.withOpacity(0.2),
-                                                borderRadius: BorderRadius.circular(6),
-                                                border: Border.all(color: catColor.withOpacity(0.4)),
-                                              ),
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  if (subModel?.icon != null && subModel!.icon!.isNotEmpty) ...[
-                                                    AppIcon(iconId: subModel.icon!, size: 11, color: catColor),
-                                                    const SizedBox(width: 3),
-                                                  ],
-                                                  Text(
-                                                    selectedSubcategory,
-                                                    style: TextStyle(
-                                                      fontSize: 12.5,
-                                                      color: catColor,
-                                                      fontWeight: FontWeight.w600,
-                                                    ),
-                                                  ),
-                                                ],
+                          // Row 2: Selected Category (gentle red blink when missing, hidden for credit accounts)
+                          if (!isCreditAccount) ...[
+                            const Divider(color: Color(0xFF334155), height: 6, thickness: 1),
+                            AnimatedBuilder(
+                              animation: blinkAnimation,
+                              builder: (context, child) {
+                                final t = highlightCategory ? blinkAnimation.value : 0.0;
+                                final rowBg = t > 0
+                                    ? Color.lerp(Colors.transparent, const Color(0xFFEF4444).withOpacity(0.18), t)
+                                    : Colors.transparent;
+                                final borderColor = t > 0
+                                    ? Color.lerp(Colors.transparent, const Color(0xFFEF4444).withOpacity(0.75), t)!
+                                    : Colors.transparent;
+                                return Container(
+                                  decoration: BoxDecoration(
+                                    color: rowBg,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: borderColor, width: 1.5),
+                                  ),
+                                  child: child,
+                                );
+                              },
+                              child: InkWell(
+                                onTap: onPickCategory,
+                                borderRadius: BorderRadius.circular(8),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 3.0, horizontal: 6),
+                                  child: Row(
+                                    children: [
+                                      AnimatedBuilder(
+                                        animation: blinkAnimation,
+                                        builder: (context, _) {
+                                          final t = highlightCategory ? blinkAnimation.value : 0.0;
+                                          final fallbackColor = t > 0
+                                              ? Color.lerp(const Color(0xFFFBBF24), const Color(0xFFF87171), t)!
+                                              : const Color(0xFFFBBF24);
+                                          return SizedBox(
+                                            width: 24,
+                                            height: 24,
+                                            child: Center(
+                                              child: AppIcon(
+                                                iconId: selectedCategory.isNotEmpty ? catIconId : null,
+                                                fallback: Icons.category_outlined,
+                                                size: 22,
+                                                color: selectedCategory.isNotEmpty ? catColor : fallbackColor,
                                               ),
                                             ),
-                                          ],
-                                        ],
+                                          );
+                                        },
                                       ),
-                                    ),
-                                    if (isCreditAccount)
-                                      const Icon(Icons.lock_outline, size: 18, color: Colors.white38)
-                                    else
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Row(
+                                          children: [
+                                            Flexible(
+                                              child: AnimatedBuilder(
+                                                animation: blinkAnimation,
+                                                builder: (context, _) {
+                                                  final t = highlightCategory ? blinkAnimation.value : 0.0;
+                                                  final textColor = selectedCategory.isNotEmpty
+                                                      ? Colors.white
+                                                      : (t > 0
+                                                          ? Color.lerp(const Color(0xFFFBBF24), const Color(0xFFF87171), t)!
+                                                          : const Color(0xFFFBBF24));
+                                                  return Text(
+                                                    selectedCategory.isNotEmpty
+                                                        ? selectedCategory
+                                                        : 'select_category'.tr(),
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      fontSize: 16,
+                                                      fontWeight: selectedCategory.isNotEmpty
+                                                          ? FontWeight.w600
+                                                          : FontWeight.bold,
+                                                      color: textColor,
+                                                    ),
+                                                  );
+                                                },
+                                              ),
+                                            ),
+                                            if (selectedSubcategory.isNotEmpty) ...[
+                                              const SizedBox(width: 8),
+                                              Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                                decoration: BoxDecoration(
+                                                  color: catColor.withOpacity(0.2),
+                                                  borderRadius: BorderRadius.circular(6),
+                                                  border: Border.all(color: catColor.withOpacity(0.4)),
+                                                ),
+                                                child: Row(
+                                                  mainAxisSize: MainAxisSize.min,
+                                                  children: [
+                                                    if (subModel?.icon != null && subModel!.icon!.isNotEmpty) ...[
+                                                      AppIcon(iconId: subModel.icon!, size: 11, color: catColor),
+                                                      const SizedBox(width: 3),
+                                                    ],
+                                                    Text(
+                                                      selectedSubcategory,
+                                                      style: TextStyle(
+                                                        fontSize: 12,
+                                                        color: catColor,
+                                                        fontWeight: FontWeight.w600,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
                                       const Icon(Icons.chevron_right, size: 20, color: Colors.white38),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
+                          ],
 
-                          // Row 3: Comment (Only if comment is added!)
-                          if (note.trim().isNotEmpty) ...[
-                            const Divider(color: Color(0xFF334155), height: 12),
-                            InkWell(
-                              onTap: onAddNote,
+                          // Row 3: Business Allocation (PRO)
+                          const Divider(color: Color(0xFF334155), height: 6, thickness: 1),
+                          Container(
+                            decoration: BoxDecoration(
+                              color: Colors.transparent,
                               borderRadius: BorderRadius.circular(8),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 6),
-                                child: Row(
-                                  children: [
-                                    const Icon(Icons.chat_bubble_outline, size: 20, color: Color(0xFF818CF8)),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Text(
-                                        note.trim(),
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 14.5,
-                                          color: Colors.white70,
-                                          fontWeight: FontWeight.w500,
+                              border: Border.all(color: Colors.transparent, width: 1.5),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                InkWell(
+                                  onTap: onToggleBusiness != null
+                                      ? () {
+                                          AppHaptics.buttonClick();
+                                          onToggleBusiness!(!isBusiness);
+                                        }
+                                      : null,
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(vertical: 3.0, horizontal: 6),
+                                    child: Row(
+                                      children: [
+                                        SizedBox(
+                                          width: 24,
+                                          height: 24,
+                                          child: Center(
+                                            child: Icon(
+                                              Icons.work_outline,
+                                              size: 20,
+                                              color: isBusiness ? const Color(0xFF10B981) : Colors.white38,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Text(
+                                            'Для бізнесу / податкової',
+                                            style: TextStyle(
+                                              fontSize: 14.5,
+                                              fontWeight: isBusiness ? FontWeight.w600 : FontWeight.w500,
+                                              color: isBusiness ? Colors.white : Colors.white60,
+                                            ),
+                                          ),
+                                        ),
+                                        CustomBusinessSwitch(
+                                          value: isBusiness,
+                                          onChanged: onToggleBusiness,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                if (isBusiness) ...[
+                                  const SizedBox(height: 6),
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(8, 2, 8, 6),
+                                    child: Center(
+                                      child: ConstrainedBox(
+                                        constraints: const BoxConstraints(maxWidth: 320),
+                                        child: Row(
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            for (final pct in [100, 50, 30]) ...[
+                                              Expanded(
+                                                child: _buildPercentButton(
+                                                  label: '$pct%',
+                                                  isSelected: businessPercent == pct,
+                                                  onTap: () {
+                                                    if (onChangeBusinessPercent != null) {
+                                                      onChangeBusinessPercent!(pct);
+                                                    }
+                                                  },
+                                                ),
+                                              ),
+                                              const SizedBox(width: 8),
+                                            ],
+                                            Expanded(
+                                              child: _buildPercentButton(
+                                                label: (businessPercent != 100 && businessPercent != 50 && businessPercent != 30)
+                                                    ? '$businessPercent%'
+                                                    : '...%',
+                                                isSelected: (businessPercent != 100 && businessPercent != 50 && businessPercent != 30),
+                                                onTap: () => _showCustomPercentDialog(context),
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ),
                                     ),
-                                    IconButton(
-                                      icon: const Icon(Icons.close, size: 18, color: Colors.white38),
-                                      padding: EdgeInsets.zero,
-                                      constraints: const BoxConstraints(),
-                                      onPressed: onClearNote,
-                                    ),
-                                  ],
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+
+                          // Row 4: Comment (Only if comment is added, always last!)
+                          if (note.trim().isNotEmpty) ...[
+                            const Divider(color: Color(0xFF334155), height: 6, thickness: 1),
+                            Container(
+                              decoration: BoxDecoration(
+                                color: Colors.transparent,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: Colors.transparent, width: 1.5),
+                              ),
+                              child: InkWell(
+                                onTap: onAddNote,
+                                borderRadius: BorderRadius.circular(8),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 3.0, horizontal: 6),
+                                  child: Row(
+                                    children: [
+                                      const SizedBox(
+                                        width: 24,
+                                        height: 24,
+                                        child: Center(
+                                          child: Icon(
+                                            Icons.chat_bubble_outline,
+                                            size: 20,
+                                            color: Color(0xFF818CF8),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Text(
+                                          note.trim(),
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 14.5,
+                                            color: Colors.white70,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                      ),
+                                      IconButton(
+                                        icon: const Icon(Icons.close, size: 18, color: Colors.white38),
+                                        padding: EdgeInsets.zero,
+                                        constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                                        onPressed: onClearNote,
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),

@@ -8,6 +8,7 @@ class AccountModel {
   final bool isCredit;
   final bool isCash;
   final bool isPaymentSystem;
+  final bool isBusiness;
   final double? totalCreditAmount;
   final double? monthlyPayment;
   final double? initialPaidAmount;
@@ -21,6 +22,7 @@ class AccountModel {
     this.isCredit = false,
     this.isCash = false,
     this.isPaymentSystem = false,
+    this.isBusiness = false,
     this.totalCreditAmount,
     this.monthlyPayment,
     this.initialPaidAmount,
@@ -39,6 +41,7 @@ class AccountModel {
       if (isCredit) 'isCredit': true,
       if (isCash) 'isCash': true,
       if (isPaymentSystem) 'isPaymentSystem': true,
+      if (isBusiness) 'isBusiness': true,
       if (totalCreditAmount != null) 'totalCreditAmount': totalCreditAmount,
       if (monthlyPayment != null) 'monthlyPayment': monthlyPayment,
       if (initialPaidAmount != null) 'initialPaidAmount': initialPaidAmount,
@@ -53,6 +56,9 @@ class AccountModel {
     final icon = json['icon']?.toString();
     final color = json['color']?.toString();
     final isCredit = json['isCredit'] == true;
+    final isBusiness = json['isBusiness'] == true ||
+        name.toLowerCase().contains('business') ||
+        name.toLowerCase().contains('бізнес');
     final isPaymentSystem = json['isPaymentSystem'] == true ||
         (!isCredit &&
             (color == '#A78BFA' ||
@@ -82,6 +88,7 @@ class AccountModel {
       isCredit: isCredit,
       isCash: isCash,
       isPaymentSystem: isPaymentSystem,
+      isBusiness: isBusiness,
       totalCreditAmount: totalCreditAmount,
       monthlyPayment: monthlyPayment,
       initialPaidAmount: initialPaidAmount,
@@ -97,6 +104,7 @@ class AccountModel {
     bool? isCredit,
     bool? isCash,
     bool? isPaymentSystem,
+    bool? isBusiness,
     double? totalCreditAmount,
     double? monthlyPayment,
     double? initialPaidAmount,
@@ -110,6 +118,7 @@ class AccountModel {
       isCredit: isCredit ?? this.isCredit,
       isCash: isCash ?? this.isCash,
       isPaymentSystem: isPaymentSystem ?? this.isPaymentSystem,
+      isBusiness: isBusiness ?? this.isBusiness,
       totalCreditAmount: totalCreditAmount ?? this.totalCreditAmount,
       monthlyPayment: monthlyPayment ?? this.monthlyPayment,
       initialPaidAmount: initialPaidAmount ?? this.initialPaidAmount,

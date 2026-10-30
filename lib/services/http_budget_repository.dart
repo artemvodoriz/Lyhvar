@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../models/account_model.dart';
+import '../models/business_asset.dart';
 import '../models/category_model.dart';
 import '../models/custom_svg_icon.dart';
 import '../models/monthly_budget.dart';
@@ -72,6 +73,8 @@ class HttpBudgetRepository implements IBudgetRepository {
         'account': transaction.account,
         'amount': transaction.amount,
         'currency': transaction.currency,
+        if (transaction.businessPercent != null) 'businessPercent': transaction.businessPercent,
+        if (transaction.taxRole != null && transaction.taxRole!.isNotEmpty) 'taxRole': transaction.taxRole,
       }),
     );
   }
@@ -371,6 +374,52 @@ class HttpBudgetRepository implements IBudgetRepository {
       return (data['paid'] as num?)?.toDouble() ?? 0.0;
     }
     return 0.0;
+  }
+
+  @override
+  Future<List<BusinessAsset>> loadAssets() async {
+    final res = await http.get(Uri.parse(_url('/api/assets')));
+    if (res.statusCode == 200) {
+      final list = jsonDecode(utf8.decode(res.bodyBytes)) as List;
+      return list.map((e) => BusinessAsset.fromJson(e as Map<String, dynamic>)).toList();
+    }
+    return [];
+  }
+
+  @override
+  Future<void> saveAssets(List<BusinessAsset> assets) async {
+    await http.post(
+      Uri.parse(_url('/api/assets')),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode(assets.map((e) => e.toJson()).toList()),
+    );
+  }
+
+  @override
+  Future<void> addAsset(BusinessAsset asset) async {
+    await http.post(
+      Uri.parse(_url('/api/asset')),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode(asset.toJson()),
+    );
+  }
+
+  @override
+  Future<void> deleteAsset(String assetId) async {
+    await http.post(
+      Uri.parse(_url('/api/delete-asset')),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'id': assetId}),
+    );
+  }
+
+  @override
+  Future<void> syncBusinessReport(String monthId) async {
+    await http.post(
+      Uri.parse(_url('/api/sync-business-report')),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'monthId': monthId}),
+    );
   }
 
   @override

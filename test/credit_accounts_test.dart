@@ -345,11 +345,8 @@ void main() {
       final vfdAfterSelect = tester.widget<RollingVfdDisplay>(find.byType(RollingVfdDisplay));
       expect(vfdAfterSelect.value, equals('100.00'));
 
-      // Check that category is set to 'Виплата за MacBook Air'
-      expect(find.text('Виплата за MacBook Air'), findsOneWidget);
-
       // Check that source account is displayed and defaults to 'DB Euro'
-      expect(find.text('Списати з рахунку'), findsOneWidget);
+      expect(find.text('DB Euro'), findsWidgets);
 
       // Submit transaction
       final saveBtn = find.widgetWithText(ElevatedButton, 'Записати витрату');
@@ -360,7 +357,8 @@ void main() {
       // Verify that transaction was added to DB Euro
       expect(repo.lastAddedTransaction, isNotNull);
       expect(repo.lastAddedTransaction!.account, 'DB Euro');
-      expect(repo.lastAddedTransaction!.category, 'Виплата за MacBook Air');
+      expect(repo.lastAddedTransaction!.category, 'Виплата за');
+      expect(repo.lastAddedTransaction!.subcategory, 'MacBook Air');
       expect(repo.lastAddedTransaction!.amount, -100.0);
 
       // Verify that credit account was auto-archived (paid 200 initial + 100 tx = 300 >= totalCredit)

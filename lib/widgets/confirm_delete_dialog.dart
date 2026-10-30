@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/localization_service.dart';
+import 'app_dialog.dart';
 
 /// Standard confirmation dialog for destructive actions (e.g., deleting a record,
 /// account, category, or subcategory) across the entire application.
@@ -15,8 +16,8 @@ class ConfirmDeleteDialog {
     return showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1E293B),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        backgroundColor: AppDialog.backgroundColor,
+        shape: AppDialog.shape,
         titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
         actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
         actionsAlignment: MainAxisAlignment.center,
@@ -32,33 +33,14 @@ class ConfirmDeleteDialog {
           ),
         ),
         actions: [
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF334155),
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              minimumSize: const Size(110, 42),
-            ),
+          AppDialog.cancelButton(
+            text: cancelLabel,
             onPressed: () => Navigator.pop(ctx, false),
-            child: Text(
-              cancelLabel ?? 'cancel'.tr(),
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-            ),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: confirmColor ?? const Color(0xFFEF4444),
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              minimumSize: const Size(110, 42),
-            ),
+          AppDialog.primaryButton(
+            text: confirmLabel ?? 'delete'.tr(),
+            backgroundColor: confirmColor ?? AppDialog.dangerColor,
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(
-              confirmLabel ?? 'delete'.tr(),
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-            ),
           ),
         ],
       ),

@@ -1,0 +1,12 @@
+[
+  {
+    "id": "asset_1793351690335",
+    "name": "mac Mini M4 Pro",
+    "purchaseDate": "2025-09-01",
+    "initialCost": 3025.5,
+    "currency": "EUR",
+    "usefulLifeMonths": 36,
+    "businessPercent": 100,
+    "isActive": true
+  }
+]

@@ -17,6 +17,7 @@ import '../widgets/transfer_input_panel.dart';
 import '../widgets/transfer_icon.dart';
 import '../widgets/lyhvar_logo.dart';
 import '../widgets/metal_background.dart';
+import '../widgets/app_dialog.dart';
 import '../widgets/confirm_delete_dialog.dart';
 import '../widgets/dialog_editable_icon.dart';
 import '../widgets/vfd_display.dart';
@@ -24,6 +25,7 @@ import '../widgets/button_dot_grid.dart';
 import '../widgets/sentence_capitalization_formatter.dart';
 import '../widgets/fading_edges_wrapper.dart';
 import 'accounts_screen.dart';
+import 'business_hub_screen.dart';
 import 'categories_screen.dart';
 import 'charts_screen.dart';
 import 'export_screen.dart';
@@ -126,6 +128,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   String _txCategory = '';
   String _txSubcategory = '';
   final TextEditingController _txNoteController = TextEditingController();
+  bool _txIsBusiness = false;
+  int _txBusinessPercent = 100;
   TransactionItem? _editingTx;
   int? _editingTxIndex;
 
@@ -602,6 +606,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       _paymentSourceAccount = '';
       _txCategory = '';
       _txSubcategory = '';
+      _txIsBusiness = defaultDebit.isBusiness;
+      _txBusinessPercent = 100;
       _txNoteController.clear();
       _editingTx = null;
       _editingTxIndex = null;
@@ -626,6 +632,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             (sub.isNotEmpty && sub == target) ||
             cat == 'виплата за $target' ||
             cat == 'payment for $target' ||
+            ((cat == 'виплата за' || cat == 'payment for') && sub == target) ||
             (cat.startsWith('виплата за ') && cat.endsWith(target)) ||
             (cat.startsWith('payment for ') && cat.endsWith(target))) {
           creditAcc = acc;
@@ -646,8 +653,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       if (creditAcc != null) {
         _txAccount = creditAcc.name;
         _paymentSourceAccount = tx.account;
-        _txCategory = tx.category;
-        _txSubcategory = tx.subcategory;
+        _txCategory = 'Виплата за';
+        _txSubcategory = creditAcc.name;
       } else {
         _txAccount = tx.account;
         _paymentSourceAccount = '';
@@ -656,6 +663,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       }
 
       _txNoteController.text = tx.note;
+      final currentAcc = _userAccounts.firstWhere(
+        (a) => a.name == tx.account,
+        orElse: () => AccountModel(name: tx.account),
+      );
+      if (tx.businessPercent != null) {
+        _txIsBusiness = tx.businessPercent! > 0;
+        _txBusinessPercent = tx.businessPercent! > 0 ? tx.businessPercent! : 100;
+      } else {
+        _txIsBusiness = currentAcc.isBusiness;
+        _txBusinessPercent = 100;
+      }
       _editingTx = tx;
       _editingTxIndex = index;
       _highlightAccount = false;
@@ -776,7 +794,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         : _txAccount;
 
     final actualCategory = isCredit
-        ? 'Виплата за ${selectedAccModel.name}'
+        ? 'Виплата за'
         : _txCategory;
 
     final actualSubcategory = isCredit
@@ -785,6 +803,26 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
     final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
     final targetMonthId = '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}';
+
+    final actualAccModel = _userAccounts.firstWhere(
+      (a) => a.name == actualAccount,
+      orElse: () => selectedAccModel,
+    );
+
+    final int? finalBusinessPercent;
+    if (_txIsBusiness) {
+      finalBusinessPercent = _txBusinessPercent > 0 ? _txBusinessPercent : 100;
+    } else if (actualAccModel.isBusiness ||
+        selectedAccModel.isBusiness ||
+        isCredit ||
+        (_editingTx != null &&
+            ((_editingTx!.businessPercent != null && _editingTx!.businessPercent! > 0) ||
+                _userAccounts.any((a) => a.name == _editingTx!.account && a.isBusiness)))) {
+      finalBusinessPercent = 0;
+    } else {
+      finalBusinessPercent = null;
+    }
+
     final tx = TransactionItem(
       date: dateStr,
       category: actualCategory,
@@ -792,6 +830,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       account: actualAccount,
       amount: _txIsExpense ? -amount.abs() : amount.abs(),
       note: _txNoteController.text.trim(),
+      currency: actualAccModel.currency,
+      businessPercent: finalBusinessPercent,
     );
 
     if (_editingTx != null && _editingTxIndex != null) {
@@ -1214,12 +1254,18 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   void _onSelectTxAccount(AccountModel acc) {
     setState(() {
       _txAccount = acc.name;
+      if (_editingTx == null) {
+        _txIsBusiness = acc.isBusiness;
+        if (acc.isBusiness) {
+          _txBusinessPercent = 100;
+        }
+      }
       if (acc.isCredit) {
         _txIsExpense = true;
         if (acc.monthlyPayment != null && acc.monthlyPayment! > 0) {
           _txAmountString = acc.monthlyPayment!.toStringAsFixed(2);
         }
-        _txCategory = 'Виплата за ${acc.name}';
+        _txCategory = 'Виплата за';
         _txSubcategory = acc.name;
         if (_paymentSourceAccount.isEmpty || _paymentSourceAccount == acc.name) {
           final firstDebit = _userAccounts.firstWhere(
@@ -1228,8 +1274,21 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           );
           _paymentSourceAccount = firstDebit.name;
         }
+        if (_editingTx == null) {
+          final sourceAcc = _userAccounts.firstWhere(
+            (a) => a.name == _paymentSourceAccount,
+            orElse: () => AccountModel(name: _paymentSourceAccount),
+          );
+          _txIsBusiness = sourceAcc.isBusiness || acc.isBusiness;
+          if (_txIsBusiness) {
+            _txBusinessPercent = 100;
+          }
+        }
       } else {
-        if (_txCategory.startsWith('Виплата за ') || _txCategory.startsWith('Payment for ')) {
+        if (_txCategory == 'Виплата за' ||
+            _txCategory.startsWith('Виплата за ') ||
+            _txCategory == 'Payment for' ||
+            _txCategory.startsWith('Payment for ')) {
           _txCategory = '';
           _txSubcategory = '';
         }
@@ -1300,7 +1359,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
                       return InkWell(
                         onTap: () {
-                          setState(() => _paymentSourceAccount = acc.name);
+                          setState(() {
+                            _paymentSourceAccount = acc.name;
+                            if (_editingTx == null) {
+                              _txIsBusiness = acc.isBusiness;
+                              if (_txIsBusiness) {
+                                _txBusinessPercent = 100;
+                              }
+                            }
+                          });
                           Navigator.pop(ctx);
                         },
                         borderRadius: BorderRadius.circular(10),
@@ -2055,25 +2122,67 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
 
-  void _showTxNoteDialog() {
-    showDialog(
+  Future<void> _showTxNoteDialog() async {
+    final noteCtrl = TextEditingController(text: _txNoteController.text);
+    await showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1E293B),
-        title: Center(child: Text('comment'.tr())),
-        content: TextField(
-          controller: _txNoteController,
-          autofocus: true,
-          textCapitalization: TextCapitalization.sentences,
-          inputFormatters: const [SentenceCapitalizationFormatter()],
-          style: const TextStyle(color: Colors.white),
-          decoration: InputDecoration(hintText: 'enter_comment'.tr()),
+        backgroundColor: AppDialog.backgroundColor,
+        shape: AppDialog.shape,
+        titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        actionsAlignment: MainAxisAlignment.center,
+        title: Center(
+          child: Text(
+            'comment'.tr(),
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+              fontSize: 18,
+            ),
+          ),
+        ),
+        content: SizedBox(
+          width: 360,
+          child: TextField(
+            controller: noteCtrl,
+            autofocus: true,
+            minLines: 5,
+            maxLines: 5,
+            maxLength: 200,
+            textCapitalization: TextCapitalization.sentences,
+            inputFormatters: const [SentenceCapitalizationFormatter()],
+            style: const TextStyle(color: Colors.white, fontSize: 15),
+            buildCounter: (context, {required currentLength, required isFocused, maxLength}) => Text(
+              '$currentLength / $maxLength',
+              style: const TextStyle(color: Colors.white38, fontSize: 11),
+            ),
+            decoration: AppDialog.inputDecoration(
+              hintText: 'enter_comment'.tr(),
+              focusedBorderColor: const Color(0xFF818CF8),
+            ),
+          ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text('done'.tr())),
+          AppDialog.cancelButton(
+            onPressed: () => Navigator.pop(ctx),
+          ),
+          AppDialog.primaryButton(
+            text: 'done'.tr(),
+            backgroundColor: const Color(0xFF818CF8),
+            onPressed: () {
+              final cleanText = noteCtrl.text.replaceAll('\r', '').replaceAll('\n', ' ').trim();
+              _txNoteController.text = cleanText;
+              Navigator.pop(ctx);
+            },
+          ),
         ],
       ),
     );
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   // Pickers for transfer entry
@@ -2301,25 +2410,67 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     );
   }
 
-  void _showTransferNoteDialog() {
-    showDialog(
+  Future<void> _showTransferNoteDialog() async {
+    final noteCtrl = TextEditingController(text: _transferNoteController.text);
+    await showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1E293B),
-        title: Center(child: Text('comment_transfer'.tr())),
-        content: TextField(
-          controller: _transferNoteController,
-          autofocus: true,
-          textCapitalization: TextCapitalization.sentences,
-          inputFormatters: const [SentenceCapitalizationFormatter()],
-          style: const TextStyle(color: Colors.white),
-          decoration: InputDecoration(hintText: 'enter_comment'.tr()),
+        backgroundColor: AppDialog.backgroundColor,
+        shape: AppDialog.shape,
+        titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        actionsAlignment: MainAxisAlignment.center,
+        title: Center(
+          child: Text(
+            'comment_transfer'.tr(),
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+              fontSize: 18,
+            ),
+          ),
+        ),
+        content: SizedBox(
+          width: 360,
+          child: TextField(
+            controller: noteCtrl,
+            autofocus: true,
+            minLines: 5,
+            maxLines: 5,
+            maxLength: 200,
+            textCapitalization: TextCapitalization.sentences,
+            inputFormatters: const [SentenceCapitalizationFormatter()],
+            style: const TextStyle(color: Colors.white, fontSize: 15),
+            buildCounter: (context, {required currentLength, required isFocused, maxLength}) => Text(
+              '$currentLength / $maxLength',
+              style: const TextStyle(color: Colors.white38, fontSize: 11),
+            ),
+            decoration: AppDialog.inputDecoration(
+              hintText: 'enter_comment'.tr(),
+              focusedBorderColor: const Color(0xFF818CF8),
+            ),
+          ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text('done'.tr())),
+          AppDialog.cancelButton(
+            onPressed: () => Navigator.pop(ctx),
+          ),
+          AppDialog.primaryButton(
+            text: 'done'.tr(),
+            backgroundColor: const Color(0xFF818CF8),
+            onPressed: () {
+              final cleanText = noteCtrl.text.replaceAll('\r', '').replaceAll('\n', ' ').trim();
+              _transferNoteController.text = cleanText;
+              Navigator.pop(ctx);
+            },
+          ),
         ],
       ),
     );
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   // Subline calculation widgets
@@ -2814,6 +2965,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           onClear: _onTxNumpadClear,
           onSubmit: _saveTransaction,
           showSubmitButton: false,
+          isBusiness: _txIsBusiness,
+          businessPercent: _txBusinessPercent,
+          onToggleBusiness: (val) {
+            setState(() {
+              _txIsBusiness = val;
+              if (val && _txBusinessPercent == 0) _txBusinessPercent = 100;
+            });
+          },
+          onChangeBusinessPercent: (pct) {
+            setState(() => _txBusinessPercent = pct);
+          },
         );
 
       case AppShellMode.transferStep1:
@@ -3406,6 +3568,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         final sub = tx.subcategory.trim().toLowerCase();
         final matchesCredit = isCreditFilter &&
             (sub == target ||
+             ((cat == 'виплата за' || cat == 'payment for') && sub == target) ||
              cat == 'виплата за $target' ||
              cat == 'payment for $target' ||
              (cat.startsWith('виплата за ') && cat.endsWith(target)) ||
@@ -3480,6 +3643,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       account = _userAccounts.firstWhere((a) => a.name == tx.account);
     } catch (_) {}
 
+    final isBiz = tx.businessPercent != null
+        ? tx.businessPercent! > 0
+        : (account?.isBusiness ?? false);
+
     AccountModel? creditAcc;
     for (final acc in _userAccounts) {
       if (acc.isCredit) {
@@ -3491,6 +3658,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             (sub.isNotEmpty && sub == target) ||
             cat == 'виплата за $target' ||
             cat == 'payment for $target' ||
+            ((cat == 'виплата за' || cat == 'payment for') && sub == target) ||
             (cat.startsWith('виплата за ') && cat.endsWith(target)) ||
             (cat.startsWith('payment for ') && cat.endsWith(target))) {
           creditAcc = acc;
@@ -3522,6 +3690,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final accIconId = account != null && account.icon != null && account.icon!.isNotEmpty
         ? account.icon!
         : IconCatalog.suggestIconForName(tx.account);
+
+    final isLegacyCreditFormat = hasSubcategory &&
+        (tx.category.toLowerCase() == 'виплата за ${tx.subcategory.toLowerCase()}' ||
+         tx.category.toLowerCase() == 'payment for ${tx.subcategory.toLowerCase()}');
+    final displayCategory = isLegacyCreditFormat
+        ? (tx.category.toLowerCase().startsWith('payment') ? 'Payment for' : 'Виплата за')
+        : tx.category;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 6),
@@ -3558,7 +3733,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   style: const TextStyle(fontSize: 14, color: Colors.white),
                   children: [
                     TextSpan(
-                      text: tx.category,
+                      text: displayCategory,
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                     if (hasSubcategory) ...[
@@ -3631,6 +3806,25 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 ],
               ),
             ),
+            if (isBiz) ...[
+              const SizedBox(width: 5),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF38BDF8).withOpacity(0.18),
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: const Color(0xFF38BDF8).withOpacity(0.4)),
+                ),
+                child: Text(
+                  '💼 ${tx.businessPercent ?? 100}%',
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF38BDF8),
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -4192,6 +4386,40 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       );
                     },
                   ),
+                  _buildDrawerItem(
+                    icon: Icons.work_outline,
+                    iconColor: const Color(0xFF38BDF8),
+                    title: 'menu_business_tax'.tr(),
+                    trailing: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF59E0B).withOpacity(0.2),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: const Color(0xFFF59E0B), width: 1),
+                      ),
+                      child: const Text(
+                        'PRO',
+                        style: TextStyle(
+                          color: Color(0xFFF59E0B),
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    onTap: () async {
+                      Navigator.pop(context);
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (ctx) => BusinessHubScreen(
+                            repository: widget.repository,
+                            initialMonthId: _selectedMonthId,
+                          ),
+                        ),
+                      );
+                      _loadMonthData(_selectedMonthId);
+                    },
+                  ),
 
                   const SizedBox(height: 12),
                   const Divider(color: Colors.white10, height: 1, thickness: 1),
@@ -4322,11 +4550,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          backgroundColor: const Color(0xFF1E293B),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: Text(
-            'select_language_title'.tr(),
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          backgroundColor: AppDialog.backgroundColor,
+          shape: AppDialog.shape,
+          titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+          actionsPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          actionsAlignment: MainAxisAlignment.center,
+          title: Center(
+            child: Text(
+              'select_language_title'.tr(),
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
+            ),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -4336,10 +4569,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
               return ListTile(
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                tileColor: isSelected ? const Color(0xFF6366F1).withOpacity(0.15) : null,
+                tileColor: isSelected ? const Color(0xFF10B981).withOpacity(0.15) : null,
                 leading: Icon(
                   isSelected ? Icons.radio_button_checked : Icons.radio_button_off,
-                  color: isSelected ? const Color(0xFF6366F1) : Colors.white38,
+                  color: isSelected ? const Color(0xFF10B981) : Colors.white38,
                 ),
                 title: Text(
                   displayName,
@@ -4352,7 +4585,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   code.toUpperCase(),
                   style: TextStyle(
                     fontSize: 12,
-                    color: isSelected ? const Color(0xFF818CF8) : Colors.white30,
+                    color: isSelected ? const Color(0xFF10B981) : Colors.white30,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -4364,12 +4597,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             }).toList(),
           ),
           actions: [
-            TextButton(
+            AppDialog.cancelButton(
+              text: 'close'.tr(),
               onPressed: () => Navigator.pop(ctx),
-              child: Text(
-                'close'.tr(),
-                style: const TextStyle(color: Colors.white70),
-              ),
             ),
           ],
         );
@@ -4394,6 +4624,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       },
       child: MetalBackground(
         child: Scaffold(
+        resizeToAvoidBottomInset: false,
         backgroundColor: Colors.transparent,
         appBar: _buildAppBar(),
         drawer: _shellMode == AppShellMode.home ? _buildDrawer() : null,

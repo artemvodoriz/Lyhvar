@@ -130,6 +130,7 @@ class AccountsScreenState extends State<AccountsScreen> {
     final monthlyPaymentController = TextEditingController();
     final initialPaidController = TextEditingController();
     bool isCredit = false;
+    bool isBusiness = false;
     String selectedSubtype = 'card';
     String selectedCurrency = 'EUR';
     String selectedIcon = 'credit-card';
@@ -448,6 +449,22 @@ class AccountsScreenState extends State<AccountsScreen> {
                         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                       ),
                     ),
+                    const SizedBox(height: 10),
+                    CheckboxListTile(
+                      value: isBusiness,
+                      activeColor: const Color(0xFF38BDF8),
+                      checkColor: Colors.black,
+                      contentPadding: EdgeInsets.zero,
+                      title: const Row(
+                        children: [
+                          Icon(Icons.work_outline, size: 18, color: Color(0xFF38BDF8)),
+                          SizedBox(width: 8),
+                          Text('Бізнес-рахунок', style: TextStyle(color: Colors.white, fontSize: 14)),
+                        ],
+                      ),
+                      subtitle: const Text('Використовується для доходів та витрат бізнесу', style: TextStyle(color: Colors.white38, fontSize: 11)),
+                      onChanged: (val) => setDialogState(() => isBusiness = val ?? false),
+                    ),
                   ] else ...[
                     TextField(
                       controller: totalCreditController,
@@ -590,6 +607,7 @@ class AccountsScreenState extends State<AccountsScreen> {
                         isCredit: isCredit,
                         isCash: isCash,
                         isPaymentSystem: isPaymentSystem,
+                        isBusiness: isBusiness,
                         totalCreditAmount: isCredit ? totalCredit : null,
                         monthlyPayment: isCredit ? monthlyPay : null,
                         initialPaidAmount: isCredit ? initialPaid : null,
@@ -655,6 +673,7 @@ class AccountsScreenState extends State<AccountsScreen> {
       text: account.initialPaidAmount != null ? account.initialPaidAmount!.toStringAsFixed(2) : '',
     );
     bool isCredit = account.isCredit;
+    bool isBusiness = account.isBusiness;
     String selectedSubtype = account.isPaymentSystem
         ? 'payment_system'
         : (account.isCash ? 'cash' : 'card');
@@ -983,6 +1002,22 @@ class AccountsScreenState extends State<AccountsScreen> {
                           return null;
                         },
                       ),
+                      const SizedBox(height: 10),
+                      CheckboxListTile(
+                        value: isBusiness,
+                        activeColor: const Color(0xFF38BDF8),
+                        checkColor: Colors.black,
+                        contentPadding: EdgeInsets.zero,
+                        title: const Row(
+                          children: [
+                            Icon(Icons.work_outline, size: 18, color: Color(0xFF38BDF8)),
+                            SizedBox(width: 8),
+                            Text('Бізнес-рахунок', style: TextStyle(color: Colors.white, fontSize: 14)),
+                          ],
+                        ),
+                        subtitle: const Text('Використовується для доходів та витрат бізнесу', style: TextStyle(color: Colors.white38, fontSize: 11)),
+                        onChanged: (val) => setDialogState(() => isBusiness = val ?? false),
+                      ),
                     ] else ...[
                       TextFormField(
                         controller: totalCreditController,
@@ -1191,6 +1226,7 @@ class AccountsScreenState extends State<AccountsScreen> {
             isCredit: isCredit,
             isCash: isCash,
             isPaymentSystem: isPaymentSystem,
+            isBusiness: isBusiness,
             totalCreditAmount: isCredit ? totalCredit : null,
             monthlyPayment: isCredit ? monthlyPay : null,
             initialPaidAmount: isCredit ? initialPaid : null,
@@ -1706,6 +1742,30 @@ class AccountsScreenState extends State<AccountsScreen> {
                               fontWeight: FontWeight.bold,
                               color: Color(0xFFA78BFA),
                             ),
+                          ),
+                        ),
+                      if (account.isBusiness)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF38BDF8).withOpacity(0.2),
+                            borderRadius: BorderRadius.circular(4),
+                            border: Border.all(color: const Color(0xFF38BDF8).withOpacity(0.5)),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.work_outline, size: 10, color: Color(0xFF38BDF8)),
+                              SizedBox(width: 3),
+                              Text(
+                                'Бізнес',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF38BDF8),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       if (isArchived)

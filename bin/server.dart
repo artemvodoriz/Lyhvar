@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:lyhvar/models/account_model.dart';
+import 'package:lyhvar/models/business_asset.dart';
 import 'package:lyhvar/models/category_model.dart';
 import 'package:lyhvar/models/custom_svg_icon.dart';
 import 'package:lyhvar/models/transaction_item.dart';
@@ -82,6 +83,8 @@ void main() async {
           account: data['account'] as String,
           amount: (data['amount'] as num).toDouble(),
           currency: data['currency'] as String? ?? 'EUR',
+          businessPercent: (data['businessPercent'] as num?)?.toInt(),
+          taxRole: data['taxRole'] as String?,
         );
 
         await repository.addTransaction(monthId: monthId, transaction: tx);
@@ -244,6 +247,35 @@ void main() async {
         final paid = await repository.getCreditPaidAmount(name);
         request.response.headers.contentType = ContentType.json;
         request.response.write(jsonEncode({'paid': paid}));
+      } else if (path == '/api/assets' && request.method == 'GET') {
+        final assets = await repository.loadAssets();
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode(assets.map((a) => a.toJson()).toList()));
+      } else if (path == '/api/assets' && request.method == 'POST') {
+        final body = await utf8.decodeStream(request);
+        final list = jsonDecode(body) as List;
+        final assets = list.map((e) => BusinessAsset.fromJson(e as Map<String, dynamic>)).toList();
+        await repository.saveAssets(assets);
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode({'success': true}));
+      } else if (path == '/api/asset' && request.method == 'POST') {
+        final body = await utf8.decodeStream(request);
+        final data = jsonDecode(body) as Map<String, dynamic>;
+        await repository.addAsset(BusinessAsset.fromJson(data));
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode({'success': true}));
+      } else if (path == '/api/delete-asset' && request.method == 'POST') {
+        final body = await utf8.decodeStream(request);
+        final data = jsonDecode(body) as Map<String, dynamic>;
+        await repository.deleteAsset(data['id'] as String);
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode({'success': true}));
+      } else if (path == '/api/sync-business-report' && request.method == 'POST') {
+        final body = await utf8.decodeStream(request);
+        final data = jsonDecode(body) as Map<String, dynamic>;
+        await repository.syncBusinessReport(data['monthId'] as String);
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode({'success': true}));
       } else if (path == '/api/refactor-account' && request.method == 'POST') {
         final body = await utf8.decodeStream(request);
         final data = jsonDecode(body) as Map<String, dynamic>;

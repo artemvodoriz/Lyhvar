@@ -14,6 +14,7 @@ import '../widgets/transfer_icon.dart';
 import '../widgets/vfd_display.dart';
 import '../widgets/button_dot_grid.dart';
 import '../widgets/sentence_capitalization_formatter.dart';
+import '../widgets/app_dialog.dart';
 
 /// Screen for adding and editing account-to-account fund transfers, currency exchanges,
 /// and withdrawals in a clean two-step workflow adhering to the unified design language.
@@ -588,81 +589,58 @@ class _AddTransferScreenState extends State<AddTransferScreen>
   }
 
   void _showNoteDialog() {
-    showModalBottomSheet(
+    final noteCtrl = TextEditingController(text: _noteController.text);
+    showDialog(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: const Color(0xFF1E293B),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppDialog.backgroundColor,
+        shape: AppDialog.shape,
+        titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        actionsAlignment: MainAxisAlignment.center,
+        title: Center(
+          child: Text(
+            'comment_transfer'.tr(),
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
+          ),
+        ),
+        content: SizedBox(
+          width: 360,
+          child: TextField(
+            controller: noteCtrl,
+            autofocus: true,
+            minLines: 5,
+            maxLines: 5,
+            maxLength: 200,
+            textCapitalization: TextCapitalization.sentences,
+            inputFormatters: const [SentenceCapitalizationFormatter()],
+            style: const TextStyle(color: Colors.white, fontSize: 15),
+            buildCounter: (context, {required currentLength, required isFocused, maxLength}) => Text(
+              '$currentLength / $maxLength',
+              style: const TextStyle(color: Colors.white38, fontSize: 11),
+            ),
+            decoration: AppDialog.inputDecoration(
+              hintText: 'enter_comment'.tr(),
+              focusedBorderColor: const Color(0xFF818CF8),
+            ),
+          ),
+        ),
+        actions: [
+          AppDialog.cancelButton(
+            onPressed: () => Navigator.pop(ctx),
+          ),
+          AppDialog.primaryButton(
+            text: 'done'.tr(),
+            backgroundColor: const Color(0xFF818CF8),
+            onPressed: () {
+              final cleanText = noteCtrl.text.replaceAll('\r', '').replaceAll('\n', ' ').trim();
+              setState(() => _noteController.text = cleanText);
+              Navigator.pop(ctx);
+            },
+          ),
+        ],
       ),
-      builder: (ctx) {
-        return Padding(
-          padding: EdgeInsets.only(
-            left: 16.0,
-            right: 16.0,
-            top: 16.0,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 16.0,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 14),
-                  decoration: BoxDecoration(
-                    color: Colors.white24,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const Text(
-                'Коментар / примітка',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _noteController,
-                autofocus: true,
-                textCapitalization: TextCapitalization.sentences,
-                inputFormatters: const [SentenceCapitalizationFormatter()],
-                style: const TextStyle(color: Colors.white),
-                decoration: InputDecoration(
-                  hintText: 'Додайте примітку до трансферу...',
-                  hintStyle: const TextStyle(color: Colors.white38),
-                  filled: true,
-                  fillColor: const Color(0xFF0F172A),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(color: Color(0xFF334155)),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(color: Color(0xFF3B82F6), width: 1.5),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                  onPressed: () {
-                    setState(() {});
-                    Navigator.pop(ctx);
-                  },
-                  child: const Text('Готово', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
     );
   }
 
@@ -792,6 +770,7 @@ class _AddTransferScreenState extends State<AddTransferScreen>
       },
       child: MetalBackground(
         child: Scaffold(
+        resizeToAvoidBottomInset: false,
         backgroundColor: Colors.transparent,
         appBar: AppBar(
           centerTitle: true,

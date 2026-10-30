@@ -9,7 +9,8 @@
     "name": "DB Business",
     "currency": "EUR",
     "icon": "svg_deutschebank_2535",
-    "color": "#38BDF8"
+    "color": "#38BDF8",
+    "isBusiness": true
   },
   {
     "name": "Гаманець",

@@ -14,7 +14,10 @@ import '../widgets/confirm_delete_dialog.dart';
 import '../widgets/numpad_widget.dart';
 import '../widgets/vfd_display.dart';
 import '../widgets/button_dot_grid.dart';
+import '../widgets/custom_business_switch.dart';
+import '../widgets/app_dialog.dart';
 import '../widgets/sentence_capitalization_formatter.dart';
+import '../services/app_haptics.dart';
 
 /// Ergonomic transaction entry and editing screen with customizable Numpad,
 /// dedicated quick-selector sheets for Account, Category, and Note, and large amount display.
@@ -48,6 +51,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
   String _selectedSubcategory = '';
   final TextEditingController _noteController = TextEditingController();
   DateTime _selectedDate = DateTime.now();
+  bool _isBusiness = false;
+  int _businessPercent = 100;
 
   List<CategoryModel> _categories = [];
   List<AccountModel> _accounts = [];
@@ -72,6 +77,13 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
       _selectedCategory = tx.category;
       _selectedSubcategory = tx.subcategory;
       _noteController.text = tx.note;
+      if (tx.businessPercent != null) {
+        _isBusiness = tx.businessPercent! > 0;
+        _businessPercent = tx.businessPercent! > 0 ? tx.businessPercent! : 100;
+      } else {
+        _isBusiness = false;
+        _businessPercent = 100;
+      }
       final parsedDate = DateTime.tryParse(tx.date);
       if (parsedDate != null) {
         _selectedDate = parsedDate;
@@ -135,6 +147,15 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
         _accounts = accs;
         _monthlyBudget = budget;
         _isLoading = false;
+        if (_isEditing && widget.initialTransaction?.businessPercent == null) {
+          final currentAcc = accs.firstWhere(
+            (a) => a.name == _selectedAccount,
+            orElse: () => AccountModel(name: _selectedAccount),
+          );
+          if (currentAcc.isBusiness) {
+            _isBusiness = true;
+          }
+        }
       });
     }
   }
@@ -370,6 +391,12 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
                           setState(() {
                             _selectedAccount = acc.name;
                             _highlightAccount = false;
+                            if (!_isEditing) {
+                              _isBusiness = acc.isBusiness;
+                              if (acc.isBusiness) {
+                                _businessPercent = 100;
+                              }
+                            }
                           });
                           Navigator.pop(ctx);
                         },
@@ -663,39 +690,153 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
     await showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1E293B),
-        title: const Center(child: Text('Коментар / Примітка')),
-        content: TextField(
-          controller: noteCtrl,
-          autofocus: true,
-          maxLines: 3,
-          textCapitalization: TextCapitalization.sentences,
-          inputFormatters: const [SentenceCapitalizationFormatter()],
-          decoration: const InputDecoration(
-            hintText: 'наприклад: Kaufland, продукти Ванді, подарунок...',
-            border: OutlineInputBorder(),
+        backgroundColor: AppDialog.backgroundColor,
+        shape: AppDialog.shape,
+        titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        actionsAlignment: MainAxisAlignment.center,
+        title: Center(
+          child: Text(
+            'comment'.tr(),
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
+          ),
+        ),
+        content: SizedBox(
+          width: 360,
+          child: TextField(
+            controller: noteCtrl,
+            autofocus: true,
+            minLines: 5,
+            maxLines: 5,
+            maxLength: 200,
+            textCapitalization: TextCapitalization.sentences,
+            inputFormatters: const [SentenceCapitalizationFormatter()],
+            style: const TextStyle(color: Colors.white, fontSize: 15),
+            buildCounter: (context, {required currentLength, required isFocused, maxLength}) => Text(
+              '$currentLength / $maxLength',
+              style: const TextStyle(color: Colors.white38, fontSize: 11),
+            ),
+            decoration: AppDialog.inputDecoration(
+              hintText: 'enter_comment'.tr(),
+              focusedBorderColor: const Color(0xFF818CF8),
+            ),
           ),
         ),
         actions: [
-          if (_noteController.text.isNotEmpty)
-            TextButton(
-              onPressed: () {
-                setState(() => _noteController.clear());
-                Navigator.pop(ctx);
-              },
-              child: const Text('Очистити', style: TextStyle(color: Colors.redAccent)),
-            ),
-          TextButton(
+          AppDialog.cancelButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Скасувати'),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1)),
+          AppDialog.primaryButton(
+            text: 'done'.tr(),
+            backgroundColor: const Color(0xFF818CF8),
             onPressed: () {
-              setState(() => _noteController.text = noteCtrl.text.trim());
+              final cleanText = noteCtrl.text.replaceAll('\r', '').replaceAll('\n', ' ').trim();
+              setState(() => _noteController.text = cleanText);
               Navigator.pop(ctx);
             },
-            child: const Text('Зберегти', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPercentButton({
+    required String label,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: () {
+          AppHaptics.buttonClick();
+          onTap();
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeInOut,
+          height: 28,
+          decoration: BoxDecoration(
+            color: isSelected ? const Color(0xFF10B981) : const Color(0xFF0F172A),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: isSelected ? const Color(0xFF34D399) : const Color(0xFF334155),
+              width: 1.0,
+            ),
+            boxShadow: isSelected
+                ? [
+                    BoxShadow(
+                      color: const Color(0xFF10B981).withOpacity(0.35),
+                      blurRadius: 4,
+                      spreadRadius: 0.5,
+                    ),
+                  ]
+                : null,
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: TextStyle(
+              color: isSelected ? Colors.white : Colors.white70,
+              fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+              fontSize: 12,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showCustomPercentDialog() {
+    final controller = TextEditingController(text: _businessPercent.toString());
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppDialog.backgroundColor,
+        shape: AppDialog.shape,
+        titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        actionsAlignment: MainAxisAlignment.center,
+        title: const Center(
+          child: Text(
+            'Частка для бізнесу (%)',
+            style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+        ),
+        content: TextField(
+          controller: controller,
+          keyboardType: TextInputType.number,
+          autofocus: true,
+          style: const TextStyle(color: Colors.white, fontSize: 16),
+          decoration: AppDialog.inputDecoration(
+            hintText: 'Введіть % (1 - 100)',
+            suffixText: '%',
+            focusedBorderColor: AppDialog.businessColor,
+          ),
+          onSubmitted: (_) {
+            final val = int.tryParse(controller.text.trim());
+            if (val != null && val > 0 && val <= 100) {
+              setState(() => _businessPercent = val);
+            }
+            Navigator.pop(ctx);
+          },
+        ),
+        actions: [
+          AppDialog.cancelButton(
+            onPressed: () => Navigator.pop(ctx),
+          ),
+          AppDialog.primaryButton(
+            text: 'save'.tr(),
+            backgroundColor: AppDialog.businessColor,
+            onPressed: () {
+              final val = int.tryParse(controller.text.trim());
+              if (val != null && val > 0 && val <= 100) {
+                setState(() => _businessPercent = val);
+              }
+              Navigator.pop(ctx);
+            },
           ),
         ],
       ),
@@ -705,12 +846,23 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
   Future<void> _showQuickAddCategory() async {
     final catController = TextEditingController();
     final subcatController = TextEditingController();
+    final currentColor = !_isExpense ? const Color(0xFF10B981) : const Color(0xFFEF4444);
 
     await showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1E293B),
-        title: const Center(child: Text('Створити нову категорію')),
+        backgroundColor: AppDialog.backgroundColor,
+        shape: AppDialog.shape,
+        titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        actionsAlignment: MainAxisAlignment.center,
+        title: Center(
+          child: Text(
+            !_isExpense ? 'new_income_category'.tr() : 'new_expense_category'.tr(),
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
+          ),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -719,21 +871,32 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
               autofocus: true,
               textCapitalization: TextCapitalization.sentences,
               inputFormatters: const [SentenceCapitalizationFormatter()],
-              decoration: const InputDecoration(labelText: 'Назва категорії'),
+              style: const TextStyle(color: Colors.white, fontSize: 15),
+              decoration: AppDialog.inputDecoration(
+                hintText: 'category_name'.tr(),
+                focusedBorderColor: currentColor,
+              ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             TextField(
               controller: subcatController,
               textCapitalization: TextCapitalization.sentences,
               inputFormatters: const [SentenceCapitalizationFormatter()],
-              decoration: const InputDecoration(labelText: 'Підкатегорія (необов\'язково)'),
+              style: const TextStyle(color: Colors.white, fontSize: 15),
+              decoration: AppDialog.inputDecoration(
+                hintText: 'subcategory_name'.tr(),
+                focusedBorderColor: currentColor,
+              ),
             ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Скасувати')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1)),
+          AppDialog.cancelButton(
+            onPressed: () => Navigator.pop(ctx),
+          ),
+          AppDialog.primaryButton(
+            text: 'create'.tr(),
+            backgroundColor: currentColor,
             onPressed: () async {
               final cat = catController.text.trim();
               final sub = subcatController.text.trim();
@@ -756,7 +919,6 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
                 if (mounted) Navigator.pop(ctx);
               }
             },
-            child: const Text('Зберегти', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -798,6 +960,23 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
     final finalAmount = _isExpense ? -amountVal : amountVal;
     final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
 
+    final selectedAccModel = _accounts.firstWhere(
+      (a) => a.name == _selectedAccount,
+      orElse: () => AccountModel(name: _selectedAccount, currency: _currency),
+    );
+
+    final int? finalBusinessPercent;
+    if (_isBusiness) {
+      finalBusinessPercent = _businessPercent > 0 ? _businessPercent : 100;
+    } else if (selectedAccModel.isBusiness ||
+        (_isEditing &&
+            ((widget.initialTransaction?.businessPercent != null && widget.initialTransaction!.businessPercent! > 0) ||
+                _accounts.any((a) => a.name == widget.initialTransaction?.account && a.isBusiness)))) {
+      finalBusinessPercent = 0;
+    } else {
+      finalBusinessPercent = null;
+    }
+
     final tx = TransactionItem(
       date: dateStr,
       category: _selectedCategory,
@@ -806,6 +985,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
       account: _selectedAccount,
       amount: finalAmount,
       currency: _currency,
+      businessPercent: finalBusinessPercent,
     );
 
     if (_isEditing) {
@@ -843,6 +1023,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
       },
       child: MetalBackground(
         child: Scaffold(
+        resizeToAvoidBottomInset: false,
         backgroundColor: Colors.transparent,
         appBar: AppBar(
           centerTitle: true,
@@ -1252,41 +1433,153 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> with Single
                                         ),
                                       ),
 
-                                      // Row 3: Comment (Only if comment is added!)
-                                      if (_noteController.text.trim().isNotEmpty) ...[
-                                        const Divider(color: Color(0xFF334155), height: 12),
-                                        InkWell(
-                                          onTap: _showNoteDialog,
+                                      // Row 3: Business Allocation (PRO)
+                                      const Divider(color: Color(0xFF334155), height: 6, thickness: 1),
+                                      Container(
+                                        decoration: BoxDecoration(
+                                          color: Colors.transparent,
                                           borderRadius: BorderRadius.circular(8),
-                                          child: Padding(
-                                            padding: const EdgeInsets.symmetric(vertical: 6),
-                                            child: Row(
-                                              children: [
-                                                const Icon(
-                                                  Icons.chat_bubble_outline,
-                                                  size: 20,
-                                                  color: Color(0xFF818CF8),
+                                          border: Border.all(color: Colors.transparent, width: 1.5),
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                                          children: [
+                                            InkWell(
+                                              onTap: () {
+                                                setState(() {
+                                                  _isBusiness = !_isBusiness;
+                                                  if (_isBusiness && _businessPercent == 0) _businessPercent = 100;
+                                                });
+                                              },
+                                              borderRadius: BorderRadius.circular(8),
+                                              child: Padding(
+                                                padding: const EdgeInsets.symmetric(vertical: 3.0, horizontal: 6),
+                                                child: Row(
+                                                  children: [
+                                                    SizedBox(
+                                                      width: 24,
+                                                      height: 24,
+                                                      child: Center(
+                                                        child: Icon(
+                                                          Icons.work_outline,
+                                                          size: 20,
+                                                          color: _isBusiness ? const Color(0xFF10B981) : Colors.white38,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 12),
+                                                    Expanded(
+                                                      child: Text(
+                                                        'Для бізнесу / податкової',
+                                                        style: TextStyle(
+                                                          fontSize: 14.5,
+                                                          fontWeight: _isBusiness ? FontWeight.w600 : FontWeight.w500,
+                                                          color: _isBusiness ? Colors.white : Colors.white60,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    CustomBusinessSwitch(
+                                                      value: _isBusiness,
+                                                      onChanged: (val) {
+                                                        setState(() {
+                                                          _isBusiness = val;
+                                                          if (val && _businessPercent == 0) _businessPercent = 100;
+                                                        });
+                                                      },
+                                                    ),
+                                                  ],
                                                 ),
-                                                const SizedBox(width: 12),
-                                                Expanded(
-                                                  child: Text(
-                                                    _noteController.text.trim(),
-                                                    maxLines: 2,
-                                                    overflow: TextOverflow.ellipsis,
-                                                    style: const TextStyle(
-                                                      fontSize: 14.5,
-                                                      color: Colors.white70,
-                                                      fontWeight: FontWeight.w500,
+                                              ),
+                                            ),
+                                            if (_isBusiness) ...[
+                                              const SizedBox(height: 6),
+                                              Padding(
+                                                padding: const EdgeInsets.fromLTRB(8, 2, 8, 6),
+                                                child: Center(
+                                                  child: ConstrainedBox(
+                                                    constraints: const BoxConstraints(maxWidth: 320),
+                                                    child: Row(
+                                                      mainAxisAlignment: MainAxisAlignment.center,
+                                                      children: [
+                                                        for (final pct in [100, 50, 30]) ...[
+                                                          Expanded(
+                                                            child: _buildPercentButton(
+                                                              label: '$pct%',
+                                                              isSelected: _businessPercent == pct,
+                                                              onTap: () {
+                                                                setState(() => _businessPercent = pct);
+                                                              },
+                                                            ),
+                                                          ),
+                                                          const SizedBox(width: 8),
+                                                        ],
+                                                        Expanded(
+                                                          child: _buildPercentButton(
+                                                            label: (_businessPercent != 100 && _businessPercent != 50 && _businessPercent != 30)
+                                                                ? '$_businessPercent%'
+                                                                : '...%',
+                                                            isSelected: (_businessPercent != 100 && _businessPercent != 50 && _businessPercent != 30),
+                                                            onTap: () => _showCustomPercentDialog(),
+                                                          ),
+                                                        ),
+                                                      ],
                                                     ),
                                                   ),
                                                 ),
-                                                IconButton(
-                                                  icon: const Icon(Icons.close, size: 18, color: Colors.white38),
-                                                  padding: EdgeInsets.zero,
-                                                  constraints: const BoxConstraints(),
-                                                  onPressed: () => setState(() => _noteController.clear()),
-                                                ),
-                                              ],
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
+
+                                      // Row 4: Comment (Only if comment is added, always last!)
+                                      if (_noteController.text.trim().isNotEmpty) ...[
+                                        const Divider(color: Color(0xFF334155), height: 6, thickness: 1),
+                                        Container(
+                                          decoration: BoxDecoration(
+                                            color: Colors.transparent,
+                                            borderRadius: BorderRadius.circular(8),
+                                            border: Border.all(color: Colors.transparent, width: 1.5),
+                                          ),
+                                          child: InkWell(
+                                            onTap: _showNoteDialog,
+                                            borderRadius: BorderRadius.circular(8),
+                                            child: Padding(
+                                              padding: const EdgeInsets.symmetric(vertical: 3.0, horizontal: 6),
+                                              child: Row(
+                                                children: [
+                                                  const SizedBox(
+                                                    width: 24,
+                                                    height: 24,
+                                                    child: Center(
+                                                      child: Icon(
+                                                        Icons.chat_bubble_outline,
+                                                        size: 20,
+                                                        color: Color(0xFF818CF8),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 12),
+                                                  Expanded(
+                                                    child: Text(
+                                                      _noteController.text.trim(),
+                                                      maxLines: 2,
+                                                      overflow: TextOverflow.ellipsis,
+                                                      style: const TextStyle(
+                                                        fontSize: 14.5,
+                                                        color: Colors.white70,
+                                                        fontWeight: FontWeight.w500,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  IconButton(
+                                                    icon: const Icon(Icons.close, size: 18, color: Colors.white38),
+                                                    padding: EdgeInsets.zero,
+                                                    constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                                                    onPressed: () => setState(() => _noteController.clear()),
+                                                  ),
+                                                ],
+                                              ),
                                             ),
                                           ),
                                         ),

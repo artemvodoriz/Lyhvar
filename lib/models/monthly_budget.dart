@@ -1,3 +1,4 @@
+import 'tax_allowance_item.dart';
 import 'transaction_item.dart';
 import 'transfer_item.dart';
 
@@ -9,6 +10,7 @@ class MonthlyBudget {
   final Map<String, double> openingBalances;
   final List<TransferItem> transfers;
   final List<TransactionItem> transactions;
+  final List<TaxAllowanceItem> taxAllowances;
 
   MonthlyBudget({
     required this.monthId,
@@ -17,6 +19,7 @@ class MonthlyBudget {
     required this.openingBalances,
     required this.transfers,
     required this.transactions,
+    this.taxAllowances = const [],
   });
 
   /// Total EUR income for the month.

@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:yaml/yaml.dart';
 import '../models/monthly_budget.dart';
+import '../models/tax_allowance_item.dart';
 import '../models/transaction_item.dart';
 import '../models/transfer_item.dart';
 
@@ -54,6 +55,7 @@ class MarkdownParser {
 
     final transfers = <TransferItem>[];
     final transactions = <TransactionItem>[];
+    final taxAllowances = <TaxAllowanceItem>[];
 
     String currentSection = '';
 
@@ -66,9 +68,14 @@ class MarkdownParser {
         currentSection = 'transfers';
       } else if (line.startsWith('## Транзакції')) {
         currentSection = 'transactions';
-      } else if (line.startsWith('## Підсумки') || (line.startsWith('##') && currentSection.isNotEmpty)) {
+      } else if (line.startsWith('## Податкові нарахування') || line.startsWith('## Податкові коригування')) {
+        currentSection = 'taxAllowances';
+      } else if (line.startsWith('## Підсумки') || (line.startsWith('##') && currentSection.isNotEmpty && currentSection != 'taxAllowances')) {
         currentSection = 'summary';
-      } else if (line.startsWith('|') && !line.startsWith('| Дата') && !line.startsWith('| :---')) {
+      } else if (line.startsWith('|') &&
+          !line.startsWith('| Дата') &&
+          !line.startsWith('| Назва') &&
+          !line.startsWith('| :---')) {
         final parts = line.split('|').map((p) => p.trim()).toList();
         // Skip empty boundary strings from split
         if (parts.isNotEmpty && parts.first.isEmpty) parts.removeAt(0);
@@ -80,6 +87,9 @@ class MarkdownParser {
         } else if (currentSection == 'transactions') {
           final tx = TransactionItem.fromMarkdownParts(parts);
           if (tx != null) transactions.add(tx);
+        } else if (currentSection == 'taxAllowances') {
+          final allowance = TaxAllowanceItem.fromMarkdownParts(parts: parts, monthId: monthId);
+          if (allowance != null) taxAllowances.add(allowance);
         }
       }
     }
@@ -91,6 +101,7 @@ class MarkdownParser {
       openingBalances: openingBalances,
       transfers: transfers,
       transactions: transactions,
+      taxAllowances: taxAllowances,
     );
   }
 
@@ -125,12 +136,23 @@ class MarkdownParser {
 
     // Transactions Section
     buffer.writeln('## Транзакції');
-    buffer.writeln('| Дата | Категорія | Підкатегорія | Примітка | Рахунок | Сума | Валюта |');
-    buffer.writeln('| :--- | :--- | :--- | :--- | :--- | :--- | :--- |');
+    buffer.writeln('| Дата | Категорія | Підкатегорія | Примітка | Рахунок | Сума | Валюта | Бізнес |');
+    buffer.writeln('| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |');
     for (final tx in budget.transactions) {
       buffer.writeln(tx.toMarkdownRow());
     }
     buffer.writeln();
+
+    // Tax Allowances Section (only if any exist)
+    if (budget.taxAllowances.isNotEmpty) {
+      buffer.writeln('## Податкові нарахування');
+      buffer.writeln('| Назва | Одиниця | Кількість | Ставка | Сума | Валюта |');
+      buffer.writeln('| :--- | :--- | :--- | :--- | :--- | :--- |');
+      for (final item in budget.taxAllowances) {
+        buffer.writeln(item.toMarkdownRow());
+      }
+      buffer.writeln();
+    }
 
     // Summary Section
     buffer.writeln('## Підсумки місяця');

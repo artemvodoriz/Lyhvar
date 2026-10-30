@@ -1,12 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
 import '../models/account_model.dart';
+import '../models/business_asset.dart';
 import '../models/category_model.dart';
 import '../models/custom_svg_icon.dart';
 import '../models/monthly_budget.dart';
 import '../models/transaction_item.dart';
 import '../models/transfer_item.dart';
 import 'budget_repository_interface.dart';
+import 'business_report_service.dart';
 import 'category_refactor_engine.dart';
 import 'app_colors.dart';
 import 'markdown_parser.dart';
@@ -63,10 +65,11 @@ class BudgetRepository implements IBudgetRepository {
     return await MarkdownParser.loadFile(file);
   }
 
-  /// Saves a monthly budget.
+  /// Saves a monthly budget and automatically syncs the standalone business report.
   Future<void> saveMonth(MonthlyBudget budget) async {
     final file = File('${_budgetDir.path}/${budget.monthId}.md');
     await MarkdownParser.saveFile(file, budget);
+    await syncBusinessReport(budget.monthId);
   }
 
   /// Adds a new transaction to the specified month (creates the file if not exists).
@@ -115,8 +118,8 @@ class BudgetRepository implements IBudgetRepository {
 
     await saveMonth(budget);
 
-    final isCreditPayment = transaction.category.trim().toLowerCase().startsWith('виплата за ') ||
-        transaction.category.trim().toLowerCase().startsWith('payment for ');
+    final isCreditPayment = transaction.category.trim().toLowerCase().startsWith('виплата за') ||
+        transaction.category.trim().toLowerCase().startsWith('payment for');
     if (autoRegisterCategory && !isCreditPayment) {
       await registerCategory(
         category: transaction.category,
@@ -627,14 +630,73 @@ class BudgetRepository implements IBudgetRepository {
     return totalPaid;
   }
 
+  @override
+  Future<List<BusinessAsset>> loadAssets() async {
+    final assetFile = File('${_budgetDir.path}/assets.json');
+    if (await assetFile.exists()) {
+      try {
+        final content = await assetFile.readAsString();
+        final dynamic decoded = jsonDecode(content);
+        if (decoded is List) {
+          return decoded
+              .whereType<Map<String, dynamic>>()
+              .map((e) => BusinessAsset.fromJson(e))
+              .toList();
+        }
+      } catch (_) {}
+    }
+    return [];
+  }
+
+  @override
+  Future<void> saveAssets(List<BusinessAsset> assets) async {
+    final assetFile = File('${_budgetDir.path}/assets.json');
+    const encoder = JsonEncoder.withIndent('  ');
+    await assetFile.writeAsString(encoder.convert(assets.map((e) => e.toJson()).toList()));
+  }
+
+  @override
+  Future<void> addAsset(BusinessAsset asset) async {
+    final assets = List<BusinessAsset>.from(await loadAssets());
+    final index = assets.indexWhere((a) => a.id == asset.id);
+    if (index >= 0) {
+      assets[index] = asset;
+    } else {
+      assets.add(asset);
+    }
+    await saveAssets(assets);
+  }
+
+  @override
+  Future<void> deleteAsset(String assetId) async {
+    final assets = List<BusinessAsset>.from(await loadAssets());
+    assets.removeWhere((a) => a.id == assetId);
+    await saveAssets(assets);
+  }
+
+  @override
+  Future<void> syncBusinessReport(String monthId) async {
+    final budget = await loadMonth(monthId);
+    if (budget == null) return;
+    final assets = await loadAssets();
+    final accounts = await loadAccounts();
+    await BusinessReportService.syncBusinessReport(
+      budgetDir: _budgetDir,
+      budget: budget,
+      assets: assets,
+      accounts: accounts,
+    );
+  }
+
   bool _isCreditPaymentFor(TransactionItem tx, String creditAccountName) {
-    final cat = tx.category.trim();
-    final sub = tx.subcategory.trim();
+    final cat = tx.category.trim().toLowerCase();
+    final sub = tx.subcategory.trim().toLowerCase();
     final target = creditAccountName.trim().toLowerCase();
-    if (sub.isNotEmpty && sub.toLowerCase() == target) return true;
-    if (cat.toLowerCase() == 'виплата за $target' || cat.toLowerCase() == 'payment for $target') return true;
-    if (cat.toLowerCase().startsWith('виплата за ') || cat.toLowerCase().startsWith('payment for ')) {
-      return cat.toLowerCase().endsWith(target);
+    if (sub.isNotEmpty && sub == target) return true;
+    if (cat == 'виплата за $target' || cat == 'payment for $target') return true;
+    if ((cat == 'виплата за' || cat == 'payment for') && sub == target) return true;
+    if (cat.startsWith('виплата за ') || cat.startsWith('payment for ')) {
+      return cat.endsWith(target);
     }
     return false;
   }

@@ -61,8 +61,8 @@
   - [x] Прибрати невикористані імпорти, методи та змінні в `lib/screens/home_screen.dart` і тестах.
   - [x] Замінити застарілі API (`onPopInvoked` → `onPopInvokedWithResult`, `onReorder` → `onReorderItem`, `DropdownButtonFormField.value` → `initialValue`) та `unnecessary_underscores` (`__` → `_`).
   - [x] Додати крок `flutter analyze` у `.github/workflows/build_apk.yml`.
-- [ ] **Декомпозиція `lib/screens/home_screen.dart`**
-  - Винести діалоги, форми вводу транзакції/трансферу та секції `businessHub` у окремі модулі/віджети для простішої підтримки.
+- [x] **Декомпозиція `lib/screens/home_screen.dart`**
+  - [x] Винесено модальні пікери (`lib/widgets/home_pickers.dart`), діалоги налаштувань (`lib/widgets/home_preference_dialogs.dart`), сітку рахунків із drag-and-drop (`lib/widgets/home_accounts_grid.dart`), стрічку/фільтри (`lib/widgets/home_feed_section.dart`), VFD-підрядки (`lib/widgets/home_vfd_sublines.dart`) та логіку вводу/CRUD (`lib/services/home_numpad_logic.dart`, `lib/screens/home_entry_handlers.dart`) — файл скорочено з 6 603 до 3 107 рядків.
 - [ ] **Офлайн-компіляція `sqlite3` із вихідного коду**
   - Додати вихідний `sqlite3.c` (Public Domain) і налаштувати `hooks.user_defines.sqlite3` (`source: source`) у `pubspec.yaml`, щоб прибрати завантаження prebuilt-бінарників із GitHub і спростити CI/F-Droid збірку.
 - [ ] **Оптимізація macOS-збірки**

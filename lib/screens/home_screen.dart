@@ -11,7 +11,6 @@ import '../models/business_asset.dart';
 import '../services/budget_repository_interface.dart';
 import '../services/business_report_service.dart';
 import '../services/icon_catalog.dart';
-import '../services/theme_service.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/transaction_input_panel.dart';
 import '../widgets/transfer_input_panel.dart';
@@ -23,21 +22,23 @@ import '../widgets/app_dialog.dart';
 import '../widgets/confirm_delete_dialog.dart';
 import '../widgets/confirm_month_create_dialog.dart';
 import '../widgets/vfd_display.dart';
-import '../widgets/fading_edges_wrapper.dart';
 import '../widgets/business_hub_view.dart';
 import '../widgets/add_tax_allowance_view.dart';
 import '../widgets/add_business_asset_view.dart';
-import '../widgets/folder_tabs_bar.dart';
 import '../widgets/business_dialogs.dart';
-import '../widgets/transaction_card.dart';
-import '../widgets/transfer_card.dart';
 import '../widgets/category_creation_dialogs.dart';
 import '../widgets/home_drawer.dart';
+import '../widgets/home_accounts_grid.dart';
+import '../widgets/home_feed_section.dart';
+import '../widgets/home_pickers.dart';
+import '../widgets/home_preference_dialogs.dart';
+import '../widgets/home_vfd_sublines.dart';
 import '../models/tax_allowance_item.dart';
 import '../services/currency_catalog.dart';
 import '../services/currency_rate_service.dart';
 import '../services/record_id.dart';
 import '../services/business_feature_service.dart';
+import '../services/home_numpad_logic.dart';
 import '../services/month_helper.dart';
 import 'accounts_screen.dart';
 import 'business_hub_screen.dart';
@@ -56,59 +57,7 @@ import 'welcome_screen.dart';
 
 export '../models/app_shell_mode.dart';
 
-class _AccountDisplayItem {
-  final String name;
-  final double balance;
-  final String currency;
-  final String? icon;
-  final String? color;
-  final bool isCredit;
-  final bool isCash;
-  final bool isPaymentSystem;
-  final double? remainingDebt;
-
-  _AccountDisplayItem({
-    required this.name,
-    required this.balance,
-    required this.currency,
-    this.icon,
-    this.color,
-    this.isCredit = false,
-    this.isCash = false,
-    this.isPaymentSystem = false,
-    this.remainingDebt,
-  });
-}
-
-abstract class _FeedItem {
-  String get date;
-  String? get monthId;
-  String get id;
-}
-
-class _TransactionFeedItem extends _FeedItem {
-  final TransactionItem transaction;
-  final int index;
-  @override
-  final String? monthId;
-  _TransactionFeedItem(this.transaction, this.index, [this.monthId]);
-  @override
-  String get date => transaction.date;
-  @override
-  String get id => transaction.id;
-}
-
-class _TransferFeedItem extends _FeedItem {
-  final TransferItem transfer;
-  final int index;
-  @override
-  final String? monthId;
-  _TransferFeedItem(this.transfer, this.index, [this.monthId]);
-  @override
-  String get date => transfer.date;
-  @override
-  String get id => transfer.id;
-}
+part 'home_entry_handlers.dart';
 
 /// Main Dashboard screen with persistent VFD display and date selector.
 /// Supports seamless in-place transitions between dashboard, transactions, and transfers.
@@ -272,13 +221,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   String? _selectedAccountFilter;
   bool _isAllPeriodsAccountFilter = false;
   String? _pendingDeleteAccountModalName;
-  List<_FeedItem>? _creditAllFeedItems;
+  List<FeedItem>? _creditAllFeedItems;
   bool _isLoadingCreditFeed = false;
   String? _editingTxMonthId;
   String? _editingTransferMonthId;
   bool _isAccountsExpanded = false;
-  _AccountReorderSlot? _hoveredAccountReorderSlot;
-  _HomeAccountDragData? _activeAccountDragData;
   late final ScrollController _feedScrollController;
   late final ScrollController _expenseFeedScrollController;
   late final ScrollController _incomeFeedScrollController;
@@ -293,6 +240,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   final ValueNotifier<VfdSlotsData> _vfdSlotsNotifier = ValueNotifier<VfdSlotsData>(VfdSlotsData.empty);
   final ValueNotifier<int> _amountRevision = ValueNotifier<int>(0);
   SyncRunner? _syncRunner;
+
+  void _applyState(VoidCallback fn) => setState(fn);
 
   void _startSyncPolling() {
     _syncRunner?.stop();
@@ -747,7 +696,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
     try {
       final isCredit = _isCreditAccount(accountName);
-      final items = <_FeedItem>[];
+      final items = <FeedItem>[];
       final target = accountName.trim().toLowerCase();
 
       if (isCredit) {
@@ -776,20 +725,20 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                (cat.startsWith('виплата за ') && cat.endsWith(target)) ||
                (cat.startsWith('payment for ') && cat.endsWith(target)));
           if (tx.account == accountName || matchesCredit) {
-            items.add(_TransactionFeedItem(tx, i, mId));
+            items.add(TransactionFeedItem(tx, i, mId));
           }
         }
 
         for (int i = budget.transfers.length - 1; i >= 0; i--) {
           final tr = budget.transfers[i];
           if (tr.fromAccount == accountName || tr.toAccount == accountName) {
-            items.add(_TransferFeedItem(tr, i, mId));
+            items.add(TransferFeedItem(tr, i, mId));
           }
         }
       }
 
       final indexed = items.asMap().entries.toList();
-      indexed.sort(_compareFeedItems);
+      indexed.sort(HomeFeedHelper.compareFeedItems);
 
       if (mounted && _selectedAccountFilter == accountName) {
         setState(() {
@@ -1147,1319 +1096,33 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     return DateTime(year, month, 1);
   }
 
-  void _startAddTransaction({required bool isExpense}) {
-    _saveFeedOffsets();
-    setState(() {
-      _returnShellMode = _shellMode;
-      _shellMode = isExpense ? AppShellMode.addExpense : AppShellMode.addIncome;
-      _txIsExpense = isExpense;
-      _txAmountString = '0.00';
-      _txIsCentsInputMode = false;
-      final defaultDebit = _userAccounts.firstWhere(
-        (a) => !a.isCredit && !a.isArchived,
-        orElse: () => _userAccounts.isNotEmpty ? _userAccounts.first : AccountModel(name: '', currency: 'EUR'),
-      );
-
-      // Use the currently opened account filter if present, otherwise fall back to default debit
-      AccountModel targetAcc = defaultDebit;
-      if (_selectedAccountFilter != null && _selectedAccountFilter!.isNotEmpty) {
-        final found = _userAccounts.where((a) => a.name == _selectedAccountFilter).firstOrNull;
-        if (found != null && !found.isArchived) {
-          targetAcc = found;
-        }
-      }
-
-      _txAccount = targetAcc.name;
-      _paymentSourceAccount = '';
-      _txCategory = '';
-      _txSubcategory = '';
-      _txIsBusiness = targetAcc.isBusiness;
-      _txBusinessPercent = 100;
-      _txIsTaxDeduction = false;
-      _txNoteController.clear();
-      _editingTx = null;
-      _editingTxIndex = null;
-      _editingTxMonthId = null;
-      _highlightAccount = false;
-      _highlightCategory = false;
-      _animateVfdRoll = true;
-      _selectedDate = _getDefaultDateForSelectedMonth();
-
-      if (targetAcc.isCredit) {
-        if (isExpense) {
-          if (targetAcc.monthlyPayment != null && targetAcc.monthlyPayment! > 0) {
-            _txAmountString = targetAcc.monthlyPayment!.toStringAsFixed(2);
-          }
-          _txCategory = 'Виплата за';
-          _txSubcategory = targetAcc.name;
-          final firstDebit = _userAccounts.firstWhere(
-            (a) => !a.isCredit && !a.isArchived,
-            orElse: () => _userAccounts.first,
-          );
-          _paymentSourceAccount = firstDebit.name;
-          final sourceAcc = _userAccounts.firstWhere(
-            (a) => a.name == _paymentSourceAccount,
-            orElse: () => AccountModel(name: _paymentSourceAccount),
-          );
-          _txIsBusiness = sourceAcc.isBusiness || targetAcc.isBusiness;
-        }
-      }
-    });
-  }
-
-  void _startEditTransaction(TransactionItem tx, int index, [String? sourceMonthId]) {
-    _saveFeedOffsets();
-    AccountModel? creditAcc;
-    for (final acc in _userAccounts) {
-      if (acc.isCredit) {
-        final target = acc.name.trim().toLowerCase();
-        final cat = tx.category.trim().toLowerCase();
-        final sub = tx.subcategory.trim().toLowerCase();
-        final accName = tx.account.trim().toLowerCase();
-        if (accName == target ||
-            (sub.isNotEmpty && sub == target) ||
-            cat == 'виплата за $target' ||
-            cat == 'payment for $target' ||
-            ((cat == 'виплата за' || cat == 'payment for') && sub == target) ||
-            (cat.startsWith('виплата за ') && cat.endsWith(target)) ||
-            (cat.startsWith('payment for ') && cat.endsWith(target))) {
-          creditAcc = acc;
-          break;
-        }
-      }
-    }
-
-    setState(() {
-      _returnShellMode = _shellMode;
-      _shellMode = AppShellMode.editTransaction;
-      _txIsExpense = tx.isExpense;
-      final absAmount = tx.amount.abs();
-      _txAmountString = absAmount % 1 == 0
-          ? absAmount.toInt().toString()
-          : absAmount.toStringAsFixed(2);
-      _txIsCentsInputMode = true;
-
-      if (creditAcc != null) {
-        _txAccount = creditAcc.name;
-        _paymentSourceAccount = tx.account;
-        _txCategory = 'Виплата за';
-        _txSubcategory = creditAcc.name;
-      } else {
-        _txAccount = tx.account;
-        _paymentSourceAccount = '';
-        _txCategory = tx.category;
-        _txSubcategory = tx.subcategory;
-      }
-
-      _txNoteController.text = tx.note;
-      final currentAcc = _userAccounts.firstWhere(
-        (a) => a.name == tx.account,
-        orElse: () => AccountModel(name: tx.account),
-      );
-      if (tx.businessPercent != null || tx.isTaxDeduction) {
-        _txIsBusiness = (tx.businessPercent ?? 0) > 0;
-        _txBusinessPercent = (tx.businessPercent ?? 0) > 0 ? tx.businessPercent! : 100;
-        _txIsTaxDeduction = tx.isTaxDeduction;
-      } else {
-        _txIsBusiness = currentAcc.isBusiness;
-        _txBusinessPercent = 100;
-        _txIsTaxDeduction = false;
-      }
-      _editingTx = tx;
-      _editingTxIndex = index;
-      _editingTxMonthId = sourceMonthId;
-      _highlightAccount = false;
-      _highlightCategory = false;
-      _animateVfdRoll = true;
-      final parsedDate = DateTime.tryParse(tx.date);
-      _selectedDate = parsedDate ?? _getDefaultDateForSelectedMonth();
-    });
-  }
-
-  void _startAddTransfer() {
-    _saveFeedOffsets();
-    setState(() {
-      _returnShellMode = _shellMode;
-      _shellMode = AppShellMode.transferStep1;
-
-      // If an account is currently opened, set it as the default transfer source account (if valid)
-      String initialFrom = '';
-      if (_selectedAccountFilter != null && _selectedAccountFilter!.isNotEmpty) {
-        final found = _userAccounts.where((a) => a.name == _selectedAccountFilter).firstOrNull;
-        if (found != null && !found.isCredit && !found.isArchived) {
-          initialFrom = found.name;
-        }
-      }
-
-      _fromAccount = initialFrom;
-      _toAccount = '';
-      _fromAmountString = '0.00';
-      _toAmountString = '0.00';
-      _fromIsCentsInputMode = false;
-      _toIsCentsInputMode = false;
-      _transferType = 'Трансфер коштів';
-      _transferNoteController.clear();
-      _editingTransfer = null;
-      _editingTransferIndex = null;
-      _editingTransferMonthId = null;
-      _activeTransferRow = 0;
-      _hasUserEditedToAmount = false;
-      _highlightAccount = false;
-      _highlightToAccount = false;
-      _highlightToAmount = false;
-      _highlightCategory = false;
-      _animateVfdRoll = true;
-      _selectedDate = _getDefaultDateForSelectedMonth();
-    });
-  }
-
-  void _startEditTransfer(TransferItem tr, int index, [String? sourceMonthId]) {
-    _saveFeedOffsets();
-    setState(() {
-      _returnShellMode = _shellMode;
-      _shellMode = AppShellMode.transferStep1;
-      final absAmount = tr.amount.abs();
-      _fromAmountString = absAmount % 1 == 0
-          ? absAmount.toInt().toString()
-          : absAmount.toStringAsFixed(2);
-      final toAmt = tr.effectiveToAmount;
-      _toAmountString = tr.toAccount == '-'
-          ? '0'
-          : (toAmt % 1 == 0 ? toAmt.toInt().toString() : toAmt.toStringAsFixed(2));
-      _fromIsCentsInputMode = true;
-      _toIsCentsInputMode = tr.toAccount != '-';
-      _fromAccount = tr.fromAccount;
-      _toAccount = tr.toAccount;
-
-      // Extract transfer type and note from description
-      String matchedType = 'Трансфер коштів';
-      String notePart = '';
-      final transferCats = _userCategories.where((c) => c.isTransfer).toList();
-      final sortedCats = List<CategoryModel>.from(transferCats)
-        ..sort((a, b) => b.name.length.compareTo(a.name.length));
-      bool found = false;
-      for (final cat in sortedCats) {
-        if (tr.description == cat.name ||
-            tr.description.startsWith('${cat.name}:') ||
-            tr.description.startsWith('${cat.name} -')) {
-          matchedType = cat.name;
-          final remainder = tr.description.substring(cat.name.length).trim();
-          notePart = remainder.startsWith(':') || remainder.startsWith('-')
-              ? remainder.substring(1).trim()
-              : remainder;
-          found = true;
-          break;
-        }
-      }
-      if (!found) {
-        final parts = tr.description.split(': ');
-        if (parts.length > 1) {
-          matchedType = parts[0];
-          notePart = parts.sublist(1).join(': ');
-        } else {
-          matchedType = tr.description.isNotEmpty ? tr.description : 'Трансфер коштів';
-          notePart = '';
-        }
-      }
-      _transferType = matchedType;
-      _transferNoteController.text = notePart;
-
-      _editingTransfer = tr;
-      _editingTransferIndex = index;
-      _editingTransferMonthId = sourceMonthId;
-      _activeTransferRow = 0;
-      _hasUserEditedToAmount = tr.toAccount != '-' && tr.toAmount != null && tr.toAmount != tr.amount.abs();
-      _highlightAccount = false;
-      _highlightToAccount = false;
-      _highlightToAmount = false;
-      _highlightCategory = false;
-      _animateVfdRoll = true;
-      final parsedDate = DateTime.tryParse(tr.date);
-      _selectedDate = parsedDate ?? _getDefaultDateForSelectedMonth();
-    });
-  }
-
-  void _cancelToHome() {
-    final wasAccountsOrCategories =
-        _shellMode == AppShellMode.accounts || _shellMode == AppShellMode.categories || _shellMode == AppShellMode.businessHub;
-    final targetMode = (_editingTx != null || _editingTransfer != null || _returnShellMode != AppShellMode.home)
-        ? _returnShellMode
-        : AppShellMode.home;
-    setState(() {
-      _shellMode = targetMode;
-      _returnShellMode = AppShellMode.home;
-      _categoriesIsIncome = false;
-      _categoriesTabIndex = 0;
-      _accountsTabIndex = 0;
-      _txAmountString = '0.00';
-      _fromAmountString = '0.00';
-      _toAmountString = '0.00';
-      _fromIsCentsInputMode = false;
-      _toIsCentsInputMode = false;
-      _editingTx = null;
-      _editingTxIndex = null;
-      _editingTxMonthId = null;
-      _editingTransfer = null;
-      _editingTransferIndex = null;
-      _editingTransferMonthId = null;
-      _activeTransferRow = 0;
-      _hasUserEditedToAmount = false;
-      _highlightAccount = false;
-      _highlightToAccount = false;
-      _highlightToAmount = false;
-      _animateVfdRoll = true;
-      if (targetMode == AppShellMode.home) {
-        _selectedAccountFilter = null;
-        _isAllPeriodsAccountFilter = false;
-        _creditAllFeedItems = null;
-        _pendingDeleteAccountModalName = null;
-      } else if (targetMode == AppShellMode.accounts) {
-        _selectedAccountFilter = null;
-        _isAllPeriodsAccountFilter = false;
-        _creditAllFeedItems = null;
-      }
-    });
-    if (wasAccountsOrCategories || targetMode == AppShellMode.accounts) {
-      _loadMonthData(_selectedMonthId);
-    }
-    _restoreScrollPositions();
-  }
-
-  Future<void> _saveTransaction() async {
-    final amount = double.tryParse(_txAmountString);
-    if (amount == null || amount <= 0 || _txAccount.isEmpty || _txCategory.isEmpty) {
-      if (_txAccount.isEmpty || _txCategory.isEmpty) {
-        _triggerMissingHighlight(account: _txAccount.isEmpty, category: _txCategory.isEmpty);
-      }
-      return;
-    }
-
-    final selectedAccModel = _userAccounts.firstWhere(
-      (a) => a.name == _txAccount,
-      orElse: () => AccountModel(name: _txAccount, currency: 'EUR'),
-    );
-    final isCredit = selectedAccModel.isCredit;
-
-    final actualAccount = isCredit
-        ? (_paymentSourceAccount.isNotEmpty
-            ? _paymentSourceAccount
-            : _userAccounts.firstWhere((a) => !a.isCredit && !a.isArchived, orElse: () => _userAccounts.first).name)
-        : _txAccount;
-
-    final actualCategory = isCredit
-        ? 'Виплата за'
-        : _txCategory;
-
-    final actualSubcategory = isCredit
-        ? selectedAccModel.name
-        : _txSubcategory;
-
-    final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
-    final targetMonthId = '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}';
-
-    final actualAccModel = _userAccounts.firstWhere(
-      (a) => a.name == actualAccount,
-      orElse: () => selectedAccModel,
-    );
-
-    final int? finalBusinessPercent;
-    if (_txIsBusiness) {
-      finalBusinessPercent = _txBusinessPercent > 0 ? _txBusinessPercent : 100;
-    } else if (actualAccModel.isBusiness ||
-        selectedAccModel.isBusiness ||
-        isCredit ||
-        (_editingTx != null &&
-            ((_editingTx!.businessPercent != null && _editingTx!.businessPercent! > 0) ||
-                _userAccounts.any((a) => a.name == _editingTx!.account && a.isBusiness)))) {
-      finalBusinessPercent = 0;
-    } else {
-      finalBusinessPercent = null;
-    }
-
-    final tx = TransactionItem(
-      id: _editingTx?.id.isNotEmpty == true ? _editingTx!.id : RecordId.generate('tx'),
-      date: dateStr,
-      category: actualCategory,
-      subcategory: actualSubcategory,
-      account: actualAccount,
-      amount: _txIsExpense ? -amount.abs() : amount.abs(),
-      note: _txNoteController.text.trim(),
-      currency: actualAccModel.currency,
-      businessPercent: finalBusinessPercent,
-      isTaxDeduction: _txIsTaxDeduction,
-    );
-
-    final editMonthId = _editingTxMonthId ?? targetMonthId;
-    if (_editingTx != null && _editingTxIndex != null) {
-      if (_editingTxMonthId != null && _editingTxMonthId != targetMonthId) {
-        await widget.repository.deleteTransaction(
-          monthId: _editingTxMonthId!,
-          transactionIndex: _editingTxIndex!,
-          transaction: _editingTx!,
-        );
-        await widget.repository.addTransaction(
-          monthId: targetMonthId,
-          transaction: tx,
-        );
-      } else {
-        await widget.repository.updateTransaction(
-          monthId: editMonthId,
-          transactionIndex: _editingTxIndex!,
-          oldTransaction: _editingTx!,
-          newTransaction: tx,
-        );
-      }
-    } else {
-      await widget.repository.addTransaction(
-        monthId: targetMonthId,
-        transaction: tx,
-      );
-    }
-
-    if (isCredit && !selectedAccModel.isArchived) {
-      final currentPaid = (_creditAllTimePaidAmounts[selectedAccModel.name] ?? _creditPaidAmounts[selectedAccModel.name] ?? 0.0);
-      final newTotalPaid = currentPaid + amount;
-      final totalCredit = selectedAccModel.totalCreditAmount ?? 0.0;
-      if (totalCredit > 0 && newTotalPaid >= totalCredit) {
-        final updatedAccounts = _userAccounts.map((a) {
-          if (a.name == selectedAccModel.name) {
-            return a.copyWith(isArchived: true);
-          }
-          return a;
-        }).toList();
-        await widget.repository.saveAccounts(updatedAccounts);
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('credit_paid_congrats'.tr(params: {'name': selectedAccModel.name})),
-              backgroundColor: const Color(0xFF10B981),
-              duration: const Duration(seconds: 4),
-            ),
-          );
-        }
-      }
-    }
-
-    final targetMode = _returnShellMode;
-    final availableMonths = await widget.repository.listAvailableMonths();
-    if (mounted) {
-      setState(() {
-        _availableMonths = availableMonths;
-        _selectedMonthId = targetMonthId;
-      });
-    }
-    await _loadMonthData(targetMonthId);
-    if (_selectedAccountFilter != null && _isCreditAccount(_selectedAccountFilter!)) {
-      await _loadCreditAccountAllFeedItems(_selectedAccountFilter!);
-    }
-    if (mounted) {
-      setState(() {
-        _shellMode = targetMode;
-        _returnShellMode = AppShellMode.home;
-        _txAmountString = '0.00';
-        _paymentSourceAccount = '';
-        _editingTx = null;
-        _editingTxIndex = null;
-        _editingTxMonthId = null;
-        _animateVfdRoll = true;
-      });
-    }
-    _restoreScrollPositions();
-  }
-
-  Future<void> _deleteCurrentTransaction() async {
-    if (_editingTx == null || _editingTxIndex == null) return;
-    final confirm = await ConfirmDeleteDialog.show(
-      context,
-      title: 'delete_tx_confirm'.tr(),
-    );
-    if (confirm == true) {
-      final targetMonthId = '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}';
-      final editMonthId = _editingTxMonthId ?? targetMonthId;
-      await widget.repository.deleteTransaction(
-        monthId: editMonthId,
-        transactionIndex: _editingTxIndex!,
-        transaction: _editingTx!,
-      );
-      final targetMode = _returnShellMode;
-      final availableMonths = await widget.repository.listAvailableMonths();
-      if (mounted) {
-        setState(() {
-          _availableMonths = availableMonths;
-        });
-      }
-      await _loadMonthData(_selectedMonthId);
-      if (_selectedAccountFilter != null && _isCreditAccount(_selectedAccountFilter!)) {
-        await _loadCreditAccountAllFeedItems(_selectedAccountFilter!);
-      }
-      setState(() {
-        _shellMode = targetMode;
-        _returnShellMode = AppShellMode.home;
-        _txAmountString = '0.00';
-        _editingTx = null;
-        _editingTxIndex = null;
-        _editingTxMonthId = null;
-        _animateVfdRoll = true;
-      });
-      _restoreScrollPositions();
-    }
-  }
-
-  Future<void> _saveTransfer() async {
-    final fromAmount = double.tryParse(_fromAmountString);
-    if (fromAmount == null || fromAmount <= 0) return;
-
-    if (_fromAccount.isEmpty) {
-      _triggerMissingHighlight(account: true);
-      return;
-    }
-
-    if (_toAccount.isEmpty) {
-      _triggerMissingHighlight(toAccount: true);
-      return;
-    }
-
-    if (_transferType.isEmpty) {
-      _transferType = 'Трансфер коштів';
-    }
-
-    if (_fromAccount == _toAccount && _toAccount != '-') {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: const Color(0xFFEF4444),
-          content: Text('same_account_error'.tr()),
-        ),
-      );
-      return;
-    }
-
-    final toAmount = double.tryParse(_toAmountString) ?? 0.0;
-    if (_toAccount != '-' && toAmount <= 0) {
-      setState(() => _activeTransferRow = 1);
-      _triggerMissingHighlight(toAmount: true);
-      return;
-    }
-
-    final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
-    final targetMonthId = '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}';
-    final note = _transferNoteController.text.trim();
-    final description = note.isNotEmpty ? '$_transferType: $note' : _transferType;
-    final sentAmount = (_toAccount == '-') ? -fromAmount.abs() : fromAmount.abs();
-
-    final fromAcc = _userAccounts.firstWhere(
-      (a) => a.name == _fromAccount,
-      orElse: () => AccountModel(name: _fromAccount, currency: 'EUR'),
-    );
-    final toAcc = _userAccounts.firstWhere(
-      (a) => a.name == _toAccount,
-      orElse: () => AccountModel(name: _toAccount, currency: fromAcc.currency),
-    );
-
-    final transfer = TransferItem(
-      id: _editingTransfer?.id.isNotEmpty == true ? _editingTransfer!.id : RecordId.generate('tr'),
-      date: dateStr,
-      description: description,
-      fromAccount: _fromAccount,
-      toAccount: _toAccount,
-      amount: sentAmount,
-      currency: fromAcc.currency,
-      toAmount: (_toAccount == '-') ? null : toAmount.abs(),
-      toCurrency: (_toAccount == '-') ? null : toAcc.currency,
-    );
-
-    final editMonthId = _editingTransferMonthId ?? targetMonthId;
-    if (_editingTransfer != null && _editingTransferIndex != null) {
-      if (_editingTransferMonthId != null && _editingTransferMonthId != targetMonthId) {
-        await widget.repository.deleteTransfer(
-          monthId: _editingTransferMonthId!,
-          transferIndex: _editingTransferIndex!,
-          transfer: _editingTransfer!,
-        );
-        await widget.repository.addTransfer(
-          monthId: targetMonthId,
-          transfer: transfer,
-        );
-      } else {
-        await widget.repository.updateTransfer(
-          monthId: editMonthId,
-          transferIndex: _editingTransferIndex!,
-          oldTransfer: _editingTransfer!,
-          newTransfer: transfer,
-        );
-      }
-    } else {
-      await widget.repository.addTransfer(
-        monthId: targetMonthId,
-        transfer: transfer,
-      );
-    }
-
-    final targetMode = _returnShellMode;
-    final availableMonths = await widget.repository.listAvailableMonths();
-    if (mounted) {
-      setState(() {
-        _availableMonths = availableMonths;
-        _selectedMonthId = targetMonthId;
-      });
-    }
-    await _loadMonthData(targetMonthId);
-    if (_selectedAccountFilter != null && _isCreditAccount(_selectedAccountFilter!)) {
-      await _loadCreditAccountAllFeedItems(_selectedAccountFilter!);
-    }
-    if (mounted) {
-      setState(() {
-        _shellMode = targetMode;
-        _returnShellMode = AppShellMode.home;
-        _fromAmountString = '0.00';
-        _toAmountString = '0.00';
-        _editingTransfer = null;
-        _editingTransferIndex = null;
-        _editingTransferMonthId = null;
-        _activeTransferRow = 0;
-        _hasUserEditedToAmount = false;
-        _highlightAccount = false;
-        _highlightToAccount = false;
-        _highlightToAmount = false;
-        _animateVfdRoll = true;
-      });
-    }
-    _restoreScrollPositions();
-  }
-
-  Future<void> _deleteCurrentTransfer() async {
-    if (_editingTransfer == null || _editingTransferIndex == null) return;
-    final confirm = await ConfirmDeleteDialog.show(
-      context,
-      title: 'delete_transfer_confirm'.tr(),
-    );
-    if (confirm == true) {
-      final targetMonthId = '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}';
-      final editMonthId = _editingTransferMonthId ?? targetMonthId;
-      await widget.repository.deleteTransfer(
-        monthId: editMonthId,
-        transferIndex: _editingTransferIndex!,
-        transfer: _editingTransfer!,
-      );
-      final targetMode = _returnShellMode;
-      final availableMonths = await widget.repository.listAvailableMonths();
-      if (mounted) {
-        setState(() {
-          _availableMonths = availableMonths;
-        });
-      }
-      await _loadMonthData(_selectedMonthId);
-      if (_selectedAccountFilter != null && _isCreditAccount(_selectedAccountFilter!)) {
-        await _loadCreditAccountAllFeedItems(_selectedAccountFilter!);
-      }
-      setState(() {
-        _shellMode = targetMode;
-        _returnShellMode = AppShellMode.home;
-        _fromAmountString = '0.00';
-        _toAmountString = '0.00';
-        _editingTransfer = null;
-        _editingTransferIndex = null;
-        _editingTransferMonthId = null;
-        _animateVfdRoll = true;
-      });
-      _restoreScrollPositions();
-    }
-  }
-
-  void _resetAllowanceForm() {
-    _editingAllowance = null;
-    _editingAllowanceIndex = null;
-    _allowanceTitleController.clear();
-    _allowanceQtyController.text = '18';
-    _allowanceRateController.text = '6.00';
-    _allowanceNoteController.clear();
-    _allowanceUnitType = 'days';
-    _allowanceUnitLabel = 'дні';
-    _allowanceCurrency = 'EUR';
-  }
-
-  void _resetAssetForm() {
-    _editingAsset = null;
-    _assetNameController.clear();
-    final now = DateTime.now();
-    final y = now.year.toString();
-    final m = now.month.toString().padLeft(2, '0');
-    final d = now.day.toString().padLeft(2, '0');
-    _assetDateController.text = '$y-$m-$d';
-    _assetCostController.clear();
-    _assetMonthsController.text = '36';
-    _assetPercentController.text = '100';
-    _assetNoteController.clear();
-    _assetCurrency = 'EUR';
-  }
-
-  bool _canSaveTaxAllowance() {
-    final qty = double.tryParse(_allowanceQtyController.text.trim().replaceAll(',', '.')) ?? 0.0;
-    final rate = double.tryParse(_allowanceRateController.text.trim().replaceAll(',', '.')) ?? 0.0;
-    return _allowanceTitleController.text.trim().isNotEmpty && qty > 0 && rate > 0;
-  }
-
-  Future<void> _saveTaxAllowance() async {
-    if (!_canSaveTaxAllowance()) return;
-    final qty = double.tryParse(_allowanceQtyController.text.trim().replaceAll(',', '.')) ?? 0.0;
-    final rate = double.tryParse(_allowanceRateController.text.trim().replaceAll(',', '.')) ?? 0.0;
-    final String id = (_editingAllowance != null && _editingAllowance!.id.isNotEmpty)
-        ? _editingAllowance!.id
-        : RecordId.generate('nm');
-    final item = TaxAllowanceItem.calculate(
-      id: id,
-      monthId: _selectedMonthId,
-      title: _allowanceTitleController.text.trim(),
-      unitType: _allowanceUnitType,
-      unitLabel: _allowanceUnitLabel,
-      quantity: qty,
-      ratePerUnit: rate,
-      currency: _allowanceCurrency,
-      notes: _allowanceNoteController.text.trim(),
-    );
-
-    final current = _currentBudget;
-    if (current != null) {
-      final updatedList = List<TaxAllowanceItem>.from(current.taxAllowances);
-      if (_editingAllowanceIndex != null &&
-          _editingAllowanceIndex! >= 0 &&
-          _editingAllowanceIndex! < updatedList.length) {
-        updatedList[_editingAllowanceIndex!] = item;
-      } else {
-        final idxById = updatedList.indexWhere((x) => x.id == id);
-        if (idxById >= 0) {
-          updatedList[idxById] = item;
-        } else {
-          updatedList.add(item);
-        }
-      }
-      final updatedBudget = current.copyWith(taxAllowances: updatedList);
-      await widget.repository.saveMonth(updatedBudget);
-      await widget.repository.syncBusinessReport(_selectedMonthId);
-      await _loadMonthData(_selectedMonthId);
-    }
-
-    setState(() {
-      _editingAllowance = null;
-      _editingAllowanceIndex = null;
-      _businessTabIndex = 1;
-      _shellMode = AppShellMode.businessHub;
-    });
-  }
-
-  Future<void> _confirmDeleteEditingAllowance() async {
-    if (_editingAllowance == null) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppDialog.backgroundColor,
-        shape: AppDialog.shape,
-        title: Center(
-          child: Text(
-            'delete_allowance_confirm'.tr(),
-            style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-        ),
-        actionsPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-        actionsAlignment: MainAxisAlignment.center,
-        actions: [
-          AppDialog.cancelButton(
-            onPressed: () => Navigator.pop(ctx, false),
-          ),
-          AppDialog.primaryButton(
-            text: 'delete'.tr(),
-            backgroundColor: AppDialog.dangerColor,
-            onPressed: () => Navigator.pop(ctx, true),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true && _currentBudget != null) {
-      final current = _currentBudget!;
-      final updated = List<TaxAllowanceItem>.from(current.taxAllowances);
-      if (_editingAllowanceIndex != null &&
-          _editingAllowanceIndex! >= 0 &&
-          _editingAllowanceIndex! < updated.length) {
-        updated.removeAt(_editingAllowanceIndex!);
-      } else {
-        updated.removeWhere((x) => x.id == _editingAllowance!.id);
-      }
-      final updatedBudget = current.copyWith(taxAllowances: updated);
-      await widget.repository.saveMonth(updatedBudget);
-      await widget.repository.syncBusinessReport(_selectedMonthId);
-      await _loadMonthData(_selectedMonthId);
-
-      setState(() {
-        _editingAllowance = null;
-        _editingAllowanceIndex = null;
-        _shellMode = AppShellMode.businessHub;
-      });
-    }
-  }
-
-  bool _canSaveBusinessAsset() {
-    final cost = double.tryParse(_assetCostController.text.trim().replaceAll(',', '.')) ?? 0.0;
-    final months = int.tryParse(_assetMonthsController.text.trim()) ?? 0;
-    return _assetNameController.text.trim().isNotEmpty && cost > 0 && months > 0;
-  }
-
-  Future<void> _saveBusinessAsset() async {
-    if (!_canSaveBusinessAsset()) return;
-    final cost = double.tryParse(_assetCostController.text.trim().replaceAll(',', '.')) ?? 0.0;
-    final months = int.tryParse(_assetMonthsController.text.trim()) ?? 36;
-    final pct = int.tryParse(_assetPercentController.text.trim().replaceAll('%', '')) ?? 100;
-    final String id = (_editingAsset != null && _editingAsset!.id.isNotEmpty)
-        ? _editingAsset!.id
-        : RecordId.generate('as');
-    final asset = BusinessAsset(
-      id: id,
-      name: _assetNameController.text.trim(),
-      purchaseDate: _assetDateController.text.trim(),
-      initialCost: cost,
-      currency: _assetCurrency,
-      usefulLifeMonths: months,
-      businessPercent: pct,
-      notes: _assetNoteController.text.trim(),
-    );
-
-    await widget.repository.addAsset(asset);
-    await widget.repository.syncBusinessReport(_selectedMonthId);
-    await _loadMonthData(_selectedMonthId);
-
-    setState(() {
-      _editingAsset = null;
-      _businessTabIndex = 2;
-      _shellMode = AppShellMode.businessHub;
-    });
-  }
-
-  Future<void> _confirmDeleteEditingAsset() async {
-    if (_editingAsset == null) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppDialog.backgroundColor,
-        shape: AppDialog.shape,
-        title: Center(
-          child: Text(
-            'delete_asset_confirm'.tr(),
-            style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-        ),
-        actionsPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-        actionsAlignment: MainAxisAlignment.center,
-        actions: [
-          AppDialog.cancelButton(
-            onPressed: () => Navigator.pop(ctx, false),
-          ),
-          AppDialog.primaryButton(
-            text: 'delete'.tr(),
-            backgroundColor: AppDialog.dangerColor,
-            onPressed: () => Navigator.pop(ctx, true),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true) {
-      await widget.repository.deleteAsset(_editingAsset!.id);
-      await widget.repository.syncBusinessReport(_selectedMonthId);
-      await _loadMonthData(_selectedMonthId);
-
-      setState(() {
-        _editingAsset = null;
-        _shellMode = AppShellMode.businessHub;
-      });
-    }
-  }
-
-  Future<void> _pickAssetDate() async {
-    DateTime initialDate = DateTime.tryParse(_assetDateController.text.trim()) ?? DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: initialDate,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
-    );
-    if (picked != null) {
-      final y = picked.year.toString();
-      final m = picked.month.toString().padLeft(2, '0');
-      final d = picked.day.toString().padLeft(2, '0');
-      setState(() {
-        _assetDateController.text = '$y-$m-$d';
-      });
-    }
-  }
-
-  // Numpad key handlers
-  ({String amount, bool isCentsMode})? _applyNumpadPress(
-    String currentStr,
-    bool isCentsMode,
-    String key,
-  ) {
-    final isInitialZero = currentStr == '0.00' || currentStr == '0' || currentStr.isEmpty;
-
-    if (key == '.') {
-      if (isCentsMode) return null;
-      if (isInitialZero) {
-        return (amount: '0.', isCentsMode: true);
-      }
-      if (currentStr.contains('.')) {
-        return (amount: currentStr, isCentsMode: true);
-      }
-      return (amount: '$currentStr.', isCentsMode: true);
-    }
-
-    if (isCentsMode) {
-      if (!currentStr.contains('.')) {
-        final base = isInitialZero ? '0.' : '$currentStr.';
-        return (amount: '$base$key', isCentsMode: true);
-      }
-      final parts = currentStr.split('.');
-      if (parts.length > 1 && parts[1].length >= 2) return null;
-      return (amount: '$currentStr$key', isCentsMode: true);
-    }
-
-    if (isInitialZero) {
-      if (key == '0') {
-        return (amount: '0.00', isCentsMode: false);
-      }
-      return (amount: key, isCentsMode: false);
-    }
-
-    if (currentStr.contains('.')) {
-      final dotIdx = currentStr.indexOf('.');
-      final intPart = currentStr.substring(0, dotIdx);
-      final decPart = currentStr.substring(dotIdx + 1);
-      if (intPart.length >= 10) return null;
-      final nextInt = intPart == '0' ? key : '$intPart$key';
-      return (amount: '$nextInt.$decPart', isCentsMode: false);
-    }
-
-    if (currentStr.length >= 10) return null;
-    return (amount: '$currentStr$key', isCentsMode: false);
-  }
-
-  ({String amount, bool isCentsMode})? _applyNumpadDelete(
-    String currentStr,
-    bool isCentsMode,
-  ) {
-    if (currentStr.isEmpty || currentStr == '0.00') {
-      if (isCentsMode) {
-        return (amount: '0.00', isCentsMode: false);
-      }
-      return null;
-    }
-
-    if (isCentsMode) {
-      if (currentStr.endsWith('.')) {
-        final stripped = currentStr.substring(0, currentStr.length - 1);
-        return (
-          amount: (stripped.isEmpty || stripped == '0') ? '0.00' : stripped,
-          isCentsMode: false,
-        );
-      }
-      if (currentStr.contains('.')) {
-        final sub = currentStr.substring(0, currentStr.length - 1);
-        if (sub.endsWith('.')) {
-          final stripped = sub.substring(0, sub.length - 1);
-          return (
-            amount: (stripped.isEmpty || stripped == '0') ? '0.00' : stripped,
-            isCentsMode: false,
-          );
-        }
-        return (amount: sub, isCentsMode: true);
-      }
-      // Whole-euro edit starting in cents mode (e.g. '7600' -> switch to euros)
-      return (amount: currentStr, isCentsMode: false);
-    }
-
-    if (currentStr.length <= 1) {
-      return (amount: '0.00', isCentsMode: false);
-    }
-    var sub = currentStr.substring(0, currentStr.length - 1);
-    if (sub.endsWith('.')) {
-      sub = sub.substring(0, sub.length - 1);
-    }
-    return (
-      amount: (sub.isEmpty || sub == '0') ? '0.00' : sub,
-      isCentsMode: false,
-    );
-  }
-
-  void _onTxNumpadPress(String key) {
-    final result = _applyNumpadPress(_txAmountString, _txIsCentsInputMode, key);
-    if (result == null) return;
-    _animateVfdRoll = false;
-    _txAmountString = result.amount;
-    _txIsCentsInputMode = result.isCentsMode;
-    _amountRevision.value++;
-  }
-
-  void _onTxNumpadDelete() {
-    final result = _applyNumpadDelete(_txAmountString, _txIsCentsInputMode);
-    if (result == null) return;
-    _animateVfdRoll = false;
-    _txAmountString = result.amount;
-    _txIsCentsInputMode = result.isCentsMode;
-    _amountRevision.value++;
-  }
-
-  void _onTxNumpadClear() {
-    _animateVfdRoll = true;
-    _txAmountString = '0.00';
-    _txIsCentsInputMode = false;
-    _amountRevision.value++;
-  }
-
-  void _onTransferNumpadPress(String key) {
-    final currentStr = _activeTransferRow == 0 ? _fromAmountString : _toAmountString;
-    final currentCentsMode = _activeTransferRow == 0 ? _fromIsCentsInputMode : _toIsCentsInputMode;
-    final result = _applyNumpadPress(currentStr, currentCentsMode, key);
-    if (result == null) return;
-
-    _animateVfdRoll = false;
-    if (_activeTransferRow == 0) {
-      _fromAmountString = result.amount;
-      _fromIsCentsInputMode = result.isCentsMode;
-      if (!_hasUserEditedToAmount && !_isDifferentCurrencyTransfer()) {
-        _toAmountString = result.amount;
-        _toIsCentsInputMode = result.isCentsMode;
-      }
-    } else {
-      _hasUserEditedToAmount = true;
-      _toAmountString = result.amount;
-      _toIsCentsInputMode = result.isCentsMode;
-    }
-    _vfdSlotsNotifier.value = VfdSlotsData.fromValue(
-      _activeTransferRow == 0 ? _fromAmountString : _toAmountString,
-    );
-    _amountRevision.value++;
-  }
-
-  void _onTransferNumpadDelete() {
-    final currentStr = _activeTransferRow == 0 ? _fromAmountString : _toAmountString;
-    final currentCentsMode = _activeTransferRow == 0 ? _fromIsCentsInputMode : _toIsCentsInputMode;
-    final result = _applyNumpadDelete(currentStr, currentCentsMode);
-    if (result == null) return;
-
-    _animateVfdRoll = false;
-    if (_activeTransferRow == 0) {
-      _fromAmountString = result.amount;
-      _fromIsCentsInputMode = result.isCentsMode;
-      if (!_hasUserEditedToAmount && !_isDifferentCurrencyTransfer()) {
-        _toAmountString = result.amount;
-        _toIsCentsInputMode = result.isCentsMode;
-      }
-    } else {
-      _hasUserEditedToAmount = true;
-      _toAmountString = result.amount;
-      _toIsCentsInputMode = result.isCentsMode;
-    }
-    _vfdSlotsNotifier.value = VfdSlotsData.fromValue(
-      _activeTransferRow == 0 ? _fromAmountString : _toAmountString,
-    );
-    _amountRevision.value++;
-  }
-
-  void _onTransferNumpadClear() {
-    _animateVfdRoll = true;
-    if (_activeTransferRow == 0) {
-      _fromAmountString = '0.00';
-      _fromIsCentsInputMode = false;
-      if (!_hasUserEditedToAmount && !_isDifferentCurrencyTransfer()) {
-        _toAmountString = '0.00';
-        _toIsCentsInputMode = false;
-      }
-    } else {
-      _hasUserEditedToAmount = true;
-      _toAmountString = '0.00';
-      _toIsCentsInputMode = false;
-    }
-    _vfdSlotsNotifier.value = VfdSlotsData.fromValue(
-      _activeTransferRow == 0 ? _fromAmountString : _toAmountString,
-    );
-    _amountRevision.value++;
-  }
-
   // Pickers for transaction entry
   void _showTxAccountPicker() {
-    showModalBottomSheet(
+    showAccountPickerSheet(
       context: context,
-      backgroundColor: const Color(0xFF1E293B),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 14),
-                    decoration: BoxDecoration(
-                      color: Colors.white24,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Center(
-                      child: Text('select_account'.tr(), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white)),
-                    ),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: IconButton(icon: const Icon(Icons.close, color: Colors.white70), onPressed: () => Navigator.pop(ctx)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Flexible(
-                  child: Builder(
-                    builder: (context) {
-                      final availableAccounts = _userAccounts.where((a) => !a.isArchived).toList();
-                      return GridView.builder(
-                        shrinkWrap: true,
-                        itemCount: availableAccounts.length,
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 3,
-                          crossAxisSpacing: 8,
-                          mainAxisSpacing: 8,
-                          childAspectRatio: 2.1,
-                        ),
-                        itemBuilder: (context, index) {
-                          final acc = availableAccounts[index];
-                          final isSelected = _txAccount == acc.name;
-                          final isCredit = acc.isCredit;
-                          final accColor = isCredit
-                              ? const Color(0xFFF59E0B)
-                              : (acc.isPaymentSystem
-                                  ? const Color(0xFFA78BFA)
-                                  : (acc.isCash ? const Color(0xFF10B981) : const Color(0xFF38BDF8)));
-                          final accIconId = acc.icon != null && acc.icon!.isNotEmpty
-                              ? acc.icon!
-                              : IconCatalog.suggestIconForName(acc.name);
-
-                          return InkWell(
-                            onTap: () {
-                              _onSelectTxAccount(acc);
-                              Navigator.pop(ctx);
-                            },
-                            borderRadius: BorderRadius.circular(10),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                              decoration: BoxDecoration(
-                                color: isSelected ? accColor.withValues(alpha: 0.25) : const Color(0xFF0F172A),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: isSelected ? accColor : accColor.withValues(alpha: 0.3),
-                                  width: isSelected ? 1.5 : 1,
-                                ),
-                              ),
-                              alignment: Alignment.center,
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  AppIcon(iconId: accIconId, size: 14, color: isSelected ? Colors.white : accColor),
-                                  const SizedBox(width: 4),
-                                  Flexible(
-                                    child: Text(
-                                      acc.name,
-                                      textAlign: TextAlign.center,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                        fontSize: 12.0,
-                                        color: isSelected ? Colors.white : Colors.white70,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+      title: 'select_account'.tr(),
+      accounts: _userAccounts.where((a) => !a.isArchived).toList(),
+      selectedAccountName: _txAccount,
+      onSelectAccount: _onSelectTxAccount,
     );
-  }
-
-  void _onSelectTxAccount(AccountModel acc) {
-    setState(() {
-      _txAccount = acc.name;
-      if (_editingTx == null) {
-        _txIsBusiness = acc.isBusiness;
-        if (acc.isBusiness) {
-          _txBusinessPercent = 100;
-        }
-      }
-      if (acc.isCredit) {
-        _txIsExpense = true;
-        if (acc.monthlyPayment != null && acc.monthlyPayment! > 0) {
-          _txAmountString = acc.monthlyPayment!.toStringAsFixed(2);
-        }
-        _txCategory = 'Виплата за';
-        _txSubcategory = acc.name;
-        if (_paymentSourceAccount.isEmpty || _paymentSourceAccount == acc.name) {
-          final firstDebit = _userAccounts.firstWhere(
-            (a) => !a.isCredit && !a.isArchived,
-            orElse: () => _userAccounts.first,
-          );
-          _paymentSourceAccount = firstDebit.name;
-        }
-        if (_editingTx == null) {
-          final sourceAcc = _userAccounts.firstWhere(
-            (a) => a.name == _paymentSourceAccount,
-            orElse: () => AccountModel(name: _paymentSourceAccount),
-          );
-          _txIsBusiness = sourceAcc.isBusiness || acc.isBusiness;
-          if (_txIsBusiness) {
-            _txBusinessPercent = 100;
-          }
-        }
-      } else {
-        if (_txCategory == 'Виплата за' ||
-            _txCategory.startsWith('Виплата за ') ||
-            _txCategory == 'Payment for' ||
-            _txCategory.startsWith('Payment for ')) {
-          _txCategory = '';
-          _txSubcategory = '';
-        }
-        _paymentSourceAccount = '';
-      }
-    });
   }
 
   void _showPaymentSourceAccountPicker() {
-    final debitAccounts = _userAccounts.where((a) => !a.isCredit && !a.isArchived).toList();
-    showModalBottomSheet(
+    showAccountPickerSheet(
       context: context,
-      backgroundColor: const Color(0xFF1E293B),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 14),
-                    decoration: BoxDecoration(
-                      color: Colors.white24,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Center(
-                      child: Text('source_account'.tr(), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white)),
-                    ),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: IconButton(icon: const Icon(Icons.close, color: Colors.white70), onPressed: () => Navigator.pop(ctx)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Flexible(
-                  child: GridView.builder(
-                    shrinkWrap: true,
-                    itemCount: debitAccounts.length,
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 3,
-                      crossAxisSpacing: 8,
-                      mainAxisSpacing: 8,
-                      childAspectRatio: 2.1,
-                    ),
-                    itemBuilder: (context, index) {
-                      final acc = debitAccounts[index];
-                      final isSelected = _paymentSourceAccount == acc.name;
-                      final accColor = acc.isPaymentSystem
-                          ? const Color(0xFFA78BFA)
-                          : (acc.isCash ? const Color(0xFF10B981) : const Color(0xFF38BDF8));
-                      final accIconId = acc.icon != null && acc.icon!.isNotEmpty
-                          ? acc.icon!
-                          : IconCatalog.suggestIconForName(acc.name);
-
-                      return InkWell(
-                        onTap: () {
-                          setState(() {
-                            _paymentSourceAccount = acc.name;
-                            if (_editingTx == null) {
-                              _txIsBusiness = acc.isBusiness;
-                              if (_txIsBusiness) {
-                                _txBusinessPercent = 100;
-                              }
-                            }
-                          });
-                          Navigator.pop(ctx);
-                        },
-                        borderRadius: BorderRadius.circular(10),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: isSelected ? accColor.withValues(alpha: 0.25) : const Color(0xFF0F172A),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: isSelected ? accColor : accColor.withValues(alpha: 0.3),
-                              width: isSelected ? 1.5 : 1,
-                            ),
-                          ),
-                          alignment: Alignment.center,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              AppIcon(iconId: accIconId, size: 14, color: isSelected ? Colors.white : accColor),
-                              const SizedBox(width: 4),
-                              Flexible(
-                                child: Text(
-                                  acc.name,
-                                  textAlign: TextAlign.center,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                    fontSize: 12.0,
-                                    color: isSelected ? Colors.white : Colors.white70,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
+      title: 'source_account'.tr(),
+      accounts: _userAccounts.where((a) => !a.isCredit && !a.isArchived).toList(),
+      selectedAccountName: _paymentSourceAccount,
+      onSelectAccount: (acc) {
+        setState(() {
+          _paymentSourceAccount = acc.name;
+          if (_editingTx == null) {
+            _txIsBusiness = acc.isBusiness;
+            if (_txIsBusiness) {
+              _txBusinessPercent = 100;
+            }
+          }
+        });
       },
     );
   }
@@ -2515,961 +1178,137 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       );
       return;
     }
-    showModalBottomSheet(
+
+    showCategoryPickerSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: const Color(0xFF1E293B),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        CategoryModel? selectedCategoryForSub = initialCategory;
-
-        return StatefulBuilder(
-          builder: (context, setSheetState) {
-            final availableCategories = _userCategories.where((c) => !c.isTransfer && c.isIncome == !_txIsExpense).toList();
-            final themeColor = _txIsExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981);
-
-            return PopScope(
-              canPop: selectedCategoryForSub == null,
-              onPopInvokedWithResult: (didPop, result) {
-                if (!didPop && selectedCategoryForSub != null) {
-                  setSheetState(() {
-                    selectedCategoryForSub = null;
-                  });
-                }
-              },
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.of(context).size.height * 0.85,
-                ),
-                child: SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Center(
-                          child: Container(
-                            width: 36,
-                            height: 4,
-                            margin: const EdgeInsets.only(bottom: 14),
-                            decoration: BoxDecoration(
-                              color: Colors.white24,
-                              borderRadius: BorderRadius.circular(2),
-                            ),
-                          ),
-                        ),
-                        Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            if (selectedCategoryForSub != null)
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: IconButton(
-                                  key: const ValueKey('subcategory_picker_back_button'),
-                                  icon: const Icon(Icons.arrow_back, color: Colors.white70),
-                                  onPressed: () {
-                                    setSheetState(() {
-                                      selectedCategoryForSub = null;
-                                    });
-                                  },
-                                ),
-                              ),
-                            Center(
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 48.0),
-                                child: Text(
-                                  selectedCategoryForSub == null
-                                      ? (_txIsExpense ? 'select_expense_category'.tr() : 'select_income_category'.tr())
-                                      : '${'subcategory_prefix'.tr()}: ${selectedCategoryForSub!.name}',
-                                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white),
-                                  textAlign: TextAlign.center,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: IconButton(
-                                icon: const Icon(Icons.close, color: Colors.white70),
-                                onPressed: () => Navigator.pop(ctx),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        if (selectedCategoryForSub == null)
-                          Flexible(
-                            child: GridView.builder(
-                              shrinkWrap: true,
-                              itemCount: availableCategories.length + 1,
-                              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 4,
-                                crossAxisSpacing: 8,
-                                mainAxisSpacing: 8,
-                                childAspectRatio: 1.0,
-                              ),
-                              itemBuilder: (context, index) {
-                                if (index == availableCategories.length) {
-                                  return InkWell(
-                                    key: const ValueKey('add_category_grid_tile'),
-                                    onTap: () async {
-                                      final newCat = await _showCreateCategoryDialog(isIncome: !_txIsExpense);
-                                      if (newCat != null) {
-                                        setSheetState(() {});
-                                      }
-                                    },
-                                    borderRadius: BorderRadius.circular(10),
-                                    child: Container(
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFF0F172A),
-                                        borderRadius: BorderRadius.circular(10),
-                                        border: Border.all(
-                                          color: themeColor.withValues(alpha: 0.5),
-                                          width: 1,
-                                        ),
-                                      ),
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                                        child: Column(
-                                          mainAxisAlignment: MainAxisAlignment.center,
-                                          children: [
-                                            Icon(Icons.add_rounded, size: 24, color: themeColor),
-                                            const SizedBox(height: 4),
-                                            Text(
-                                              'add_category_tile'.tr(),
-                                              textAlign: TextAlign.center,
-                                              maxLines: 2,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
-                                                fontWeight: FontWeight.w600,
-                                                fontSize: 10.5,
-                                                color: Colors.white70,
-                                                height: 1.1,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                }
-
-                                final cat = availableCategories[index];
-                                final isSelected = _txCategory == cat.name;
-                                final catIconId = cat.icon != null && cat.icon!.isNotEmpty
-                                    ? cat.icon!
-                                    : (_txIsExpense ? 'arrow-down' : 'arrow-up');
-
-                                return InkWell(
-                                  onTap: () {
-                                    if (cat.subcategories.isNotEmpty) {
-                                      setSheetState(() {
-                                        selectedCategoryForSub = cat;
-                                      });
-                                    } else {
-                                      setState(() {
-                                        _txCategory = cat.name;
-                                        _txSubcategory = '';
-                                      });
-                                      Navigator.pop(ctx);
-                                    }
-                                  },
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: Container(
-                                    decoration: BoxDecoration(
-                                      color: isSelected ? themeColor.withValues(alpha: 0.25) : const Color(0xFF0F172A),
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(
-                                        color: isSelected ? themeColor : themeColor.withValues(alpha: 0.3),
-                                        width: isSelected ? 1.5 : 1,
-                                      ),
-                                    ),
-                                    child: Stack(
-                                      children: [
-                                        Center(
-                                          child: Padding(
-                                            padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                                            child: Column(
-                                              mainAxisAlignment: MainAxisAlignment.center,
-                                              children: [
-                                                AppIcon(iconId: catIconId, size: 22, color: themeColor),
-                                                const SizedBox(height: 4),
-                                                Text(
-                                                  cat.name,
-                                                  textAlign: TextAlign.center,
-                                                  maxLines: 2,
-                                                  overflow: TextOverflow.ellipsis,
-                                                  style: TextStyle(
-                                                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                                    fontSize: 11.0,
-                                                    color: isSelected ? Colors.white : Colors.white70,
-                                                    height: 1.1,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                        if (cat.subcategories.isNotEmpty)
-                                          Positioned(
-                                            right: 0,
-                                            bottom: -2,
-                                            child: Icon(
-                                              Icons.keyboard_arrow_down_rounded,
-                                              key: ValueKey('category_has_subcategories_${cat.name}'),
-                                              size: 26,
-                                              color: isSelected ? themeColor : themeColor.withValues(alpha: 0.3),
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                          )
-                        else ...[
-                          Flexible(
-                            child: GridView.builder(
-                              shrinkWrap: true,
-                              itemCount: selectedCategoryForSub!.subcategoryItems.length + 2,
-                              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 4,
-                                crossAxisSpacing: 8,
-                                mainAxisSpacing: 8,
-                                childAspectRatio: 1.0,
-                              ),
-                              itemBuilder: (context, index) {
-                                if (index == 0) {
-                                  final isSelected = _txCategory == selectedCategoryForSub!.name && _txSubcategory.isEmpty;
-                                  return InkWell(
-                                    onTap: () {
-                                      setState(() {
-                                        _txCategory = selectedCategoryForSub!.name;
-                                        _txSubcategory = '';
-                                      });
-                                      Navigator.pop(ctx);
-                                    },
-                                    borderRadius: BorderRadius.circular(10),
-                                    child: Container(
-                                      decoration: BoxDecoration(
-                                        color: isSelected ? themeColor.withValues(alpha: 0.25) : const Color(0xFF0F172A),
-                                        borderRadius: BorderRadius.circular(10),
-                                        border: Border.all(
-                                          color: isSelected ? themeColor : Colors.white24,
-                                          width: isSelected ? 1.5 : 1,
-                                        ),
-                                      ),
-                                      child: Column(
-                                        mainAxisAlignment: MainAxisAlignment.center,
-                                        children: [
-                                          Icon(Icons.remove_circle_outline, size: 22, color: isSelected ? themeColor : Colors.white60),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            'without_subcat'.tr(),
-                                            textAlign: TextAlign.center,
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                              fontSize: 10.5,
-                                              color: isSelected ? Colors.white : Colors.white70,
-                                              height: 1.1,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  );
-                                }
-
-                                if (index == selectedCategoryForSub!.subcategoryItems.length + 1) {
-                                  return InkWell(
-                                    key: const ValueKey('add_subcategory_grid_tile'),
-                                    onTap: () async {
-                                      final updatedCat = await _showCreateSubcategoryDialog(category: selectedCategoryForSub!);
-                                      if (updatedCat != null) {
-                                        setSheetState(() {
-                                          selectedCategoryForSub = updatedCat;
-                                        });
-                                      }
-                                    },
-                                    borderRadius: BorderRadius.circular(10),
-                                    child: Container(
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFF0F172A),
-                                        borderRadius: BorderRadius.circular(10),
-                                        border: Border.all(
-                                          color: themeColor.withValues(alpha: 0.5),
-                                          width: 1,
-                                        ),
-                                      ),
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                                        child: Column(
-                                          mainAxisAlignment: MainAxisAlignment.center,
-                                          children: [
-                                            Icon(Icons.add_rounded, size: 24, color: themeColor),
-                                            const SizedBox(height: 4),
-                                            Text(
-                                              'add_subcategory_tile'.tr(),
-                                              textAlign: TextAlign.center,
-                                              maxLines: 2,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
-                                                fontWeight: FontWeight.w600,
-                                                fontSize: 10.0,
-                                                color: Colors.white70,
-                                                height: 1.1,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                }
-
-                                final sub = selectedCategoryForSub!.subcategoryItems[index - 1];
-                                final isSelected = _txCategory == selectedCategoryForSub!.name && _txSubcategory == sub.name;
-                                final subIconId = sub.icon != null && sub.icon!.isNotEmpty
-                                    ? sub.icon!
-                                    : (selectedCategoryForSub!.icon ?? (_txIsExpense ? 'arrow-down' : 'arrow-up'));
-
-                                return InkWell(
-                                  onTap: () {
-                                    setState(() {
-                                      _txCategory = selectedCategoryForSub!.name;
-                                      _txSubcategory = sub.name;
-                                    });
-                                    Navigator.pop(ctx);
-                                  },
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: Container(
-                                    decoration: BoxDecoration(
-                                      color: isSelected ? themeColor.withValues(alpha: 0.25) : const Color(0xFF0F172A),
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(
-                                        color: isSelected ? themeColor : themeColor.withValues(alpha: 0.3),
-                                        width: isSelected ? 1.5 : 1,
-                                      ),
-                                    ),
-                                    child: Column(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
-                                        AppIcon(iconId: subIconId, size: 22, color: themeColor),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          sub.name,
-                                          textAlign: TextAlign.center,
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                            fontSize: 11.0,
-                                            color: isSelected ? Colors.white : Colors.white70,
-                                            height: 1.1,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            );
-          },
-        );
+      initialCategory: initialCategory,
+      rootTitle: _txIsExpense ? 'select_expense_category'.tr() : 'select_income_category'.tr(),
+      themeColor: _txIsExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981),
+      getCategories: () => _userCategories.where((c) => !c.isTransfer && c.isIncome == !_txIsExpense).toList(),
+      selectedCategoryName: _txCategory,
+      isWithoutSubcategorySelected: (cat) => _txCategory == cat.name && _txSubcategory.isEmpty,
+      isSubcategorySelected: (cat, sub) => _txCategory == cat.name && _txSubcategory == sub.name,
+      resolveCategoryIcon: (cat) =>
+          cat.icon != null && cat.icon!.isNotEmpty ? cat.icon! : (_txIsExpense ? 'arrow-down' : 'arrow-up'),
+      resolveSubcategoryIcon: (cat, sub) =>
+          sub.icon != null && sub.icon!.isNotEmpty ? sub.icon! : (cat.icon ?? (_txIsExpense ? 'arrow-down' : 'arrow-up')),
+      categoryFallbackIcon: null,
+      onCreateCategory: () => _showCreateCategoryDialog(isIncome: !_txIsExpense),
+      onCreateSubcategory: (cat) => _showCreateSubcategoryDialog(category: cat),
+      onSelectCategory: (cat) {
+        setState(() {
+          _txCategory = cat.name;
+          _txSubcategory = '';
+        });
+      },
+      onSelectSubcategory: (cat, sub) {
+        setState(() {
+          _txCategory = cat.name;
+          _txSubcategory = sub.name;
+        });
       },
     );
   }
 
-
   // Pickers for transfer entry
   void _showTransferAccountPicker({required bool isFrom}) {
-    showModalBottomSheet(
+    final availableAccounts = isFrom
+        ? _userAccounts.where((a) => !a.isCredit && !a.isArchived).toList()
+        : _userAccounts.where((a) => a.name != _fromAccount && !a.isCredit && !a.isArchived).toList();
+
+    showAccountPickerSheet(
       context: context,
-      backgroundColor: const Color(0xFF1E293B),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        final availableAccounts = isFrom
-            ? _userAccounts.where((a) => !a.isCredit && !a.isArchived).toList()
-            : _userAccounts.where((a) => a.name != _fromAccount && !a.isCredit && !a.isArchived).toList();
-
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 14),
-                    decoration: BoxDecoration(
-                      color: Colors.white24,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Center(
-                      child: Text(
-                        isFrom ? 'select_account_from'.tr() : 'select_account_to'.tr(),
-                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white),
-                      ),
-                    ),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: IconButton(icon: const Icon(Icons.close, color: Colors.white70), onPressed: () => Navigator.pop(ctx)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-
-                if (!isFrom) ...[
-                  ListTile(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      side: BorderSide(
-                        color: _toAccount == '-' ? const Color(0xFF3B82F6) : Colors.white12,
-                        width: _toAccount == '-' ? 2 : 1,
-                      ),
-                    ),
-                    tileColor: _toAccount == '-' ? const Color(0xFF3B82F6).withValues(alpha: 0.18) : const Color(0xFF0F172A),
-                    leading: const Icon(Icons.block, color: Colors.amberAccent),
-                    title: Text('without_account_card'.tr(), style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
-                    subtitle: Text(
-                      'without_account_desc'.tr(),
-                      style: const TextStyle(fontSize: 11, color: Colors.white54),
-                    ),
-                    onTap: () {
-                      setState(() {
-                        _toAccount = '-';
-                        _toAmountString = '0';
-                        _vfdSlotsNotifier.value = VfdSlotsData.fromValue(
-                          _activeTransferRow == 0 ? _fromAmountString : _toAmountString,
-                        );
-                      });
-                      Navigator.pop(ctx);
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                ],
-
-                Flexible(
-                  child: GridView.builder(
-                    shrinkWrap: true,
-                    itemCount: availableAccounts.length,
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 3,
-                      crossAxisSpacing: 8,
-                      mainAxisSpacing: 8,
-                      childAspectRatio: 2.1,
-                    ),
-                    itemBuilder: (context, index) {
-                      final acc = availableAccounts[index];
-                      final isSelected = isFrom ? (_fromAccount == acc.name) : (_toAccount == acc.name);
-                      final accColor = acc.isPaymentSystem
-                          ? const Color(0xFFA78BFA)
-                          : (acc.isCash ? const Color(0xFF10B981) : const Color(0xFF38BDF8));
-                      final accIconId = acc.icon != null && acc.icon!.isNotEmpty
-                          ? acc.icon!
-                          : IconCatalog.suggestIconForName(acc.name);
-
-                      return InkWell(
-                        onTap: () {
-                          setState(() {
-                            if (isFrom) {
-                              _fromAccount = acc.name;
-                              if (_toAccount == _fromAccount) {
-                                _toAccount = '';
-                              }
-                              final toAcc = _userAccounts.where((a) => a.name == _toAccount).firstOrNull;
-                              if (toAcc != null && _toAccount != '-') {
-                                if (toAcc.currency != acc.currency) {
-                                  _toAmountString = '0.00';
-                                  _hasUserEditedToAmount = true;
-                                } else if (!_hasUserEditedToAmount || _toAmountString == '0.00' || _toAmountString == '0') {
-                                  _toAmountString = _fromAmountString;
-                                  _hasUserEditedToAmount = false;
-                                }
-                              }
-                            } else {
-                              _toAccount = acc.name;
-                              final fromAcc = _userAccounts.where((a) => a.name == _fromAccount).firstOrNull;
-                              final bool isDiffCurrency = fromAcc != null && fromAcc.currency != acc.currency;
-                              if (isDiffCurrency) {
-                                _toAmountString = '0.00';
-                                _hasUserEditedToAmount = true;
-                              } else {
-                                final toAmt = double.tryParse(_toAmountString) ?? 0.0;
-                                if (!_hasUserEditedToAmount || toAmt == 0.0 || _toAmountString == '0.00' || _toAmountString == '0') {
-                                  _toAmountString = _fromAmountString;
-                                  _hasUserEditedToAmount = false;
-                                }
-                              }
-                            }
-                            _vfdSlotsNotifier.value = VfdSlotsData.fromValue(
-                              _activeTransferRow == 0 ? _fromAmountString : _toAmountString,
-                            );
-                          });
-                          Navigator.pop(ctx);
-                        },
-                        borderRadius: BorderRadius.circular(10),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: isSelected ? accColor.withValues(alpha: 0.25) : const Color(0xFF0F172A),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: isSelected ? accColor : accColor.withValues(alpha: 0.3),
-                              width: isSelected ? 1.5 : 1,
-                            ),
-                          ),
-                          alignment: Alignment.center,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              AppIcon(iconId: accIconId, size: 14, color: isSelected ? Colors.white : accColor),
-                              const SizedBox(width: 4),
-                              Flexible(
-                                child: Text(
-                                  acc.name,
-                                  textAlign: TextAlign.center,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                    fontSize: 12.0,
-                                    color: isSelected ? Colors.white : Colors.white70,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
+      title: isFrom ? 'select_account_from'.tr() : 'select_account_to'.tr(),
+      accounts: availableAccounts,
+      selectedAccountName: isFrom ? _fromAccount : _toAccount,
+      showWithoutAccountOption: !isFrom,
+      isWithoutAccountSelected: _toAccount == '-',
+      onSelectWithoutAccount: () {
+        setState(() {
+          _toAccount = '-';
+          _toAmountString = '0';
+          _vfdSlotsNotifier.value = VfdSlotsData.fromValue(
+            _activeTransferRow == 0 ? _fromAmountString : _toAmountString,
+          );
+        });
+      },
+      onSelectAccount: (acc) {
+        setState(() {
+          if (isFrom) {
+            _fromAccount = acc.name;
+            if (_toAccount == _fromAccount) {
+              _toAccount = '';
+            }
+            final toAcc = _userAccounts.where((a) => a.name == _toAccount).firstOrNull;
+            if (toAcc != null && _toAccount != '-') {
+              if (toAcc.currency != acc.currency) {
+                _toAmountString = '0.00';
+                _hasUserEditedToAmount = true;
+              } else if (!_hasUserEditedToAmount || _toAmountString == '0.00' || _toAmountString == '0') {
+                _toAmountString = _fromAmountString;
+                _hasUserEditedToAmount = false;
+              }
+            }
+          } else {
+            _toAccount = acc.name;
+            final fromAcc = _userAccounts.where((a) => a.name == _fromAccount).firstOrNull;
+            final bool isDiffCurrency = fromAcc != null && fromAcc.currency != acc.currency;
+            if (isDiffCurrency) {
+              _toAmountString = '0.00';
+              _hasUserEditedToAmount = true;
+            } else {
+              final toAmt = double.tryParse(_toAmountString) ?? 0.0;
+              if (!_hasUserEditedToAmount || toAmt == 0.0 || _toAmountString == '0.00' || _toAmountString == '0') {
+                _toAmountString = _fromAmountString;
+                _hasUserEditedToAmount = false;
+              }
+            }
+          }
+          _vfdSlotsNotifier.value = VfdSlotsData.fromValue(
+            _activeTransferRow == 0 ? _fromAmountString : _toAmountString,
+          );
+        });
       },
     );
   }
 
   void _showTransferTypePicker({CategoryModel? initialCategory}) {
-    showModalBottomSheet(
+    showCategoryPickerSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: const Color(0xFF1E293B),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        CategoryModel? selectedCategoryForSub = initialCategory;
-
-        return StatefulBuilder(
-          builder: (context, setSheetState) {
-            final transferCats = _userCategories.where((c) => c.isTransfer).toList();
-            final availableCategories = transferCats.isNotEmpty
-                ? transferCats
-                : CategoryModel.defaultTransferCategories;
-            const themeColor = Color(0xFF38BDF8);
-
-            return PopScope(
-              canPop: selectedCategoryForSub == null,
-              onPopInvokedWithResult: (didPop, result) {
-                if (!didPop && selectedCategoryForSub != null) {
-                  setSheetState(() {
-                    selectedCategoryForSub = null;
-                  });
-                }
-              },
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.of(context).size.height * 0.85,
-                ),
-                child: SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Center(
-                          child: Container(
-                            width: 36,
-                            height: 4,
-                            margin: const EdgeInsets.only(bottom: 14),
-                            decoration: BoxDecoration(
-                              color: Colors.white24,
-                              borderRadius: BorderRadius.circular(2),
-                            ),
-                          ),
-                        ),
-                        Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            if (selectedCategoryForSub != null)
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: IconButton(
-                                  key: const ValueKey('subcategory_picker_back_button'),
-                                  icon: const Icon(Icons.arrow_back, color: Colors.white70),
-                                  onPressed: () {
-                                    setSheetState(() {
-                                      selectedCategoryForSub = null;
-                                    });
-                                  },
-                                ),
-                              ),
-                            Center(
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 48.0),
-                                child: Text(
-                                  selectedCategoryForSub == null
-                                      ? 'select_transfer_type'.tr()
-                                      : '${'subcategory_prefix'.tr()}: ${selectedCategoryForSub!.name}',
-                                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white),
-                                  textAlign: TextAlign.center,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: IconButton(
-                                icon: const Icon(Icons.close, color: Colors.white70),
-                                onPressed: () => Navigator.pop(ctx),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        if (selectedCategoryForSub == null)
-                          Flexible(
-                            child: GridView.builder(
-                              shrinkWrap: true,
-                              itemCount: availableCategories.length + 1,
-                              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 4,
-                                crossAxisSpacing: 8,
-                                mainAxisSpacing: 8,
-                                childAspectRatio: 1.0,
-                              ),
-                              itemBuilder: (context, index) {
-                                if (index == availableCategories.length) {
-                                  return InkWell(
-                                    key: const ValueKey('add_category_grid_tile'),
-                                    onTap: () async {
-                                      final newCat = await _showCreateCategoryDialog(isTransfer: true);
-                                      if (newCat != null) {
-                                        setSheetState(() {});
-                                      }
-                                    },
-                                    borderRadius: BorderRadius.circular(10),
-                                    child: Container(
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFF0F172A),
-                                        borderRadius: BorderRadius.circular(10),
-                                        border: Border.all(
-                                          color: themeColor.withValues(alpha: 0.5),
-                                          width: 1,
-                                        ),
-                                      ),
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                                        child: Column(
-                                          mainAxisAlignment: MainAxisAlignment.center,
-                                          children: [
-                                            Icon(Icons.add_rounded, size: 24, color: themeColor),
-                                            const SizedBox(height: 4),
-                                            Text(
-                                              'add_category_tile'.tr(),
-                                              textAlign: TextAlign.center,
-                                              maxLines: 2,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
-                                                fontWeight: FontWeight.w600,
-                                                fontSize: 10.5,
-                                                color: Colors.white70,
-                                                height: 1.1,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                }
-
-                                final cat = availableCategories[index];
-                                final isSelected = _transferType == cat.name;
-                                final catIconId = cat.icon != null && cat.icon!.isNotEmpty
-                                    ? cat.icon!
-                                    : IconCatalog.suggestIconForName(cat.name);
-
-                                return InkWell(
-                                  onTap: () {
-                                    if (cat.subcategories.isNotEmpty) {
-                                      setSheetState(() {
-                                        selectedCategoryForSub = cat;
-                                      });
-                                    } else {
-                                      setState(() {
-                                        _transferType = cat.name;
-                                      });
-                                      Navigator.pop(ctx);
-                                    }
-                                  },
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: Container(
-                                    decoration: BoxDecoration(
-                                      color: isSelected ? themeColor.withValues(alpha: 0.25) : const Color(0xFF0F172A),
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(
-                                        color: isSelected ? themeColor : themeColor.withValues(alpha: 0.3),
-                                        width: isSelected ? 1.5 : 1,
-                                      ),
-                                    ),
-                                    child: Stack(
-                                      children: [
-                                        Center(
-                                          child: Padding(
-                                            padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                                            child: Column(
-                                              mainAxisAlignment: MainAxisAlignment.center,
-                                              children: [
-                                                AppIcon(
-                                                  iconId: catIconId,
-                                                  size: 22,
-                                                  color: themeColor,
-                                                  fallback: Icons.swap_horiz,
-                                                ),
-                                                const SizedBox(height: 4),
-                                                Text(
-                                                  cat.name,
-                                                  textAlign: TextAlign.center,
-                                                  maxLines: 2,
-                                                  overflow: TextOverflow.ellipsis,
-                                                  style: TextStyle(
-                                                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                                    fontSize: 11.0,
-                                                    color: isSelected ? Colors.white : Colors.white70,
-                                                    height: 1.1,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                        if (cat.subcategories.isNotEmpty)
-                                          Positioned(
-                                            right: 0,
-                                            bottom: -2,
-                                            child: Icon(
-                                              Icons.keyboard_arrow_down_rounded,
-                                              key: ValueKey('category_has_subcategories_${cat.name}'),
-                                              size: 26,
-                                              color: isSelected ? themeColor : themeColor.withValues(alpha: 0.3),
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                          )
-                        else ...[
-                          Flexible(
-                            child: GridView.builder(
-                              shrinkWrap: true,
-                              itemCount: selectedCategoryForSub!.subcategoryItems.length + 2,
-                              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 4,
-                                crossAxisSpacing: 8,
-                                mainAxisSpacing: 8,
-                                childAspectRatio: 1.0,
-                              ),
-                              itemBuilder: (context, index) {
-                                if (index == 0) {
-                                  final isSelected = _transferType == selectedCategoryForSub!.name;
-                                  return InkWell(
-                                    onTap: () {
-                                      setState(() {
-                                        _transferType = selectedCategoryForSub!.name;
-                                      });
-                                      Navigator.pop(ctx);
-                                    },
-                                    borderRadius: BorderRadius.circular(10),
-                                    child: Container(
-                                      decoration: BoxDecoration(
-                                        color: isSelected ? themeColor.withValues(alpha: 0.25) : const Color(0xFF0F172A),
-                                        borderRadius: BorderRadius.circular(10),
-                                        border: Border.all(
-                                          color: isSelected ? themeColor : Colors.white24,
-                                          width: isSelected ? 1.5 : 1,
-                                        ),
-                                      ),
-                                      child: Column(
-                                        mainAxisAlignment: MainAxisAlignment.center,
-                                        children: [
-                                          Icon(Icons.remove_circle_outline, size: 22, color: isSelected ? themeColor : Colors.white60),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            'without_subcat'.tr(),
-                                            textAlign: TextAlign.center,
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                              fontSize: 10.5,
-                                              color: isSelected ? Colors.white : Colors.white70,
-                                              height: 1.1,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  );
-                                }
-
-                                if (index == selectedCategoryForSub!.subcategoryItems.length + 1) {
-                                  return InkWell(
-                                    key: const ValueKey('add_subcategory_grid_tile'),
-                                    onTap: () async {
-                                      final updatedCat = await _showCreateSubcategoryDialog(category: selectedCategoryForSub!);
-                                      if (updatedCat != null) {
-                                        setSheetState(() {
-                                          selectedCategoryForSub = updatedCat;
-                                        });
-                                      }
-                                    },
-                                    borderRadius: BorderRadius.circular(10),
-                                    child: Container(
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFF0F172A),
-                                        borderRadius: BorderRadius.circular(10),
-                                        border: Border.all(
-                                          color: themeColor.withValues(alpha: 0.5),
-                                          width: 1,
-                                        ),
-                                      ),
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                                        child: Column(
-                                          mainAxisAlignment: MainAxisAlignment.center,
-                                          children: [
-                                            Icon(Icons.add_rounded, size: 24, color: themeColor),
-                                            const SizedBox(height: 4),
-                                            Text(
-                                              'add_subcategory_tile'.tr(),
-                                              textAlign: TextAlign.center,
-                                              maxLines: 2,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
-                                                fontWeight: FontWeight.w600,
-                                                fontSize: 10.5,
-                                                color: Colors.white70,
-                                                height: 1.1,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                }
-
-                                final sub = selectedCategoryForSub!.subcategoryItems[index - 1];
-                                final isSelected = _transferType == selectedCategoryForSub!.name &&
-                                    _transferNoteController.text.startsWith(sub.name);
-                                final subIconId = sub.icon != null && sub.icon!.isNotEmpty
-                                    ? sub.icon!
-                                    : IconCatalog.suggestIconForName(sub.name);
-
-                                return InkWell(
-                                  onTap: () {
-                                    setState(() {
-                                      _transferType = selectedCategoryForSub!.name;
-                                      final curNote = _transferNoteController.text.trim();
-                                      if (curNote.isEmpty) {
-                                        _transferNoteController.text = sub.name;
-                                      } else if (!curNote.startsWith(sub.name)) {
-                                        _transferNoteController.text = '${sub.name} - $curNote';
-                                      }
-                                    });
-                                    Navigator.pop(ctx);
-                                  },
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: Container(
-                                    decoration: BoxDecoration(
-                                      color: isSelected ? themeColor.withValues(alpha: 0.25) : const Color(0xFF0F172A),
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(
-                                        color: isSelected ? themeColor : themeColor.withValues(alpha: 0.3),
-                                        width: isSelected ? 1.5 : 1,
-                                      ),
-                                    ),
-                                    child: Center(
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                                        child: Column(
-                                          mainAxisAlignment: MainAxisAlignment.center,
-                                          children: [
-                                            AppIcon(iconId: subIconId, size: 22, color: themeColor),
-                                            const SizedBox(height: 4),
-                                            Text(
-                                              sub.name,
-                                              textAlign: TextAlign.center,
-                                              maxLines: 2,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                                fontSize: 11.0,
-                                                color: isSelected ? Colors.white : Colors.white70,
-                                                height: 1.1,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            );
-          },
-        );
+      initialCategory: initialCategory,
+      rootTitle: 'select_transfer_type'.tr(),
+      themeColor: const Color(0xFF38BDF8),
+      getCategories: () {
+        final transferCats = _userCategories.where((c) => c.isTransfer).toList();
+        return transferCats.isNotEmpty ? transferCats : CategoryModel.defaultTransferCategories;
+      },
+      selectedCategoryName: _transferType,
+      isWithoutSubcategorySelected: (cat) => _transferType == cat.name,
+      isSubcategorySelected: (cat, sub) =>
+          _transferType == cat.name && _transferNoteController.text.startsWith(sub.name),
+      resolveCategoryIcon: (cat) =>
+          cat.icon != null && cat.icon!.isNotEmpty ? cat.icon! : IconCatalog.suggestIconForName(cat.name),
+      resolveSubcategoryIcon: (_, sub) =>
+          sub.icon != null && sub.icon!.isNotEmpty ? sub.icon! : IconCatalog.suggestIconForName(sub.name),
+      categoryFallbackIcon: Icons.swap_horiz,
+      addSubcategoryFontSize: 10.5,
+      onCreateCategory: () => _showCreateCategoryDialog(isTransfer: true),
+      onCreateSubcategory: (cat) => _showCreateSubcategoryDialog(category: cat),
+      onSelectCategory: (cat) {
+        setState(() {
+          _transferType = cat.name;
+        });
+      },
+      onSelectSubcategory: (cat, sub) {
+        setState(() {
+          _transferType = cat.name;
+          final curNote = _transferNoteController.text.trim();
+          if (curNote.isEmpty) {
+            _transferNoteController.text = sub.name;
+          } else if (!curNote.startsWith(sub.name)) {
+            _transferNoteController.text = '${sub.name} - $curNote';
+          }
+        });
       },
     );
   }
@@ -3477,169 +1316,35 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   // Subline calculation widgets
   Widget _buildHomeSubline(MonthlyBudget? budget) {
     if (budget == null) return const SizedBox();
-    const incomeColor = Color(0xFF10B981);
-    const expenseColor = Color(0xFFEF4444);
-    final inc = _calculateTotalIncomeMainCurrency(budget);
-    final exp = _calculateTotalExpenseMainCurrency(budget);
-    final symbol = CurrencyCatalog.getSymbol(CurrencyRateService.instance.mainCurrency);
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.north_east,
-              size: 20,
-              color: incomeColor,
-              shadows: VfdDisplay.createSublineGlow(incomeColor),
-            ),
-            const SizedBox(width: 4),
-            Text(
-              '${inc.abs().toStringAsFixed(2)} $symbol',
-              style: TextStyle(
-                color: incomeColor,
-                fontWeight: FontWeight.w700,
-                fontSize: 20,
-                shadows: VfdDisplay.createSublineGlow(incomeColor),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(width: 24),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.south_east,
-              size: 20,
-              color: expenseColor,
-              shadows: VfdDisplay.createSublineGlow(expenseColor),
-            ),
-            const SizedBox(width: 4),
-            Text(
-              '${exp.abs().toStringAsFixed(2)} $symbol',
-              style: TextStyle(
-                color: expenseColor,
-                fontWeight: FontWeight.w700,
-                fontSize: 20,
-                shadows: VfdDisplay.createSublineGlow(expenseColor),
-              ),
-            ),
-          ],
-        ),
-      ],
+    return VfdIncomeExpenseSubline(
+      income: _calculateTotalIncomeMainCurrency(budget),
+      expense: _calculateTotalExpenseMainCurrency(budget),
+      currencySymbol: CurrencyCatalog.getSymbol(CurrencyRateService.instance.mainCurrency),
     );
   }
 
   Widget _buildAccountSubline(AccountModel acc, double income, double expense) {
-    const incomeColor = Color(0xFF10B981);
-    const expenseColor = Color(0xFFEF4444);
-    final curr = CurrencyCatalog.getSymbol(acc.currency);
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.north_east,
-              size: 20,
-              color: incomeColor,
-              shadows: VfdDisplay.createSublineGlow(incomeColor),
-            ),
-            const SizedBox(width: 4),
-            Text(
-              '${income.abs().toStringAsFixed(2)} $curr',
-              style: TextStyle(
-                color: incomeColor,
-                fontWeight: FontWeight.w700,
-                fontSize: 20,
-                shadows: VfdDisplay.createSublineGlow(incomeColor),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(width: 24),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.south_east,
-              size: 20,
-              color: expenseColor,
-              shadows: VfdDisplay.createSublineGlow(expenseColor),
-            ),
-            const SizedBox(width: 4),
-            Text(
-              '${expense.abs().toStringAsFixed(2)} $curr',
-              style: TextStyle(
-                color: expenseColor,
-                fontWeight: FontWeight.w700,
-                fontSize: 20,
-                shadows: VfdDisplay.createSublineGlow(expenseColor),
-              ),
-            ),
-          ],
-        ),
-      ],
+    return VfdIncomeExpenseSubline(
+      income: income,
+      expense: expense,
+      currencySymbol: CurrencyCatalog.getSymbol(acc.currency),
     );
   }
 
   Widget _buildTxBalanceSubline({required bool isExpense}) {
-    if (_txAccount.isEmpty) {
-      return InkWell(
-        onTap: _showTxAccountPicker,
-        borderRadius: BorderRadius.circular(6),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 2.0),
-          child: Text(
-            'account_not_selected'.tr(),
-            style: const TextStyle(color: Colors.white54, fontSize: 17, fontWeight: FontWeight.w600),
-          ),
-        ),
-      );
-    }
-
     final double entered = double.tryParse(_txAmountString) ?? 0.0;
     final double closing = _currentBudget?.closingBalances[_txAccount] ?? 0.0;
     final double projected = isExpense ? (closing - entered) : (closing + entered);
-
     final accModel = _userAccounts.firstWhere(
       (a) => a.name == _txAccount,
       orElse: () => AccountModel(name: _txAccount, currency: 'EUR'),
     );
-    final curr = CurrencyCatalog.getSymbol(accModel.currency);
-    final sign = projected >= 0 ? '' : '-';
-    final color = isExpense ? const Color(0xFFEF4444) : const Color(0xFF10B981);
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Icon(
-          isExpense ? Icons.south_west : Icons.north_east,
-          size: 20,
-          color: color,
-          shadows: VfdDisplay.createSublineGlow(color),
-        ),
-        const SizedBox(width: 4),
-        Text(
-          '$sign${projected.abs().toStringAsFixed(2)} $curr',
-          style: TextStyle(
-            color: color,
-            fontWeight: FontWeight.w700,
-            fontSize: 20,
-            shadows: VfdDisplay.createSublineGlow(color),
-          ),
-        ),
-      ],
+    return VfdTxProjectedBalanceSubline(
+      accountName: _txAccount,
+      projectedBalance: projected,
+      currencySymbol: CurrencyCatalog.getSymbol(accModel.currency),
+      isExpense: isExpense,
+      onPickAccount: _showTxAccountPicker,
     );
   }
 
@@ -3879,61 +1584,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   Widget _buildBusinessSubline(MonthlyBudget? budget) {
     if (budget == null) return const SizedBox();
-    final revenue = _calculateBusinessRevenue(budget);
-    final totalExpenses = _calculateBusinessTotalExpenses(budget);
-    const revenueColor = Color(0xFF10B981);
-    const expenseColor = Color(0xFFEF4444);
-
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.north_east,
-              size: 20,
-              color: revenueColor,
-              shadows: VfdDisplay.createSublineGlow(revenueColor),
-            ),
-            const SizedBox(width: 4),
-            Text(
-              '${revenue.abs().toStringAsFixed(2)} €',
-              style: TextStyle(
-                color: revenueColor,
-                fontWeight: FontWeight.w700,
-                fontSize: 20,
-                shadows: VfdDisplay.createSublineGlow(revenueColor),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(width: 24),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.south_east,
-              size: 20,
-              color: expenseColor,
-              shadows: VfdDisplay.createSublineGlow(expenseColor),
-            ),
-            const SizedBox(width: 4),
-            Text(
-              '${totalExpenses.abs().toStringAsFixed(2)} €',
-              style: TextStyle(
-                color: expenseColor,
-                fontWeight: FontWeight.w700,
-                fontSize: 20,
-                shadows: VfdDisplay.createSublineGlow(expenseColor),
-              ),
-            ),
-          ],
-        ),
-      ],
+    return VfdIncomeExpenseSubline(
+      income: _calculateBusinessRevenue(budget),
+      expense: _calculateBusinessTotalExpenses(budget),
+      currencySymbol: '€',
     );
   }
 
@@ -4524,103 +2178,32 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         // 12px top spacing from persistent VFD display
         const SizedBox(height: 12),
 
-        // Account Balances Section (Grid of account buttons + centered totals below)
-        Padding(
-          key: const ValueKey('accounts_summary_section'),
-          padding: const EdgeInsets.symmetric(horizontal: 16.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AnimatedSize(
-                duration: const Duration(milliseconds: 250),
-                curve: Curves.easeInOut,
-                alignment: Alignment.topCenter,
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final hasMoreThanThree = accountBalances.length > 3;
-                    final displayedAccounts = (hasMoreThanThree && !_isAccountsExpanded)
-                        ? accountBalances.sublist(0, 3)
-                        : accountBalances;
-
-                    final cardWidth = (constraints.maxWidth - 16) / 3;
-                    const cardHeight = 52.0;
-                    final aspectRatio = (cardWidth / cardHeight).clamp(1.2, 6.0);
-
-                    return Stack(
-                      children: [
-                        GridView.builder(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          itemCount: displayedAccounts.length,
-                          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 3,
-                            crossAxisSpacing: 8,
-                            mainAxisSpacing: 8,
-                            childAspectRatio: aspectRatio,
-                          ),
-                          itemBuilder: (context, index) {
-                            final acc = displayedAccounts[index];
-                            return _buildHomeAccountCard(acc, index, cardWidth, cardHeight, displayedAccounts.length);
-                          },
-                        ),
-                        if (_activeAccountDragData != null)
-                          Positioned.fill(
-                            child: _buildAccountReorderDropOverlay(
-                              displayedAccounts: displayedAccounts,
-                              cardWidth: cardWidth,
-                              cardHeight: cardHeight,
-                            ),
-                          ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 10),
-              // Totals on the left, flat arrow toggle on the right
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Builder(
-                    builder: (context) {
-                      final totalMain = _calculateTotalMainCurrency(budget);
-                      final mainCurr = CurrencyRateService.instance.mainCurrency;
-                      final symbol = CurrencyCatalog.getSymbol(mainCurr);
-                      return Text(
-                        '${totalMain.toStringAsFixed(2)} $symbol',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                          letterSpacing: 0.3,
-                        ),
-                      );
-                    },
-                  ),
-                  if (accountBalances.length > 3)
-                    InkWell(
-                      key: const ValueKey('toggle_accounts_expansion_button'),
-                      onTap: () {
-                        setState(() {
-                          _isAccountsExpanded = !_isAccountsExpanded;
-                        });
-                      },
-                      borderRadius: BorderRadius.circular(6),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        child: Icon(
-                          _isAccountsExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
-                          color: const Color(0xFF38BDF8),
-                          size: 26,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ],
-          ),
+        // Account Balances Section (Grid of account buttons + totals below)
+        HomeAccountsGrid(
+          accountBalances: accountBalances,
+          totalMainCurrency: _calculateTotalMainCurrency(budget),
+          mainCurrencySymbol: CurrencyCatalog.getSymbol(CurrencyRateService.instance.mainCurrency),
+          isExpanded: _isAccountsExpanded,
+          onToggleExpanded: () {
+            setState(() {
+              _isAccountsExpanded = !_isAccountsExpanded;
+            });
+          },
+          onTapAccount: (acc) {
+            final isCreditAcc = acc.isCredit || _isCreditAccount(acc.name);
+            setState(() {
+              _selectedAccountFilter = acc.name;
+              _creditAllFeedItems = null;
+              _shellMode = AppShellMode.fullTransactions;
+            });
+            if (isCreditAcc) {
+              _loadCreditAccountAllFeedItems(acc.name);
+            }
+            if (_fullFeedScrollController.hasClients) {
+              _fullFeedScrollController.jumpTo(0.0);
+            }
+          },
+          onReorderAccount: _onReorderAccountToPosition,
         ),
 
         // 12px bottom spacing before filter tabs
@@ -4629,7 +2212,26 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         // 1. Folder Tab Bar at the top, identical to Business Hub
         Container(
           color: const Color(0xFF171A24),
-          child: _buildFilterTabBar(),
+          child: HomeFilterTabBar(
+            selectedIndex: _selectedHomeTabIndex,
+            onTabSelected: (index, filterKey) {
+              setState(() {
+                _selectedHomeTabIndex = index;
+                _selectedFilter = filterKey;
+                _animateVfdRoll = true;
+              });
+              _homeTabController.animateTo(index);
+            },
+            onActiveTabReselected: () {
+              setState(() {
+                _selectedAccountFilter = null;
+                _shellMode = AppShellMode.fullTransactions;
+              });
+              if (_fullFeedScrollController.hasClients) {
+                _fullFeedScrollController.jumpTo(0.0);
+              }
+            },
+          ),
         ),
 
         // 2. Tab views with smooth fading top and bottom edge gradients and horizontal paging
@@ -4639,10 +2241,34 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             child: TabBarView(
               controller: _homeTabController,
               children: [
-                _buildFeedTabForFilter(budget, 'all', _feedScrollController, const PageStorageKey('home_feed_list_key')),
-                _buildFeedTabForFilter(budget, 'expense', _expenseFeedScrollController, const PageStorageKey('home_feed_expense_key')),
-                _buildFeedTabForFilter(budget, 'income', _incomeFeedScrollController, const PageStorageKey('home_feed_income_key')),
-                _buildFeedTabForFilter(budget, 'transfer', _transferFeedScrollController, const PageStorageKey('home_feed_transfer_key')),
+                HomeFeedTabList(
+                  feedItems: _buildFeedItemsForFilter(budget, 'all'),
+                  scrollController: _feedScrollController,
+                  listKey: const PageStorageKey('home_feed_list_key'),
+                  buildTransactionCard: (tx, idx) => _buildTransactionCard(tx, idx),
+                  buildTransferCard: (tr, idx) => _buildTransferCard(tr, idx),
+                ),
+                HomeFeedTabList(
+                  feedItems: _buildFeedItemsForFilter(budget, 'expense'),
+                  scrollController: _expenseFeedScrollController,
+                  listKey: const PageStorageKey('home_feed_expense_key'),
+                  buildTransactionCard: (tx, idx) => _buildTransactionCard(tx, idx),
+                  buildTransferCard: (tr, idx) => _buildTransferCard(tr, idx),
+                ),
+                HomeFeedTabList(
+                  feedItems: _buildFeedItemsForFilter(budget, 'income'),
+                  scrollController: _incomeFeedScrollController,
+                  listKey: const PageStorageKey('home_feed_income_key'),
+                  buildTransactionCard: (tx, idx) => _buildTransactionCard(tx, idx),
+                  buildTransferCard: (tr, idx) => _buildTransferCard(tr, idx),
+                ),
+                HomeFeedTabList(
+                  feedItems: _buildFeedItemsForFilter(budget, 'transfer'),
+                  scrollController: _transferFeedScrollController,
+                  listKey: const PageStorageKey('home_feed_transfer_key'),
+                  buildTransactionCard: (tx, idx) => _buildTransactionCard(tx, idx),
+                  buildTransferCard: (tr, idx) => _buildTransferCard(tr, idx),
+                ),
               ],
             ),
           ),
@@ -4671,730 +2297,40 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     AppHaptics.buttonClick();
   }
 
-  Widget _buildHomeAccountCard(
-    _AccountDisplayItem acc,
-    int index,
-    double cardWidth,
-    double cardHeight,
-    int totalAccountsCount,
-  ) {
-    final isCredit = acc.isCredit;
-    final accColor = isCredit
-        ? const Color(0xFFF59E0B)
-        : (acc.isPaymentSystem
-            ? const Color(0xFFA78BFA)
-            : (acc.isCash ? const Color(0xFF10B981) : const Color(0xFF38BDF8)));
-    final accIconId = acc.icon != null && acc.icon!.isNotEmpty
-        ? acc.icon!
-        : IconCatalog.suggestIconForName(acc.name);
-    final curr = CurrencyCatalog.getSymbol(acc.currency);
-
-    // Determine lateral shift and highlight for this card during reorder hovering
-    double shiftX = 0.0;
-    bool isReorderNeighbor = false;
-    if (_hoveredAccountReorderSlot != null) {
-      if (_hoveredAccountReorderSlot!.leftCardIndex == index) {
-        shiftX = -5.0; // Left card shifts slightly left to widen the gap
-        isReorderNeighbor = true;
-      } else if (_hoveredAccountReorderSlot!.rightCardIndex == index) {
-        shiftX = 5.0; // Right card shifts slightly right to widen the gap
-        isReorderNeighbor = true;
-      }
-    }
-
-    final tintedBgColor = Color.alphaBlend(
-      accColor.withValues(alpha: 0.12),
-      const Color(0xFF1E293B),
-    );
-
-    Widget buildCardBox({
-      required bool isDragging,
-      bool isHighlighted = false,
-    }) {
-      return Container(
-        decoration: BoxDecoration(
-          color: isDragging
-              ? tintedBgColor
-              : (isHighlighted ? tintedBgColor : Colors.transparent),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: (isDragging || isHighlighted)
-                ? accColor.withValues(alpha: 0.75)
-                : accColor.withValues(alpha: 0.35),
-            width: (isDragging || isHighlighted) ? 1.5 : 1.0,
-          ),
-          boxShadow: (isDragging || isHighlighted)
-              ? [
-                  BoxShadow(
-                    color: accColor.withValues(alpha: isDragging ? 0.38 : 0.22),
-                    blurRadius: isDragging ? 14 : 8,
-                    spreadRadius: isDragging ? 1 : 0,
-                  ),
-                ]
-              : null,
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(9),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Opacity(
-                  opacity: 0.85,
-                  child: AppIcon(
-                    iconId: accIconId,
-                    size: 24,
-                    color: accColor,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        acc.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
-                          height: 1.15,
-                        ),
-                      ),
-                      const SizedBox(height: 1),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          isCredit
-                              ? '${(acc.remainingDebt ?? acc.balance).toStringAsFixed(2)} $curr'
-                              : '${acc.balance.toStringAsFixed(2)} $curr',
-                          maxLines: 1,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: accColor,
-                            height: 1.15,
-                            shadows: [
-                              Shadow(color: accColor.withValues(alpha: 0.6), blurRadius: 4.0),
-                              Shadow(color: accColor.withValues(alpha: 0.25), blurRadius: 8.0),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    final cardContent = Material(
-      color: isReorderNeighbor ? tintedBgColor : const Color(0xFF1E293B),
-      borderRadius: BorderRadius.circular(10),
-      child: InkWell(
-        onTap: () {
-          final isCreditAcc = acc.isCredit || _isCreditAccount(acc.name);
-          if (isCreditAcc) {
-            setState(() {
-              _selectedAccountFilter = acc.name;
-              _creditAllFeedItems = null;
-              _shellMode = AppShellMode.fullTransactions;
-            });
-            _loadCreditAccountAllFeedItems(acc.name);
-          } else {
-            setState(() {
-              _selectedAccountFilter = acc.name;
-              _creditAllFeedItems = null;
-              _shellMode = AppShellMode.fullTransactions;
-            });
-          }
-          if (_fullFeedScrollController.hasClients) {
-            _fullFeedScrollController.jumpTo(0.0);
-          }
-        },
-        borderRadius: BorderRadius.circular(10),
-        hoverColor: accColor.withValues(alpha: 0.08),
-        splashColor: accColor.withValues(alpha: 0.16),
-        highlightColor: accColor.withValues(alpha: 0.08),
-        child: buildCardBox(isDragging: false, isHighlighted: isReorderNeighbor),
-      ),
-    );
-
-    final dragData = _HomeAccountDragData(
-      fromIndex: index,
-      accountName: acc.name,
-    );
-
-    return Container(
-      key: ValueKey('account_card_target_${acc.name}'),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOutCubic,
-        transform: Matrix4.translationValues(shiftX, 0, 0),
-        child: LongPressDraggable<_HomeAccountDragData>(
-          key: ValueKey('account_card_drag_${acc.name}'),
-          data: dragData,
-          delay: const Duration(milliseconds: 180),
-          onDragStarted: () {
-            AppHaptics.buttonClick();
-            setState(() {
-              _activeAccountDragData = dragData;
-            });
-          },
-          onDragEnd: (_) {
-            setState(() {
-              _activeAccountDragData = null;
-              _hoveredAccountReorderSlot = null;
-            });
-          },
-          onDraggableCanceled: (_, _) {
-            setState(() {
-              _activeAccountDragData = null;
-              _hoveredAccountReorderSlot = null;
-            });
-          },
-          feedback: Material(
-            color: Colors.transparent,
-            elevation: 8,
-            borderRadius: BorderRadius.circular(10),
-            child: SizedBox(
-              width: cardWidth,
-              height: cardHeight,
-              child: buildCardBox(isDragging: true),
-            ),
-          ),
-          childWhenDragging: Opacity(
-            opacity: 0.25,
-            child: cardContent,
-          ),
-          child: cardContent,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAccountReorderDropOverlay({
-    required List<_AccountDisplayItem> displayedAccounts,
-    required double cardWidth,
-    required double cardHeight,
-  }) {
-    final rowCount = (displayedAccounts.length / 3).ceil();
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (int r = 0; r < rowCount; r++) ...[
-          if (r > 0) const SizedBox(height: 8.0),
-          SizedBox(
-            height: cardHeight,
-            child: Builder(
-              builder: (context) {
-                final startIndex = r * 3;
-                final endIndex = math.min((r + 1) * 3, displayedAccounts.length);
-                final count = endIndex - startIndex;
-
-                return Row(
-                  children: [
-                    // Before 1st card in row
-                    _buildReorderDropZone(
-                      width: cardWidth * 0.5,
-                      height: cardHeight,
-                      slot: _AccountReorderSlot(
-                        leftCardIndex: null,
-                        rightCardIndex: startIndex,
-                        insertIndex: startIndex,
-                      ),
-                    ),
-
-                    if (count >= 2) ...[
-                      // Between 1st and 2nd card (covers right half of 1st, 8px gap, left half of 2nd)
-                      _buildReorderDropZone(
-                        width: cardWidth + 8.0,
-                        height: cardHeight,
-                        slot: _AccountReorderSlot(
-                          leftCardIndex: startIndex,
-                          rightCardIndex: startIndex + 1,
-                          insertIndex: startIndex + 1,
-                        ),
-                      ),
-                    ],
-
-                    if (count >= 3) ...[
-                      // Between 2nd and 3rd card (covers right half of 2nd, 8px gap, left half of 3rd)
-                      _buildReorderDropZone(
-                        width: cardWidth + 7.5,
-                        height: cardHeight,
-                        slot: _AccountReorderSlot(
-                          leftCardIndex: startIndex + 1,
-                          rightCardIndex: startIndex + 2,
-                          insertIndex: startIndex + 2,
-                        ),
-                      ),
-                      // After 3rd card
-                      _buildReorderDropZone(
-                        width: cardWidth * 0.5 + 0.5,
-                        height: cardHeight,
-                        slot: _AccountReorderSlot(
-                          leftCardIndex: startIndex + 2,
-                          rightCardIndex: null,
-                          insertIndex: startIndex + 3,
-                        ),
-                      ),
-                    ] else if (count == 2) ...[
-                      Expanded(
-                        child: _buildReorderDropZone(
-                          width: double.infinity,
-                          height: cardHeight,
-                          slot: _AccountReorderSlot(
-                            leftCardIndex: startIndex + 1,
-                            rightCardIndex: null,
-                            insertIndex: startIndex + 2,
-                          ),
-                        ),
-                      ),
-                    ] else ...[
-                      Expanded(
-                        child: _buildReorderDropZone(
-                          width: double.infinity,
-                          height: cardHeight,
-                          slot: _AccountReorderSlot(
-                            leftCardIndex: startIndex,
-                            rightCardIndex: null,
-                            insertIndex: startIndex + 1,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                );
-              },
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildReorderDropZone({
-    required double width,
-    required double height,
-    required _AccountReorderSlot slot,
-  }) {
-    bool isSlotValid(_AccountReorderSlot slot, _HomeAccountDragData data) {
-      if (slot.insertIndex == data.fromIndex || slot.insertIndex == data.fromIndex + 1) {
-        return false;
-      }
-      return true;
-    }
-
-    Widget content = DragTarget<_HomeAccountDragData>(
-      onWillAcceptWithDetails: (details) {
-        final valid = isSlotValid(slot, details.data);
-        if (valid && _hoveredAccountReorderSlot != slot) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && _activeAccountDragData != null) {
-              setState(() => _hoveredAccountReorderSlot = slot);
-            }
-          });
-        }
-        return valid;
-      },
-      onMove: (details) {
-        if (isSlotValid(slot, details.data)) {
-          if (_hoveredAccountReorderSlot != slot) {
-            setState(() => _hoveredAccountReorderSlot = slot);
-          }
-        }
-      },
-      onLeave: (_) {
-        if (_hoveredAccountReorderSlot == slot) {
-          setState(() => _hoveredAccountReorderSlot = null);
-        }
-      },
-      onAcceptWithDetails: (details) {
-        setState(() {
-          _activeAccountDragData = null;
-          _hoveredAccountReorderSlot = null;
-        });
-        _onReorderAccountToPosition(details.data.accountName, slot.insertIndex);
-      },
-      builder: (_, _, _) => const ColoredBox(
-        color: Colors.transparent,
-        child: SizedBox.expand(),
-      ),
-    );
-
-    if (width == double.infinity) {
-      return SizedBox(height: height, child: content);
-    }
-    return SizedBox(width: width, height: height, child: content);
-  }
-
-  Widget _buildFeedTabForFilter(
-    MonthlyBudget budget,
-    String filter,
-    ScrollController scrollController,
-    PageStorageKey<String> key,
-  ) {
-    final feedItems = _buildFeedItemsForFilter(budget, filter);
-
-    if (feedItems.isEmpty) {
-      return Center(
-        child: Text(
-          'no_transactions_filter'.tr(),
-          style: const TextStyle(color: Colors.white54, fontSize: 14),
-        ),
-      );
-    }
-
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Positioned(
-          top: -2.0,
-          left: 0,
-          right: 0,
-          bottom: -2.0,
-          child: _FeedWithFadingEdges(
-            scrollController: scrollController,
-            minHeight: 20.0,
-            maxHeight: 64.0,
-            child: ListView.builder(
-              key: key,
-              controller: scrollController,
-              padding: const EdgeInsets.fromLTRB(16.0, 18.0, 16.0, 14.0),
-              itemCount: feedItems.length,
-              itemBuilder: (context, index) {
-                final item = feedItems[index];
-                if (item is _TransactionFeedItem) {
-                  return _buildTransactionCard(item.transaction, item.index);
-                } else if (item is _TransferFeedItem) {
-                  return _buildTransferCard(item.transfer, item.index);
-                }
-                return const SizedBox.shrink();
-              },
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildCreditAccountSummaryBanner(AccountModel creditAcc) {
-    final totalCredit = creditAcc.totalCreditAmount ?? 0.0;
-    final totalPaid = _creditAllTimePaidAmounts[creditAcc.name] ?? _creditPaidAmounts[creditAcc.name] ?? 0.0;
-    final remaining = (totalCredit - totalPaid).clamp(0.0, double.infinity);
-    final curr = CurrencyCatalog.getSymbol(creditAcc.currency);
-    final double progress = totalCredit > 0 ? (totalPaid / totalCredit).clamp(0.0, 1.0) : 0.0;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16.0, 10.0, 16.0, 4.0),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-        decoration: BoxDecoration(
-          color: const Color(0xFF1E293B),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
-            width: 1.2,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.2),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'total_credit_amount'.tr(),
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
-                          color: Colors.white54,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 3),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          '${totalCredit.toStringAsFixed(2)} $curr',
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Container(
-                  width: 1,
-                  height: 32,
-                  color: Colors.white12,
-                  margin: const EdgeInsets.symmetric(horizontal: 10),
-                ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'total_paid'.tr(),
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
-                          color: Colors.white54,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 3),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          '${totalPaid.toStringAsFixed(2)} $curr',
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF10B981),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Container(
-                  width: 1,
-                  height: 32,
-                  color: Colors.white12,
-                  margin: const EdgeInsets.symmetric(horizontal: 10),
-                ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'remaining_debt'.tr(),
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
-                          color: Colors.white54,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 3),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          '${remaining.toStringAsFixed(2)} $curr',
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFFF59E0B),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(2),
-              child: LinearProgressIndicator(
-                value: progress,
-                minHeight: 4,
-                backgroundColor: Colors.white10,
-                valueColor: AlwaysStoppedAnimation<Color>(
-                  progress >= 1.0 ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   /// Full screen transaction feed view displayed when tapping on the active filter tab.
   Widget _buildFullTransactionsView(MonthlyBudget budget) {
     AccountModel? creditAcc;
-    final isCredit = _selectedAccountFilter != null && _userAccounts.any((a) {
-      if (a.name == _selectedAccountFilter && a.isCredit) {
-        creditAcc = a;
-        return true;
-      }
-      return false;
-    });
+    final isCredit = _selectedAccountFilter != null &&
+        _userAccounts.any((a) {
+          if (a.name == _selectedAccountFilter && a.isCredit) {
+            creditAcc = a;
+            return true;
+          }
+          return false;
+        });
 
     final bool isAllPeriods = isCredit || _isAllPeriodsAccountFilter;
-
-    final List<_FeedItem> feedItems;
-    if (isAllPeriods) {
-      feedItems = _creditAllFeedItems ?? [];
-    } else {
-      feedItems = _buildFeedItems(budget);
-    }
-
+    final List<FeedItem> feedItems = isAllPeriods ? (_creditAllFeedItems ?? []) : _buildFeedItems(budget);
     final bool isPreviewFromAudit = _isAllPeriodsAccountFilter || _returnShellMode == AppShellMode.accounts;
 
-    return Container(
-      key: const ValueKey('full_transactions_view'),
-      color: const Color(0xFF171A24),
-      child: SafeArea(
-        top: false,
-        bottom: isPreviewFromAudit,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (isCredit && creditAcc != null)
-              _buildCreditAccountSummaryBanner(creditAcc!),
-            Expanded(
-              child: (isAllPeriods && _isLoadingCreditFeed)
-                  ? Center(
-                      child: CircularProgressIndicator(
-                        color: isCredit ? const Color(0xFFF59E0B) : const Color(0xFF818CF8),
-                      ),
-                    )
-                  : (feedItems.isEmpty
-                      ? Center(
-                          child: Text(
-                            'no_transactions_filter'.tr(),
-                            style: const TextStyle(color: Colors.white54, fontSize: 15),
-                          ),
-                        )
-                      : Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            Positioned(
-                              top: -2.0,
-                              left: 0,
-                              right: 0,
-                              bottom: -2.0,
-                              child: _FeedWithFadingEdges(
-                                scrollController: _fullFeedScrollController,
-                                minHeight: 20.0,
-                                maxHeight: 64.0,
-                                child: ListView.builder(
-                                  key: const PageStorageKey('full_feed_list_key'),
-                                  controller: _fullFeedScrollController,
-                                  padding: EdgeInsets.fromLTRB(16.0, (isCredit ? 4.0 : 18.0), 16.0, isPreviewFromAudit ? 24.0 : 16.0),
-                                itemCount: feedItems.length,
-                                itemBuilder: (context, index) {
-                                  final item = feedItems[index];
-                                  if (item is _TransactionFeedItem) {
-                                    return _buildTransactionCard(item.transaction, item.index, item.monthId);
-                                  } else if (item is _TransferFeedItem) {
-                                    return _buildTransferCard(item.transfer, item.index, item.monthId);
-                                  }
-                                  return const SizedBox.shrink();
-                                },
-                              ),
-                            ),
-                          ),
-                        ],
-                      )),
-          ),
-        ],
-      ),
-    ),
-  );
-  }
-
-  Widget _buildFilterTabBar() {
-    final tabs = [
-      FolderTabItem(
-        key: 'all',
-        icon: Icons.format_list_bulleted_rounded,
-        color: const Color(0x40FFFFFF),
-        tooltip: 'all'.tr(),
-      ),
-      FolderTabItem(
-        key: 'expense',
-        icon: Icons.south_east,
-        color: const Color(0xFFEF4444),
-        tooltip: 'expenses'.tr(),
-      ),
-      FolderTabItem(
-        key: 'income',
-        icon: Icons.north_east,
-        color: const Color(0xFF10B981),
-        tooltip: 'income'.tr(),
-      ),
-      FolderTabItem(
-        key: 'transfer',
-        customIconBuilder: (color, shadows) => TransferIcon(
-          size: 20,
-          color: color,
-          shadows: shadows,
-        ),
-        color: const Color(0xFF3B82F6),
-        tooltip: 'transfers'.tr(),
-      ),
-    ];
-
-    final selectedIndex = _selectedHomeTabIndex.clamp(0, tabs.length - 1);
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16.0),
-      child: FolderTabsBar(
-        tabs: tabs,
-        selectedIndex: selectedIndex,
-        onTabSelected: (index) {
-          setState(() {
-            _selectedHomeTabIndex = index;
-            _selectedFilter = tabs[index].key;
-            _animateVfdRoll = true;
-          });
-          _homeTabController.animateTo(index);
-        },
-        onActiveTabReselected: () {
-          setState(() {
-            _selectedAccountFilter = null;
-            _shellMode = AppShellMode.fullTransactions;
-          });
-          if (_fullFeedScrollController.hasClients) {
-            _fullFeedScrollController.jumpTo(0.0);
-          }
-        },
-      ),
+    return HomeFullTransactionsView(
+      creditAccount: isCredit ? creditAcc : null,
+      creditTotalPaid: creditAcc != null
+          ? (_creditAllTimePaidAmounts[creditAcc!.name] ?? _creditPaidAmounts[creditAcc!.name] ?? 0.0)
+          : 0.0,
+      isAllPeriods: isAllPeriods,
+      isLoadingCreditFeed: _isLoadingCreditFeed,
+      isPreviewFromAudit: isPreviewFromAudit,
+      feedItems: feedItems,
+      scrollController: _fullFeedScrollController,
+      buildTransactionCard: (tx, idx, monthId) => _buildTransactionCard(tx, idx, monthId),
+      buildTransferCard: (tr, idx, monthId) => _buildTransferCard(tr, idx, monthId),
     );
   }
 
-  List<_AccountDisplayItem> _getOrderedAccountBalances(MonthlyBudget budget) {
+  List<HomeAccountDisplayItem> _getOrderedAccountBalances(MonthlyBudget budget) {
     final closing = budget.closingBalances;
-    final list = <_AccountDisplayItem>[];
+    final list = <HomeAccountDisplayItem>[];
     final knownAccountNames = <String>{};
 
     for (final acc in _userAccounts) {
@@ -5423,7 +2359,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
         final totalPaid = _creditPaidAmounts[acc.name] ?? 0.0;
         final remainingDebt = (acc.totalCreditAmount ?? 0.0) - totalPaid;
-        list.add(_AccountDisplayItem(
+        list.add(HomeAccountDisplayItem(
           name: acc.name,
           balance: remainingDebt,
           currency: acc.currency,
@@ -5435,7 +2371,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       } else {
         if (acc.isArchived) continue;
         final bal = closing[acc.name] ?? 0.0;
-        list.add(_AccountDisplayItem(
+        list.add(HomeAccountDisplayItem(
           name: acc.name,
           balance: bal,
           currency: acc.currency,
@@ -5469,7 +2405,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           break;
         }
       }
-      list.add(_AccountDisplayItem(
+      list.add(HomeAccountDisplayItem(
         name: entry.key,
         balance: entry.value,
         currency: detectedCurrency,
@@ -5481,211 +2417,41 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     return list;
   }
 
-  List<_FeedItem> _buildFeedItems(MonthlyBudget budget) {
+  List<FeedItem> _buildFeedItems(MonthlyBudget budget) {
     return _buildFeedItemsForFilter(budget, _selectedFilter);
   }
 
-  List<_FeedItem> _buildFeedItemsForFilter(MonthlyBudget budget, String filter) {
-    final items = <_FeedItem>[];
-
-    if (_selectedAccountFilter != null) {
-      final isCreditFilter = _userAccounts.any((a) => a.name == _selectedAccountFilter && a.isCredit);
-      for (int i = budget.transactions.length - 1; i >= 0; i--) {
-        final tx = budget.transactions[i];
-        final target = _selectedAccountFilter!.trim().toLowerCase();
-        final cat = tx.category.trim().toLowerCase();
-        final sub = tx.subcategory.trim().toLowerCase();
-        final matchesCredit = isCreditFilter &&
-            (sub == target ||
-             ((cat == 'виплата за' || cat == 'payment for') && sub == target) ||
-             cat == 'виплата за $target' ||
-             cat == 'payment for $target' ||
-             (cat.startsWith('виплата за ') && cat.endsWith(target)) ||
-             (cat.startsWith('payment for ') && cat.endsWith(target)));
-        if (tx.account == _selectedAccountFilter || matchesCredit) {
-          items.add(_TransactionFeedItem(tx, i));
-        }
-      }
-      for (int i = budget.transfers.length - 1; i >= 0; i--) {
-        final tr = budget.transfers[i];
-        if (tr.fromAccount == _selectedAccountFilter || tr.toAccount == _selectedAccountFilter) {
-          items.add(_TransferFeedItem(tr, i));
-        }
-      }
-    } else {
-      for (int i = budget.transactions.length - 1; i >= 0; i--) {
-        final tx = budget.transactions[i];
-        if (filter == 'all') {
-          items.add(_TransactionFeedItem(tx, i));
-        } else if (filter == 'expense' && tx.isExpense) {
-          items.add(_TransactionFeedItem(tx, i));
-        } else if (filter == 'income' && !tx.isExpense) {
-          items.add(_TransactionFeedItem(tx, i));
-        }
-      }
-
-      if (filter == 'all' || filter == 'transfer') {
-        for (int i = budget.transfers.length - 1; i >= 0; i--) {
-          items.add(_TransferFeedItem(budget.transfers[i], i));
-        }
-      }
-    }
-
-    final indexed = items.asMap().entries.toList();
-    indexed.sort(_compareFeedItems);
-    return indexed.map((e) => e.value).toList();
-  }
-
-  static int _compareFeedItems(MapEntry<int, _FeedItem> a, MapEntry<int, _FeedItem> b) {
-    final itemA = a.value;
-    final itemB = b.value;
-
-    final dateA = itemA.date.length >= 10 ? itemA.date.substring(0, 10) : itemA.date;
-    final dateB = itemB.date.length >= 10 ? itemB.date.substring(0, 10) : itemB.date;
-    final cmp = dateB.compareTo(dateA);
-    if (cmp != 0) return cmp;
-
-    // If both dates contain time (length > 10, e.g. YYYY-MM-DD HH:mm:ss), sort by time descending
-    if (itemA.date.length > 10 && itemB.date.length > 10) {
-      final timeCmp = itemB.date.compareTo(itemA.date);
-      if (timeCmp != 0) return timeCmp;
-    }
-
-    // Interleave transactions and transfers seamlessly according to chronological RecordId sequence
-    final suffixA = _extractRecordTimestampSuffix(itemA.id);
-    final suffixB = _extractRecordTimestampSuffix(itemB.id);
-    final hasSuffixA = _isValidRecordSuffix(suffixA);
-    final hasSuffixB = _isValidRecordSuffix(suffixB);
-
-    if (hasSuffixA && hasSuffixB) {
-      final idCmp = suffixB.compareTo(suffixA);
-      if (idCmp != 0) return idCmp;
-    } else if (hasSuffixA && !hasSuffixB) {
-      return -1;
-    } else if (!hasSuffixA && hasSuffixB) {
-      return 1;
-    }
-
-    return a.key.compareTo(b.key);
-  }
-
-  static String _extractRecordTimestampSuffix(String id) {
-    final idx = id.indexOf('_');
-    return idx != -1 ? id.substring(idx + 1) : id;
-  }
-
-  static bool _isValidRecordSuffix(String suffix) {
-    return suffix.length >= 8 && RegExp(r'^[0-9a-zA-Z]+$').hasMatch(suffix);
+  List<FeedItem> _buildFeedItemsForFilter(MonthlyBudget budget, String filter) {
+    return HomeFeedHelper.buildFeedItemsForFilter(
+      budget: budget,
+      filter: filter,
+      selectedAccountFilter: _selectedAccountFilter,
+      userAccounts: _userAccounts,
+    );
   }
 
   Widget _buildTransactionCard(TransactionItem tx, int index, [String? monthId, bool isBusinessContext = false]) {
-    final isExpense = tx.isExpense;
-
-    final CategoryModel? category = (isExpense
-            ? _expenseCategoryByName[tx.category]
-            : _incomeCategoryByName[tx.category]) ??
-        _categoryByName[tx.category];
-
-    SubcategoryModel? subcategory;
-    if (category != null && tx.subcategory.isNotEmpty) {
-      for (final s in category.subcategoryItems) {
-        if (s.name == tx.subcategory) {
-          subcategory = s;
-          break;
-        }
-      }
-    }
-    if (subcategory == null && tx.subcategory.isNotEmpty) {
-      final matchCat = _categoryByName[tx.subcategory];
-      if (matchCat != null) {
-        subcategory = SubcategoryModel(
-          name: matchCat.name,
-          icon: matchCat.icon,
-          color: matchCat.color,
-        );
-      }
-    }
-
-    final AccountModel? account = _accountByName[tx.account];
-
-    AccountModel? creditAcc;
-    if (_creditAccountsLower.isNotEmpty) {
-      final cat = tx.category.trim().toLowerCase();
-      final sub = tx.subcategory.trim().toLowerCase();
-      final accName = tx.account.trim().toLowerCase();
-      for (final entry in _creditAccountsLower) {
-        final target = entry.lowerName;
-        if (accName == target ||
-            (sub.isNotEmpty && sub == target) ||
-            cat == 'виплата за $target' ||
-            cat == 'payment for $target' ||
-            ((cat == 'виплата за' || cat == 'payment for') && sub == target) ||
-            (cat.startsWith('виплата за ') && cat.endsWith(target)) ||
-            (cat.startsWith('payment for ') && cat.endsWith(target))) {
-          creditAcc = entry.account;
-          break;
-        }
-      }
-    }
-    return TransactionCard(
-      transaction: tx,
-      category: category,
-      subcategory: subcategory,
-      account: account,
-      creditAccount: creditAcc,
-      accountMap: _accountMap,
+    return HomeFeedHelper.buildTransactionCard(
+      tx: tx,
+      index: index,
+      monthId: monthId,
       isBusinessContext: isBusinessContext,
+      expenseCategoryByName: _expenseCategoryByName,
+      incomeCategoryByName: _incomeCategoryByName,
+      categoryByName: _categoryByName,
+      accountByName: _accountByName,
+      accountMap: _accountMap,
+      creditAccountsLower: _creditAccountsLower,
       onTap: () => _startEditTransaction(tx, index, monthId),
     );
   }
 
   Widget _buildTransferCard(TransferItem tr, int index, [String? monthId]) {
-    final fromAcc = _accountByName[tr.fromAccount] ??
-        AccountModel(name: tr.fromAccount, currency: tr.currency);
-    final toAcc = _accountByName[tr.toAccount] ??
-        AccountModel(name: tr.toAccount, currency: tr.effectiveToCurrency);
-
-    // Identify transfer category and note from description
-    CategoryModel? matchedCategory;
-    String categoryName = tr.description;
-    String transferNote = '';
-
-    for (final cat in _sortedTransferCategories) {
-      if (tr.description == cat.name ||
-          tr.description.startsWith('${cat.name}:') ||
-          tr.description.startsWith('${cat.name} -')) {
-        matchedCategory = cat;
-        categoryName = cat.name;
-        final remainder = tr.description.substring(cat.name.length).trim();
-        if (remainder.startsWith(':') || remainder.startsWith('-')) {
-          transferNote = remainder.substring(1).trim();
-        } else {
-          transferNote = remainder;
-        }
-        break;
-      }
-    }
-
-    if (matchedCategory == null) {
-      final colonIndex = tr.description.indexOf(':');
-      if (colonIndex != -1) {
-        categoryName = tr.description.substring(0, colonIndex).trim();
-        transferNote = tr.description.substring(colonIndex + 1).trim();
-      } else {
-        categoryName = tr.description.trim().isNotEmpty ? tr.description.trim() : 'transfer_type_funds'.tr();
-        transferNote = '';
-      }
-      matchedCategory = _categoryByLowerName[categoryName.toLowerCase()] ??
-          CategoryModel(name: categoryName, isTransfer: true);
-    }
-
-    return TransferCard(
-      transfer: tr,
-      fromAccount: fromAcc,
-      toAccount: toAcc,
-      matchedCategory: matchedCategory,
-      categoryName: categoryName,
-      transferNote: transferNote,
+    return HomeFeedHelper.buildTransferCard(
+      tr: tr,
+      accountByName: _accountByName,
+      sortedTransferCategories: _sortedTransferCategories,
+      categoryByLowerName: _categoryByLowerName,
       onTap: () => _startEditTransfer(tr, index, monthId),
     );
   }
@@ -5806,8 +2572,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         final isCreditAcc = _selectedAccountFilter != null && _isCreditAccount(_selectedAccountFilter!);
         final bool isAllPeriods = isCreditAcc || _isAllPeriodsAccountFilter;
         final feedItems = isAllPeriods
-            ? (_creditAllFeedItems ?? <_FeedItem>[])
-            : (_currentBudget != null ? _buildFeedItems(_currentBudget!) : <_FeedItem>[]);
+            ? (_creditAllFeedItems ?? <FeedItem>[])
+            : (_currentBudget != null ? _buildFeedItems(_currentBudget!) : <FeedItem>[]);
         final Widget titleWidget;
 
         if (_selectedAccountFilter != null) {
@@ -6173,234 +2939,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           );
         }
       },
-      onSelectLanguage: _showLanguageDialog,
-      onSelectMainCurrency: _showMainCurrencyDialog,
-      onSelectTheme: _showThemeDialog,
-    );
-  }
-
-  void _showThemeDialog() {
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        return ValueListenableBuilder<AppThemePreset>(
-          valueListenable: ThemeService.currentTheme,
-          builder: (context, activeTheme, _) {
-            return AlertDialog(
-              backgroundColor: AppDialog.backgroundColor,
-              shape: AppDialog.shape,
-              titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-              actionsPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-              actionsAlignment: MainAxisAlignment.center,
-              title: Center(
-                child: Text(
-                  'select_theme_title'.tr(),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 18,
-                  ),
-                ),
-              ),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: ThemeService.presets.map((preset) {
-                  final isSelected = preset.id == activeTheme.id;
-
-                  return ListTile(
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    tileColor: isSelected
-                        ? const Color(0xFF10B981).withValues(alpha: 0.15)
-                        : null,
-                    leading: Icon(
-                      isSelected ? Icons.radio_button_checked : Icons.radio_button_off,
-                      color: isSelected ? const Color(0xFF10B981) : Colors.white38,
-                    ),
-                    title: Text(
-                      preset.nameKey.tr(),
-                      style: TextStyle(
-                        color: isSelected ? Colors.white : Colors.white70,
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                      ),
-                    ),
-                    trailing: ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
-                      child: Container(
-                        width: 40,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          border: Border.all(
-                            color: isSelected
-                                ? const Color(0xFF10B981)
-                                : Colors.white12,
-                            width: isSelected ? 1.5 : 1.0,
-                          ),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(5),
-                          child: Image.asset(
-                            preset.wallpaperAsset,
-                            fit: BoxFit.cover,
-                            alignment: Alignment.topCenter,
-                          ),
-                        ),
-                      ),
-                    ),
-                    onTap: () async {
-                      await ThemeService.setTheme(preset.id);
-                    },
-                  );
-                }).toList(),
-              ),
-              actions: [
-                AppDialog.cancelButton(
-                  text: 'close'.tr(),
-                  onPressed: () => Navigator.pop(ctx),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-  }
-
-  void _showLanguageDialog() {
-    final availableLanguages = LocalizationService.instance.availableLanguages;
-    final currentLanguage = LocalizationService.instance.currentLanguage;
-
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        return AlertDialog(
-          backgroundColor: AppDialog.backgroundColor,
-          shape: AppDialog.shape,
-          titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-          actionsPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-          actionsAlignment: MainAxisAlignment.center,
-          title: Center(
-            child: Text(
-              'select_language_title'.tr(),
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
-            ),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: availableLanguages.map((code) {
-              final isSelected = code == currentLanguage;
-              final displayName = LocalizationService.instance.getLanguageDisplayName(code);
-
-              return ListTile(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                tileColor: isSelected ? const Color(0xFF10B981).withValues(alpha: 0.15) : null,
-                leading: Icon(
-                  isSelected ? Icons.radio_button_checked : Icons.radio_button_off,
-                  color: isSelected ? const Color(0xFF10B981) : Colors.white38,
-                ),
-                title: Text(
-                  displayName,
-                  style: TextStyle(
-                    color: isSelected ? Colors.white : Colors.white70,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                  ),
-                ),
-                trailing: Text(
-                  code.toUpperCase(),
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: isSelected ? const Color(0xFF10B981) : Colors.white30,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                onTap: () async {
-                  await LocalizationService.instance.setLanguage(code);
-                  if (ctx.mounted) Navigator.pop(ctx);
-                },
-              );
-            }).toList(),
-          ),
-          actions: [
-            AppDialog.cancelButton(
-              text: 'close'.tr(),
-              onPressed: () => Navigator.pop(ctx),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  void _showMainCurrencyDialog() {
-    final currentCurrency = CurrencyRateService.instance.mainCurrency;
-    final availableCurrencies = CurrencyCatalog.majorCurrencies;
-
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        return AlertDialog(
-          backgroundColor: AppDialog.backgroundColor,
-          shape: AppDialog.shape,
-          titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-          actionsPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-          actionsAlignment: MainAxisAlignment.center,
-          title: Center(
-            child: Text(
-              'menu_main_currency'.tr(),
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
-            ),
-          ),
-          content: SizedBox(
-            width: 320,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: availableCurrencies.map((curr) {
-                  final code = curr['code']!;
-                  final symbol = curr['symbol']!;
-                  final label = curr['label']!;
-                  final isSelected = code == currentCurrency;
-
-                  return ListTile(
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    tileColor: isSelected ? const Color(0xFF0284C7).withValues(alpha: 0.15) : null,
-                    leading: Icon(
-                      isSelected ? Icons.radio_button_checked : Icons.radio_button_off,
-                      color: isSelected ? const Color(0xFF38BDF8) : Colors.white38,
-                    ),
-                    title: Text(
-                      label,
-                      style: TextStyle(
-                        color: isSelected ? Colors.white : Colors.white70,
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                      ),
-                    ),
-                    trailing: Text(
-                      symbol,
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: isSelected ? const Color(0xFF38BDF8) : Colors.white30,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    onTap: () async {
-                      await CurrencyRateService.instance.setMainCurrency(code);
-                      if (ctx.mounted) Navigator.pop(ctx);
-                    },
-                  );
-                }).toList(),
-              ),
-            ),
-          ),
-          actions: [
-            AppDialog.cancelButton(
-              text: 'close'.tr(),
-              onPressed: () => Navigator.pop(ctx),
-            ),
-          ],
-        );
-      },
+      onSelectLanguage: () => showLanguagePreferenceDialog(context),
+      onSelectMainCurrency: () => showMainCurrencyPreferenceDialog(context),
+      onSelectTheme: () => showThemePreferenceDialog(context),
     );
   }
 
@@ -6561,43 +3102,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       },
     );
   }
-}
-
-/// Backward-compatible alias for the shared [FadingEdgesWrapper].
-typedef _FeedWithFadingEdges = FadingEdgesWrapper;
-
-class _HomeAccountDragData {
-  final int fromIndex;
-  final String accountName;
-
-  const _HomeAccountDragData({
-    required this.fromIndex,
-    required this.accountName,
-  });
-}
-
-class _AccountReorderSlot {
-  final int? leftCardIndex;
-  final int? rightCardIndex;
-  final int insertIndex;
-
-  const _AccountReorderSlot({
-    this.leftCardIndex,
-    this.rightCardIndex,
-    required this.insertIndex,
-  });
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is _AccountReorderSlot &&
-          runtimeType == other.runtimeType &&
-          leftCardIndex == other.leftCardIndex &&
-          rightCardIndex == other.rightCardIndex &&
-          insertIndex == other.insertIndex;
-
-  @override
-  int get hashCode => Object.hash(leftCardIndex, rightCardIndex, insertIndex);
 }
 
 

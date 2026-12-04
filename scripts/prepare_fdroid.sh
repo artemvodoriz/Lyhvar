@@ -13,7 +13,6 @@ rm -f pubspec.yaml.bak
 
 # 2. Replace GoogleDriveSyncProvider with a pure-Dart FOSS stub
 cat <<'EOF' > lib/services/google_drive_sync_provider.dart
-import 'dart:typed_data';
 import 'cloud_sync_provider.dart';
 
 /// FOSS stub for F-Droid builds without Google Play Services.
@@ -30,25 +29,28 @@ class GoogleDriveSyncProvider implements ICloudSyncProvider {
   Future<bool> isSignedIn() async => false;
 
   @override
+  Future<String?> getAccountEmail() async => null;
+
+  @override
   Future<bool> signIn() async => false;
 
   @override
   Future<void> signOut() async {}
 
   @override
-  Future<String?> getAccountEmail() async => null;
+  Future<List<CloudSyncFile>> listSyncFiles() async => const [];
 
   @override
-  Future<List<CloudSyncFile>> listDeltaFiles({DateTime? since}) async => const [];
+  Future<void> uploadSyncFile({
+    required String fileName,
+    required String content,
+  }) async {}
 
   @override
-  Future<Uint8List?> downloadFile(String fileId) async => null;
+  Future<String> downloadSyncFile(String fileIdOrName) async => '';
 
   @override
-  Future<void> uploadDeltaFile(String filename, Uint8List encryptedBytes) async {}
-
-  @override
-  Future<void> deleteFile(String fileId) async {}
+  Future<void> deleteSyncFile(String fileIdOrName) async {}
 }
 EOF
 

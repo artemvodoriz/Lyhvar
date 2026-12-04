@@ -39,22 +39,7 @@ jobs:
         run: flutter test
 
       - name: Build Android Release APK (fdroid)
-        run: |
-          for i in 1 2 3; do
-            echo "Attempt $i: Building Release APK..."
-            if flutter build apk --release --flavor fdroid; then
-              echo "Build succeeded on attempt $i!"
-              break
-            else
-              echo "Build failed on attempt $i (transient network / asset download error). Cleaning cache and retrying..."
-              rm -rf .dart_tool/hooks_runner/
-              sleep 5
-            fi
-            if [ $i -eq 3 ]; then
-              echo "Build failed after 3 attempts."
-              exit 1
-            fi
-          done
+        run: flutter build apk --release --flavor fdroid
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v7

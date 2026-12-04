@@ -63,10 +63,17 @@
   - [x] Додати крок `flutter analyze` у `.github/workflows/build_apk.yml`.
 - [x] **Декомпозиція `lib/screens/home_screen.dart`**
   - [x] Винесено модальні пікери (`lib/widgets/home_pickers.dart`), діалоги налаштувань (`lib/widgets/home_preference_dialogs.dart`), сітку рахунків із drag-and-drop (`lib/widgets/home_accounts_grid.dart`), стрічку/фільтри (`lib/widgets/home_feed_section.dart`), VFD-підрядки (`lib/widgets/home_vfd_sublines.dart`) та логіку вводу/CRUD (`lib/services/home_numpad_logic.dart`, `lib/screens/home_entry_handlers.dart`) — файл скорочено з 6 603 до 3 107 рядків.
-- [ ] **Офлайн-компіляція `sqlite3` із вихідного коду**
-  - Додати вихідний `sqlite3.c` (Public Domain) і налаштувати `hooks.user_defines.sqlite3` (`source: source`) у `pubspec.yaml`, щоб прибрати завантаження prebuilt-бінарників із GitHub і спростити CI/F-Droid збірку.
-- [ ] **Оптимізація macOS-збірки**
-  - *(Опціонально)* Використовувати `flutter config --enable-macos-arm64-only` для швидших і менших збірок на Apple Silicon, якщо не потрібна підтримка Intel Mac.
+- [x] **Офлайн-компіляція `sqlite3` із вихідного коду**
+  - [x] Додано вихідний код SQLite 3.50.2 (`third_party/sqlite3/sqlite3.c`, `third_party/sqlite3/sqlite3.h`, Public Domain) і налаштовано `hooks.user_defines.sqlite3` (`source: source`) у `pubspec.yaml`, прибрано retry-цикл завантаження prebuilt-бінарників із GitHub у `.github/workflows/build_apk.yml`.
+- [x] **Оптимізація macOS-збірки**
+  - [x] Увімкнено `flutter config --enable-macos-arm64-only` на локальній машині (Apple Silicon) та перевірено `flutter build macos --release` — розмір `lyhvar.app` зменшено з `61M` (`x86_64 arm64`) до `33M` (`arm64` only).
+- [ ] **Архітектура та подальша декомпозиція**
+  - Зменшити кількість `setState` у `lib/screens/home_screen.dart` (3 107 рядків, 66 викликів), винісши стани фільтрів стрічки, пошуку та вкладок у окремі `ValueNotifier`-и або контролер.
+  - Розбити `lib/widgets/account_dialogs.dart` (2 441 рядок) на окремі модулі (створення/редагування рахунку, архів, довідка типів).
+  - Розділити `lib/services/sqlite_budget_repository.dart` (2 269 рядків) та `lib/services/budget_repository.dart` (1 452 рядки) на менші DAO/сервіси (CRUD, carry-over балансів, delta-синхронізація).
+  - Декомпозувати `lib/services/excel_export_service.dart` (1 701 рядок), `lib/screens/charts_screen.dart` (1 508 рядків) та `lib/screens/categories_screen.dart` (1 451 рядок) на менші builder-и й віджети.
+- [ ] **Продуктивність даних та UI**
+  - Перевести річну/багаторічну агрегацію для графіків у `lib/screens/charts_screen.dart` на SQL-агрегацію (`SUM` / `GROUP BY` у Drift/SQLite) або виносити важкі обчислення в `Isolate.run(...)`, щоб не навантажувати UI-потік.
 
 ---
 

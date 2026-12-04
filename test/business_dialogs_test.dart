@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lyhvar/models/business_asset.dart';
 import 'package:lyhvar/models/monthly_budget.dart';
-import 'package:lyhvar/models/tax_allowance_item.dart';
 import 'package:lyhvar/models/account_model.dart';
 import 'package:lyhvar/models/category_model.dart';
 import 'package:lyhvar/models/custom_svg_icon.dart';

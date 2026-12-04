@@ -47,7 +47,7 @@ class PersistentAnimatedBottomBar extends StatefulWidget {
   final VoidCallback? onSaveBusinessAsset;
 
   const PersistentAnimatedBottomBar({
-    Key? key,
+    super.key,
     required this.shellMode,
     required this.txIsExpense,
     required this.canSubmitTx,
@@ -73,7 +73,7 @@ class PersistentAnimatedBottomBar extends StatefulWidget {
     this.onAddBusinessAsset,
     this.canSaveBusinessAsset = false,
     this.onSaveBusinessAsset,
-  }) : super(key: key);
+  });
 
   @override
   State<PersistentAnimatedBottomBar> createState() => PersistentAnimatedBottomBarState();

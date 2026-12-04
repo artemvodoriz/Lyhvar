@@ -25,17 +25,23 @@ jobs:
           channel: 'stable'
           cache: true
 
+      - name: Prepare FOSS F-Droid flavor
+        run: ./scripts/prepare_fdroid.sh
+
       - name: Install dependencies
         run: flutter pub get
+
+      - name: Run static analysis
+        run: flutter analyze --no-pub
 
       - name: Run unit and widget tests
         run: flutter test
 
-      - name: Build Android Release APK
+      - name: Build Android Release APK (fdroid)
         run: |
           for i in 1 2 3; do
             echo "Attempt $i: Building Release APK..."
-            if flutter build apk --release --android-skip-build-dependency-validation; then
+            if flutter build apk --release --flavor fdroid; then
               echo "Build succeeded on attempt $i!"
               break
             else
@@ -52,6 +58,6 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: lyhvar-android-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: lyhvar-android-fdroid-apk
+          path: build/app/outputs/flutter-apk/app-fdroid-release.apk
           retention-days: 14

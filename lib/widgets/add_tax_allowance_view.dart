@@ -197,7 +197,7 @@ class AddTaxAllowanceView extends StatelessWidget {
                           ),
                           const SizedBox(height: 6),
                           DropdownButtonFormField<String>(
-                            value: currency,
+                            initialValue: currency,
                             dropdownColor: const Color(0xFF1E293B),
                             style: const TextStyle(color: Colors.white, fontSize: 14),
                             icon: const Icon(Icons.arrow_drop_down, color: Colors.white70),

@@ -93,7 +93,7 @@ class ColorPickerWidget extends StatelessWidget {
 
   bool _isSameColor(Color a, Color b) {
     // Compare RGB channels ignoring minor alpha diffs
-    return (a.value & 0x00FFFFFF) == (b.value & 0x00FFFFFF);
+    return (a.toARGB32() & 0x00FFFFFF) == (b.toARGB32() & 0x00FFFFFF);
   }
 
   Color _getContrastingTextColor(Color bg) {

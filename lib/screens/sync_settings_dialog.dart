@@ -5,6 +5,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/cloud_sync_provider.dart';
 import '../services/encryption_service.dart';
+import '../services/flavor_config.dart';
 import '../services/google_drive_sync_provider.dart';
 import '../services/local_folder_sync_provider.dart';
 import '../services/mobile_budget_init.dart';
@@ -123,7 +124,7 @@ class _SyncSettingsDialogState extends State<SyncSettingsDialog> {
       _isGoogleSignedIn = false;
       return;
     }
-    if (_selectedProvider == 'google_drive') {
+    if (_selectedProvider == 'google_drive' && !FlavorConfig.isFdroid) {
       final googleProvider = GoogleDriveSyncProvider();
       _isGoogleSignedIn = await googleProvider.isSignedIn();
       _googleEmail = await googleProvider.getAccountEmail();
@@ -177,6 +178,7 @@ class _SyncSettingsDialogState extends State<SyncSettingsDialog> {
   }
 
   Future<void> _handleGoogleSignIn() async {
+    if (FlavorConfig.isFdroid) return;
     final google = GoogleDriveSyncProvider();
     final ok = await google.signIn();
     if (ok) {
@@ -189,6 +191,7 @@ class _SyncSettingsDialogState extends State<SyncSettingsDialog> {
   }
 
   Future<void> _handleGoogleSignOut() async {
+    if (FlavorConfig.isFdroid) return;
     final google = GoogleDriveSyncProvider();
     await google.signOut();
     _isGoogleSignedIn = false;
@@ -450,7 +453,7 @@ class _SyncSettingsDialogState extends State<SyncSettingsDialog> {
                   children: [
                     // 1. Dropdown for sync provider
                     DropdownButtonFormField<String>(
-                      value: _selectedProvider,
+                      initialValue: _selectedProvider,
                       dropdownColor: const Color(0xFF1E293B),
                       isExpanded: true,
                       style: const TextStyle(color: Colors.white, fontSize: 13.5),
@@ -581,7 +584,7 @@ class _SyncSettingsDialogState extends State<SyncSettingsDialog> {
                           ],
                         ),
                       ),
-                    ] else if (_selectedProvider == 'google_drive') ...[
+                    ] else if (_selectedProvider == 'google_drive' && !FlavorConfig.isFdroid) ...[
                       const SizedBox(height: 12),
                       Container(
                         padding: const EdgeInsets.all(12),

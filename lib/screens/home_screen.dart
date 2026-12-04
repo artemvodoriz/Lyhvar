@@ -8,7 +8,6 @@ import '../models/monthly_budget.dart';
 import '../models/transaction_item.dart';
 import '../models/transfer_item.dart';
 import '../models/business_asset.dart';
-import '../models/custom_svg_icon.dart';
 import '../services/budget_repository_interface.dart';
 import '../services/business_report_service.dart';
 import '../services/icon_catalog.dart';
@@ -24,7 +23,6 @@ import '../widgets/app_dialog.dart';
 import '../widgets/confirm_delete_dialog.dart';
 import '../widgets/confirm_month_create_dialog.dart';
 import '../widgets/vfd_display.dart';
-import '../widgets/sentence_capitalization_formatter.dart';
 import '../widgets/fading_edges_wrapper.dart';
 import '../widgets/business_hub_view.dart';
 import '../widgets/add_tax_allowance_view.dart';
@@ -462,7 +460,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     bool toAccount = false,
     bool toAmount = false,
     bool category = false,
-    bool type = false,
   }) {
     setState(() {
       _highlightAccount = account;
@@ -2898,69 +2895,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   }
 
 
-  Future<void> _showTxNoteDialog() async {
-    final noteCtrl = TextEditingController(text: _txNoteController.text);
-    await showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppDialog.backgroundColor,
-        shape: AppDialog.shape,
-        titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-        actionsPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-        actionsAlignment: MainAxisAlignment.center,
-        title: Center(
-          child: Text(
-            'comment'.tr(),
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-              fontSize: 18,
-            ),
-          ),
-        ),
-        content: SizedBox(
-          width: 360,
-          child: TextField(
-            controller: noteCtrl,
-            autofocus: true,
-            minLines: 2,
-            maxLines: 2,
-            maxLength: 50,
-            textCapitalization: TextCapitalization.sentences,
-            inputFormatters: const [SentenceCapitalizationFormatter()],
-            style: const TextStyle(color: Colors.white, fontSize: 15),
-            buildCounter: (context, {required currentLength, required isFocused, maxLength}) => Text(
-              '$currentLength / $maxLength',
-              style: const TextStyle(color: Colors.white38, fontSize: 11),
-            ),
-            decoration: AppDialog.inputDecoration(
-              hintText: 'enter_comment'.tr(),
-              focusedBorderColor: const Color(0xFF818CF8),
-            ),
-          ),
-        ),
-        actions: [
-          AppDialog.cancelButton(
-            onPressed: () => Navigator.pop(ctx),
-          ),
-          AppDialog.primaryButton(
-            text: 'done'.tr(),
-            backgroundColor: const Color(0xFF818CF8),
-            onPressed: () {
-              final cleanText = noteCtrl.text.replaceAll('\r', '').replaceAll('\n', ' ').trim();
-              _txNoteController.text = cleanText;
-              Navigator.pop(ctx);
-            },
-          ),
-        ],
-      ),
-    );
-    if (mounted) {
-      setState(() {});
-    }
-  }
-
   // Pickers for transfer entry
   void _showTransferAccountPicker({required bool isFrom}) {
     showModalBottomSheet(
@@ -3540,69 +3474,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     );
   }
 
-  Future<void> _showTransferNoteDialog() async {
-    final noteCtrl = TextEditingController(text: _transferNoteController.text);
-    await showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppDialog.backgroundColor,
-        shape: AppDialog.shape,
-        titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-        actionsPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-        actionsAlignment: MainAxisAlignment.center,
-        title: Center(
-          child: Text(
-            'comment'.tr(),
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-              fontSize: 18,
-            ),
-          ),
-        ),
-        content: SizedBox(
-          width: 360,
-          child: TextField(
-            controller: noteCtrl,
-            autofocus: true,
-            minLines: 2,
-            maxLines: 2,
-            maxLength: 50,
-            textCapitalization: TextCapitalization.sentences,
-            inputFormatters: const [SentenceCapitalizationFormatter()],
-            style: const TextStyle(color: Colors.white, fontSize: 15),
-            buildCounter: (context, {required currentLength, required isFocused, maxLength}) => Text(
-              '$currentLength / $maxLength',
-              style: const TextStyle(color: Colors.white38, fontSize: 11),
-            ),
-            decoration: AppDialog.inputDecoration(
-              hintText: 'enter_comment'.tr(),
-              focusedBorderColor: const Color(0xFF818CF8),
-            ),
-          ),
-        ),
-        actions: [
-          AppDialog.cancelButton(
-            onPressed: () => Navigator.pop(ctx),
-          ),
-          AppDialog.primaryButton(
-            text: 'done'.tr(),
-            backgroundColor: const Color(0xFF818CF8),
-            onPressed: () {
-              final cleanText = noteCtrl.text.replaceAll('\r', '').replaceAll('\n', ' ').trim();
-              _transferNoteController.text = cleanText;
-              Navigator.pop(ctx);
-            },
-          ),
-        ],
-      ),
-    );
-    if (mounted) {
-      setState(() {});
-    }
-  }
-
   // Subline calculation widgets
   Widget _buildHomeSubline(MonthlyBudget? budget) {
     if (budget == null) return const SizedBox();
@@ -3754,121 +3625,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       children: [
         Icon(
           isExpense ? Icons.south_west : Icons.north_east,
-          size: 20,
-          color: color,
-          shadows: VfdDisplay.createSublineGlow(color),
-        ),
-        const SizedBox(width: 4),
-        Text(
-          '$sign${projected.abs().toStringAsFixed(2)} $curr',
-          style: TextStyle(
-            color: color,
-            fontWeight: FontWeight.w700,
-            fontSize: 20,
-            shadows: VfdDisplay.createSublineGlow(color),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildTransferStep1Subline() {
-    if (_fromAccount.isEmpty) {
-      return InkWell(
-        onTap: () => _showTransferAccountPicker(isFrom: true),
-        borderRadius: BorderRadius.circular(6),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 2.0),
-          child: Text(
-            'account_not_selected'.tr(),
-            style: const TextStyle(color: Colors.white54, fontSize: 17, fontWeight: FontWeight.w600),
-          ),
-        ),
-      );
-    }
-
-    final double entered = double.tryParse(_fromAmountString) ?? 0.0;
-    double closing = _currentBudget?.closingBalances[_fromAccount] ?? 0.0;
-    if (_editingTransfer != null && _editingTransfer!.fromAccount == _fromAccount) {
-      closing += _editingTransfer!.amount.abs();
-    }
-    final double projected = closing - entered;
-
-    final accModel = _userAccounts.firstWhere(
-      (a) => a.name == _fromAccount,
-      orElse: () => AccountModel(name: _fromAccount, currency: 'EUR'),
-    );
-    final curr = CurrencyCatalog.getSymbol(accModel.currency);
-    final sign = projected >= 0 ? '' : '-';
-    const color = Color(0xFF3B82F6);
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Icon(
-          Icons.south_west,
-          size: 20,
-          color: color,
-          shadows: VfdDisplay.createSublineGlow(color),
-        ),
-        const SizedBox(width: 4),
-        Text(
-          '$sign${projected.abs().toStringAsFixed(2)} $curr',
-          style: TextStyle(
-            color: color,
-            fontWeight: FontWeight.w700,
-            fontSize: 20,
-            shadows: VfdDisplay.createSublineGlow(color),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildTransferStep2Subline() {
-    if (_toAccount.isEmpty) {
-      return InkWell(
-        onTap: () => _showTransferAccountPicker(isFrom: false),
-        borderRadius: BorderRadius.circular(6),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 2.0),
-          child: Text(
-            'account_not_selected'.tr(),
-            style: const TextStyle(color: Colors.white54, fontSize: 17, fontWeight: FontWeight.w600),
-          ),
-        ),
-      );
-    }
-
-    if (_toAccount == '-') {
-      return Text(
-        'without_crediting'.tr(),
-        style: const TextStyle(color: Colors.amberAccent, fontSize: 17, fontWeight: FontWeight.w600),
-      );
-    }
-
-    final double entered = double.tryParse(_toAmountString) ?? 0.0;
-    double closing = _currentBudget?.closingBalances[_toAccount] ?? 0.0;
-    if (_editingTransfer != null && _editingTransfer!.toAccount == _toAccount) {
-      closing -= _editingTransfer!.effectiveToAmount;
-    }
-    final double projected = closing + entered;
-
-    final accModel = _userAccounts.firstWhere(
-      (a) => a.name == _toAccount,
-      orElse: () => AccountModel(name: _toAccount, currency: 'EUR'),
-    );
-    final curr = CurrencyCatalog.getSymbol(accModel.currency);
-    final sign = projected >= 0 ? '' : '-';
-    const color = Color(0xFF3B82F6);
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Icon(
-          Icons.north_east,
           size: 20,
           color: color,
           shadows: VfdDisplay.createSublineGlow(color),
@@ -4185,7 +3941,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   Widget _buildPersistentVfdCard(MonthlyBudget? budget) {
     return ValueListenableBuilder<int>(
       valueListenable: _amountRevision,
-      builder: (context, _, __) {
+      builder: (context, _, _) {
         final Color currentAccentColor;
         final dynamic currentVfdValue;
         final Widget sublineWidget;
@@ -4571,7 +4327,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         final isCreditAcc = _userAccounts.any((a) => a.name == _txAccount && a.isCredit);
         return ValueListenableBuilder<int>(
           valueListenable: _amountRevision,
-          builder: (context, _, __) => TransactionInputPanel(
+          builder: (context, _, _) => TransactionInputPanel(
             key: const ValueKey('tx_input_panel'),
             isExpense: _txIsExpense,
             isEditing: _editingTx != null,
@@ -4620,7 +4376,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       case AppShellMode.transferStep2:
         return ValueListenableBuilder<int>(
           valueListenable: _amountRevision,
-          builder: (context, _, __) => TransferInputPanel(
+          builder: (context, _, _) => TransferInputPanel(
             key: const ValueKey('transfer_input_panel'),
             isEditing: _editingTransfer != null,
             fromAccount: _fromAccount,
@@ -5100,7 +4856,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               _hoveredAccountReorderSlot = null;
             });
           },
-          onDraggableCanceled: (_, __) {
+          onDraggableCanceled: (_, _) {
             setState(() {
               _activeAccountDragData = null;
               _hoveredAccountReorderSlot = null;
@@ -5272,7 +5028,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         });
         _onReorderAccountToPosition(details.data.accountName, slot.insertIndex);
       },
-      builder: (_, __, ___) => const ColoredBox(
+      builder: (_, _, _) => const ColoredBox(
         color: Colors.transparent,
         child: SizedBox.expand(),
       ),
@@ -5851,11 +5607,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     }
 
     final AccountModel? account = _accountByName[tx.account];
-
-    final isTaxDed = BusinessReportService.isTaxDeduction(tx);
-    final isBiz = tx.businessPercent != null
-        ? tx.businessPercent! > 0
-        : (account?.isBusiness ?? false);
 
     AccountModel? creditAcc;
     if (_creditAccountsLower.isNotEmpty) {
@@ -6677,7 +6428,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
     return PopScope(
       canPop: _shellMode == AppShellMode.home,
-      onPopInvoked: (didPop) {
+      onPopInvokedWithResult: (didPop, _) {
         if (!didPop) {
           _cancelToHome();
         }
@@ -6702,7 +6453,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                           alignment: Alignment.topCenter,
                           children: <Widget>[
                             ...previousChildren,
-                            if (currentChild != null) currentChild,
+                            ?currentChild,
                           ],
                         );
                       },
@@ -6752,7 +6503,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   Widget _buildPersistentBottomBar() {
     return ValueListenableBuilder<int>(
       valueListenable: _amountRevision,
-      builder: (context, _, __) {
+      builder: (context, _, _) {
         final parsedTx = double.tryParse(_txAmountString);
         final canSubmitTx = parsedTx != null && parsedTx > 0;
         final isEditingTx = _editingTx != null;

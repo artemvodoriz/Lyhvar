@@ -59,6 +59,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(addTapped, isTrue);
+      expect(clearTapped, isFalse);
       // Now TextField is present and focused
       expect(find.byType(TextField), findsOneWidget);
     });

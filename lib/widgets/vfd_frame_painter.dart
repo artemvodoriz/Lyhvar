@@ -384,59 +384,7 @@ class VfdInnerFramePainter extends CustomPainter {
 
     // 2. Compute slot layout geometry matching VfdDisplay / FittedBox
     final activeSlots = currentSlots;
-    final overflow = activeSlots.overflow;
-    final intSlots = activeSlots.intSlots;
-    final dec0 = activeSlots.decSlot0;
-    final dec1 = activeSlots.decSlot1;
-
-    // DSEG14 Classic font metrics with letterSpacing
-    // At fontSize = 72.0: glyph advance is 58.752, space advance is 14.400, dot advance is 0.0
-    const double letterSpacing = 2.0;
-    final double fontScale = fontSize / 72.0;
-    final double digitWidth = 58.752 * fontScale + letterSpacing;
-    final double spaceWidth = 14.400 * fontScale + letterSpacing;
-    const double dotWidth = letterSpacing;
-
-    // Build row layout elements matching VfdDisplay.fixed structure:
-    // Overflow digits (N) + Millions (1) + Space + Thousands (3) + Space + Units (3) + Dot + Space + Decimals (2)
-    final elements = <({String? char, double unscaledWidth, bool isDigit})>[
-      // Overflow cells (if number has >= 8 integer digits)
-      for (final char in overflow)
-        (char: char, unscaledWidth: digitWidth, isDigit: true),
-
-      // Millions (Slot 0)
-      (char: intSlots.isNotEmpty ? intSlots[0] : null, unscaledWidth: digitWidth, isDigit: true),
-      (char: null, unscaledWidth: spaceWidth, isDigit: false),
-
-      // Thousands (Slots 1, 2, 3)
-      (char: intSlots.length > 1 ? intSlots[1] : null, unscaledWidth: digitWidth, isDigit: true),
-      (char: intSlots.length > 2 ? intSlots[2] : null, unscaledWidth: digitWidth, isDigit: true),
-      (char: intSlots.length > 3 ? intSlots[3] : null, unscaledWidth: digitWidth, isDigit: true),
-      (char: null, unscaledWidth: spaceWidth, isDigit: false),
-
-      // Units (Slots 4, 5, 6)
-      (char: intSlots.length > 4 ? intSlots[4] : null, unscaledWidth: digitWidth, isDigit: true),
-      (char: intSlots.length > 5 ? intSlots[5] : null, unscaledWidth: digitWidth, isDigit: true),
-      (char: intSlots.length > 6 ? intSlots[6] : null, unscaledWidth: digitWidth, isDigit: true),
-
-      // Decimal dot separator (Slot 7) - advance is dotWidth (2.0), no specular highlight
-      (char: null, unscaledWidth: dotWidth, isDigit: false),
-      (char: null, unscaledWidth: spaceWidth, isDigit: false),
-
-      // Decimals (Slots 8, 9)
-      (char: dec0, unscaledWidth: digitWidth, isDigit: true),
-      (char: dec1, unscaledWidth: digitWidth, isDigit: true),
-    ];
-
-    double unscaledRowWidth = 0.0;
-    for (final elem in elements) {
-      unscaledRowWidth += elem.unscaledWidth;
-    }
-
     final availableWidth = (size.width - 2 * cardHorizontalPadding).clamp(0.0, size.width);
-    final scale = (unscaledRowWidth > availableWidth && unscaledRowWidth > 0)
-        ? (availableWidth / unscaledRowWidth)
-        : 1.0;
 
     // Straight line horizontal and vertical boundaries of the inner rounded rectangle
     final minX = inset + innerRadius;

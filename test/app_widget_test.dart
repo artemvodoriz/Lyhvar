@@ -639,8 +639,8 @@ void main() {
     // Halfway through: contour color is smoothly interpolated (between Red and Green)
     final midBtn = tester.widget<ElevatedButton>(find.byType(ElevatedButton).first);
     final midColor = (midBtn.style?.shape?.resolve({}) as RoundedRectangleBorder).side.color;
-    expect(midColor.red, lessThan(0xEF));
-    expect(midColor.green, greaterThan(0x44));
+    expect((midColor.r * 255.0).round().clamp(0, 255), lessThan(0xEF));
+    expect((midColor.g * 255.0).round().clamp(0, 255), greaterThan(0x44));
 
     await tester.pumpAndSettle();
 
@@ -656,8 +656,8 @@ void main() {
 
     final backMidBtn = tester.widget<ElevatedButton>(find.byType(ElevatedButton).first);
     final backMidColor = (backMidBtn.style?.shape?.resolve({}) as RoundedRectangleBorder).side.color;
-    expect(backMidColor.red, greaterThan(0x10));
-    expect(backMidColor.green, lessThan(0xB9));
+    expect((backMidColor.r * 255.0).round().clamp(0, 255), greaterThan(0x10));
+    expect((backMidColor.g * 255.0).round().clamp(0, 255), lessThan(0xB9));
 
     await tester.pumpAndSettle();
     expect(find.text('Створити витрату'), findsOneWidget);

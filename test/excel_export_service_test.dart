@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'package:archive/archive.dart';
+import 'package:excel/excel.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lyhvar/models/account_model.dart';
 import 'package:lyhvar/models/monthly_budget.dart';
@@ -74,6 +77,24 @@ void main() {
 
     expect(bytes.isNotEmpty, true);
     expect(bytes.length > 2000, true);
+
+    final decoded = Excel.decodeBytes(bytes);
+    expect(decoded.sheets.keys, contains('Загальний аналіз'));
+    expect(decoded.sheets.keys, containsAll(['Місяць 2026-01', 'Місяць 2026-02', 'Місяць 2026-03']));
+
+    final summarySheet = decoded.sheets['Загальний аналіз']!;
+    expect(
+      summarySheet.cell(CellIndex.indexByString('B2')).value.toString(),
+      contains('ФІНАНСОВИЙ АНАЛІЗ'),
+    );
+
+    final archive = ZipDecoder().decodeBytes(bytes);
+    for (final file in archive) {
+      if (file.isFile && file.name.startsWith('xl/worksheets/')) {
+        final xml = utf8.decode(file.content as List<int>);
+        expect(xml.contains('<f>='), false, reason: 'Formula tag in ${file.name} must not start with =');
+      }
+    }
   });
 }
 

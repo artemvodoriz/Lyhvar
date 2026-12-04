@@ -158,7 +158,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     final file = result.first;
     final bytes = await file.readAsBytes();
 
-    if (bytes == null || bytes.isEmpty) {
+    if (bytes.isEmpty) {
       setState(() => _errorMessage = 'Не вдалося прочитати обраний файл копії');
       return;
     }

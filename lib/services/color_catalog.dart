@@ -78,7 +78,7 @@ class ColorCatalog {
 
   /// Converts a Flutter [Color] to a standard hex string like '#6366F1'.
   static String toHex(Color color) {
-    return '#${color.value.toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}';
+    return '#${color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}';
   }
 
   /// Generates a curated palette of tints and shades from a parent category's color.

@@ -27,4 +27,9 @@
 - **Synchronized Drawer Dismissal**: `Scaffold.drawer` stays mounted across shell mode switches (with `drawerEnableOpenDragGesture: _shellMode == AppShellMode.home`) so selecting a drawer item slides the drawer out to the left and fades its scrim smoothly (~246 ms) in lockstep with the `250 ms` screen fade transition.
 - **Home ↔ Business Hub Bottom Bar Morph**: Switching between `AppShellMode.home` (3 buttons: Expense 50%, Income 25%, Transfer 25%) and `AppShellMode.businessHub` (2 buttons: Allowance 50%, Asset 50%) smoothly morphs button widths, border/dot-grid colors, icons, and glow shadows using the unified `widthProgress` / `colorProgress` curve (`0.0 → 0.75`, `Curves.easeInOutCubic` over `320 ms`) across all transitions.
 
+## 6. Charts Screen Unified Month/Year Selector (`lib/screens/charts_screen.dart`)
+- **Single Top Month Selector**: Removed the separate bottom month selector bar and top year-only bar; a single `_buildMonthSelectorBar()` at the top controls `_selectedMonthId` (with `<` / `>` navigation and `+` month creation).
+- **Automatic Cross-Year Synchronization**: Switching months across a year boundary (e.g. `2026-01` → `2025-12`) automatically updates `_selectedYear`, reloads `_loadYearBudgets()`, updates the 12-month annual trend chart and its year badge, highlights the active month on the chart, and displays that month's expense breakdown below.
+- **Year Filter Chips in Month Picker**: Tapping the month title opens the standard modal bottom sheet with `ChoiceChip` year filters (when multiple years exist) so users can jump to any year and month from one menu.
+
 

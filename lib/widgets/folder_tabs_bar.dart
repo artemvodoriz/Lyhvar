@@ -63,7 +63,7 @@ class FolderTabsPainter extends CustomPainter {
 
       final isHovered = i == hoveredIndex;
       final tabColor = tabColors[i];
-      final baseAccent = tabColor.alpha < 255 ? Colors.white : tabColor;
+      final baseAccent = tabColor.a < 1.0 ? Colors.white : tabColor;
 
       final path = buildTabPath(left, right);
 
@@ -80,8 +80,8 @@ class FolderTabsPainter extends CustomPainter {
       }
 
       final unselectedColor = isHovered
-          ? (tabColor.alpha < 255 ? Colors.white.withValues(alpha: 0.65) : tabColor.withValues(alpha: 0.80))
-          : (tabColor.alpha < 255 ? tabColor.withValues(alpha: 0.12) : tabColor.withValues(alpha: 0.35));
+          ? (tabColor.a < 1.0 ? Colors.white.withValues(alpha: 0.65) : tabColor.withValues(alpha: 0.80))
+          : (tabColor.a < 1.0 ? tabColor.withValues(alpha: 0.12) : tabColor.withValues(alpha: 0.35));
 
       final paint = Paint()
         ..color = unselectedColor
@@ -106,7 +106,7 @@ class FolderTabsPainter extends CustomPainter {
       ..strokeJoin = StrokeJoin.round;
 
     final glowPaint = Paint()
-      ..color = activeColor.alpha < 255
+      ..color = activeColor.a < 1.0
           ? activeColor.withValues(alpha: 0.12)
           : activeColor.withValues(alpha: 0.25)
       ..style = PaintingStyle.stroke
@@ -225,7 +225,7 @@ class _FolderTabsBarState extends State<FolderTabsBar> {
                       child: Builder(
                         builder: (context) {
                           final item = widget.tabs[i];
-                          final isColorlessTab = item.key == 'all' || item.key == 'biz_all' || item.color.alpha < 255;
+                          final isColorlessTab = item.key == 'all' || item.key == 'biz_all' || item.color.a < 1.0;
                           final tabAccentColor = isColorlessTab ? Colors.white : item.color;
                           final isSelected = i == selectedIndex;
                           final isHovered = i == _hoveredTabIndex;

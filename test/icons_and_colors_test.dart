@@ -11,7 +11,7 @@ void main() {
     test('Hex color conversion roundtrip works accurately', () {
       const originalHex = '#6366F1';
       final color = ColorCatalog.fromHex(originalHex);
-      expect(color.value, equals(const Color(0xFF6366F1).value));
+      expect(color.toARGB32(), equals(const Color(0xFF6366F1).toARGB32()));
 
       final backToHex = ColorCatalog.toHex(color);
       expect(backToHex.toUpperCase(), equals(originalHex.toUpperCase()));
@@ -19,7 +19,7 @@ void main() {
 
     test('Falls back to default indigo color on invalid hex', () {
       final color = ColorCatalog.fromHex('invalid');
-      expect(color.value, equals(const Color(0xFF6366F1).value));
+      expect(color.toARGB32(), equals(const Color(0xFF6366F1).toARGB32()));
     });
 
     test('Generates 8 harmonious shades and tints for subcategories', () {

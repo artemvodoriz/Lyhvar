@@ -66,7 +66,7 @@ class TransferVfdDisplay extends StatelessWidget {
       alignment: Alignment.center,
       children: [
         Text('~', style: backgroundStyle),
-        if (activeChild != null) activeChild,
+        ?activeChild,
       ],
     );
   }

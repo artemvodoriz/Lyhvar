@@ -28,6 +28,7 @@ class BudgetRepository implements IBudgetRepository {
     this.onGetDefaultDirectory,
     this.onPersistDirectory,
     this.onEnsurePermission,
+  // ignore: prefer_initializing_formals
   }) : _budgetDir = budgetDir;
 
   String? _lastSafetyBackupPath;
@@ -42,6 +43,7 @@ class BudgetRepository implements IBudgetRepository {
   }
 
   /// Lists all month IDs available in the budget directory (sorted descending).
+  @override
   Future<List<String>> listAvailableMonths() async {
     try {
       if (!await _budgetDir.exists()) return [];
@@ -65,6 +67,7 @@ class BudgetRepository implements IBudgetRepository {
   }
 
   /// Loads a specific month's budget.
+  @override
   Future<MonthlyBudget?> loadMonth(String monthId) async {
     final file = File('${_budgetDir.path}/$monthId.md');
     if (!await file.exists()) return null;
@@ -151,6 +154,7 @@ class BudgetRepository implements IBudgetRepository {
 
   /// Saves a monthly budget, automatically syncs the standalone business report,
   /// and propagates closing balances forward to subsequent existing months.
+  @override
   Future<void> saveMonth(MonthlyBudget budget, {bool propagate = true}) async {
     final file = File('${_budgetDir.path}/${budget.monthId}.md');
     await MarkdownParser.saveFile(file, budget);
@@ -207,10 +211,7 @@ class BudgetRepository implements IBudgetRepository {
     bool autoRegisterCategory = false,
   }) async {
     var budget = await loadMonth(monthId);
-
-    if (budget == null) {
-      budget = await createEmptyMonth(monthId);
-    }
+    budget ??= await createEmptyMonth(monthId);
 
     final updatedTxs = List<TransactionItem>.from(budget.transactions)..add(transaction);
     budget = budget.copyWith(transactions: updatedTxs);
@@ -327,10 +328,7 @@ class BudgetRepository implements IBudgetRepository {
     required TransferItem transfer,
   }) async {
     var budget = await loadMonth(monthId);
-
-    if (budget == null) {
-      budget = await createEmptyMonth(monthId);
-    }
+    budget ??= await createEmptyMonth(monthId);
 
     final updatedTransfers = List<TransferItem>.from(budget.transfers)..add(transfer);
     budget = budget.copyWith(transfers: updatedTransfers);
@@ -1305,35 +1303,6 @@ openingBalances:
   }
 
 
-
-  String _getPreviousMonthId(String monthId) {
-    final parts = monthId.split('-');
-    if (parts.length != 2) return monthId;
-    int year = int.parse(parts[0]);
-    int month = int.parse(parts[1]);
-    if (month == 1) {
-      year--;
-      month = 12;
-    } else {
-      month--;
-    }
-    return '$year-${month.toString().padLeft(2, '0')}';
-  }
-
-  String _getMonthTitle(String monthId) {
-    const uaMonths = [
-      '', 'Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень',
-      'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень'
-    ];
-    final parts = monthId.split('-');
-    if (parts.length != 2) return monthId;
-    final m = int.tryParse(parts[1]) ?? 0;
-    final y = parts[0];
-    if (m >= 1 && m <= 12) {
-      return '${uaMonths[m]} $y';
-    }
-    return monthId;
-  }
 
   @override
   Future<Map<String, dynamic>> exportSqliteBackup({String? targetDirectoryPath}) async {

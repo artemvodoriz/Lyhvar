@@ -4,20 +4,18 @@ import 'cloud_sync_provider.dart';
 /// Cloud sync provider that stores encrypted files in a local directory (e.g. iCloud Drive, Syncthing, NAS, or tests).
 class LocalFolderSyncProvider implements ICloudSyncProvider {
   final Directory syncDir;
-  final String _displayName;
+  @override
+  final String displayName;
   final Future<bool> Function(String path)? onEnsurePermission;
 
   LocalFolderSyncProvider({
     required this.syncDir,
-    String displayName = 'Локальна папка / iCloud Drive',
+    this.displayName = 'Локальна папка / iCloud Drive',
     this.onEnsurePermission,
-  }) : _displayName = displayName;
+  });
 
   @override
   String get providerId => 'local_folder';
-
-  @override
-  String get displayName => _displayName;
 
   @override
   Future<bool> isSignedIn() async {

@@ -6,16 +6,14 @@ import 'package:lyhvar/models/category_model.dart';
 import 'package:lyhvar/models/custom_svg_icon.dart';
 import 'package:lyhvar/models/monthly_budget.dart';
 import 'package:lyhvar/models/transfer_item.dart';
-import 'package:lyhvar/widgets/vfd_display.dart';
 import 'package:lyhvar/widgets/transfer_vfd_display.dart';
 import 'package:lyhvar/services/budget_repository_interface.dart';
 import 'package:lyhvar/services/markdown_parser.dart';
 
 class _CrossCurrencyMockRepo implements IBudgetRepository {
-  final MonthlyBudget? currentBudget;
   TransferItem? savedTransfer;
 
-  _CrossCurrencyMockRepo([this.currentBudget]);
+  _CrossCurrencyMockRepo();
 
   @override
   Future<List<String>> listAvailableMonths() async => ['2026-07'];
@@ -36,26 +34,25 @@ class _CrossCurrencyMockRepo implements IBudgetRepository {
 
   @override
   Future<MonthlyBudget?> loadMonth(String monthId) async {
-    return currentBudget ??
-        MonthlyBudget(
-          monthId: '2026-07',
-          title: 'Липень 2026',
-          openingBalances: {'Bar USD': 7600.0, 'Гаманець': 211.50},
-          transfers: [
-            const TransferItem(
-              id: 'tr_mvwkohiud9zd',
-              date: '2026-07-02',
-              description: 'Продаж валюти',
-              fromAccount: 'Bar USD',
-              toAccount: 'Гаманець',
-              amount: 7600.0,
-              currency: 'USD',
-              toAmount: 6333.0,
-              toCurrency: 'EUR',
-            ),
-          ],
-          transactions: [],
-        );
+    return MonthlyBudget(
+      monthId: '2026-07',
+      title: 'Липень 2026',
+      openingBalances: {'Bar USD': 7600.0, 'Гаманець': 211.50},
+      transfers: [
+        const TransferItem(
+          id: 'tr_mvwkohiud9zd',
+          date: '2026-07-02',
+          description: 'Продаж валюти',
+          fromAccount: 'Bar USD',
+          toAccount: 'Гаманець',
+          amount: 7600.0,
+          currency: 'USD',
+          toAmount: 6333.0,
+          toCurrency: 'EUR',
+        ),
+      ],
+      transactions: [],
+    );
   }
 
   @override

@@ -5,7 +5,6 @@ import 'package:lyhvar/models/category_model.dart';
 import 'package:lyhvar/models/custom_svg_icon.dart';
 import 'package:lyhvar/models/monthly_budget.dart';
 import 'package:lyhvar/models/transaction_item.dart';
-import 'package:lyhvar/models/transfer_item.dart';
 import 'package:lyhvar/screens/home_screen.dart';
 import 'package:lyhvar/services/budget_repository_interface.dart';
 import 'package:lyhvar/widgets/transaction_input_panel.dart';

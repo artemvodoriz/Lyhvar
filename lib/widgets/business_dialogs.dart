@@ -130,7 +130,7 @@ Future<void> showTaxAllowanceDialog({
                         const SizedBox(width: 12),
                         Expanded(
                           child: DropdownButtonFormField<String>(
-                            value: selectedUnitType,
+                            initialValue: selectedUnitType,
                             dropdownColor: const Color(0xFF1E293B),
                             isExpanded: true,
                             style: const TextStyle(color: Colors.white, fontSize: 13.5),
@@ -324,7 +324,7 @@ Future<void> showTaxAllowanceDialog({
                       // Currency (1/3)
                       Expanded(
                         child: DropdownButtonFormField<String>(
-                          value: selectedCurrency,
+                          initialValue: selectedCurrency,
                           dropdownColor: const Color(0xFF1E293B),
                           isExpanded: true,
                           style: const TextStyle(color: Colors.white, fontSize: 13.5),
@@ -701,7 +701,7 @@ Future<void> showBusinessAssetDialog({
                               SizedBox(
                                 height: 32,
                                 child: DropdownButtonFormField<String>(
-                                  value: selectedCurrency,
+                                  initialValue: selectedCurrency,
                                   dropdownColor: const Color(0xFF1E293B),
                                   isExpanded: true,
                                   style: const TextStyle(color: Colors.white, fontSize: 12.5),

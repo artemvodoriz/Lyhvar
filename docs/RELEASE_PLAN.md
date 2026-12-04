@@ -28,18 +28,18 @@
 
 Усі залежності та код у `fdroid`-збірці мають бути на 100% відкритими (FOSS), без пропрієтарних бібліотек Google і комерційних SDK.
 
-- [ ] **Замінити пропрієтарний `syncfusion_flutter_xlsio`**
-  - Видалити `syncfusion_flutter_xlsio` з `pubspec.yaml`.
-  - Переписати `lib/services/excel_export_service.dart` на відкритий пакет (наприклад, `excel`).
-  - Перевірити роботу експорту в `lib/screens/export_screen.dart` та додати/оновити тести.
-- [ ] **Відокремити Google Play Services через `productFlavors` (`fdroid` / `play`)**
-  - Налаштувати `flavorDimensions` та два `productFlavors` (`fdroid`, `play`) у `android/app/build.gradle.kts`.
-  - Ізолювати `google_sign_in` і `googleapis` (`lib/services/google_drive_sync_provider.dart`), щоб у `fdroid`-збірці не підтягувалися `com.google.android.gms` та інші пропрієтарні бібліотеки Google.
-  - У `lib/screens/sync_settings_dialog.dart` приховувати опцію Google Drive для `fdroid`-збірки, залишаючи локальну/папкову синхронізацію (`LocalFolderSyncProvider`).
+- [x] **Замінити пропрієтарний `syncfusion_flutter_xlsio`**
+  - [x] Видалити `syncfusion_flutter_xlsio` з `pubspec.yaml`.
+  - [x] Переписати `lib/services/excel_export_service.dart` на відкритий пакет (`excel: ^4.0.6`).
+  - [x] Перевірити роботу експорту в `lib/screens/export_screen.dart` та додати/оновити тести (`test/excel_export_service_test.dart`).
+- [x] **Відокремити Google Play Services через `productFlavors` (`fdroid` / `play`)**
+  - [x] Налаштувати `flavorDimensions` та два `productFlavors` (`fdroid`, `play`) у `android/app/build.gradle.kts`.
+  - [x] Ізолювати `google_sign_in` і `googleapis` (`lib/services/flavor_config.dart`, `scripts/prepare_fdroid.sh`), щоб у `fdroid`-збірці не підтягувалися `com.google.android.gms` та інші пропрієтарні бібліотеки Google.
+  - [x] У `lib/screens/sync_settings_dialog.dart` приховувати опцію Google Drive для `fdroid`-збірки, залишаючи локальну/папкову синхронізацію (`LocalFolderSyncProvider`).
 - [ ] **Забезпечити чисту та відтворювану збірку**
-  - Перевірити збірку `flutter build apk --release --flavor fdroid` без прапора `--android-skip-build-dependency-validation` (усунути причину його використання в `.github/workflows/build_apk.yml`).
-  - Перевірити сумісність нативних бібліотек (`sqlite3_flutter_libs`) із вимогами F-Droid.
-  - Зафіксувати актуальну версію у `pubspec.yaml` (`version: 1.0.0+1` або наступну релізну).
+  - [x] Вирівняти Gradle (`9.3.1` у `android/gradle/wrapper/gradle-wrapper.properties`) під діапазон Flutter і прибрати `--android-skip-build-dependency-validation` у `.github/workflows/build_apk.yml` (перевірити збірку `flutter build apk --release --flavor fdroid` на CI з Android SDK).
+  - [x] Видалити застарілий `sqlite3_flutter_libs: ^0.6.0+eol` із `pubspec.yaml` (перевірити на CI/F-Droid, чи потрібно для `sqlite3` перемикати `hooks.user_defines.sqlite3.source: source` із `sqlite3.c` для офлайн-збірки без завантаження prebuilt-бінарників із GitHub).
+  - [x] Зафіксовано версію `version: 1.0.0+1` у `pubspec.yaml`.
 - [ ] **Створити метадані Fastlane**
   - Підготувати структуру `fastlane/metadata/android/uk/` та `fastlane/metadata/android/en-US/`:
     - `title.txt`
@@ -52,6 +52,21 @@
   - Створити git-тег релізу (наприклад, `v1.0.0`).
   - *(Опціонально)* Перевірити збірку через IzzyOnDroid для швидкого фітбеку.
   - Подати Merge Request до `fdroid/fdroiddata` на GitLab із конфігурацією збірки для `fdroid` flavor.
+
+---
+
+## Етап 2.5. Покращення коду, оптимізація та стабільність збірки
+
+- [x] **Довести `flutter analyze` до 0 попереджень та додати перевірку в CI**
+  - [x] Прибрати невикористані імпорти, методи та змінні в `lib/screens/home_screen.dart` і тестах.
+  - [x] Замінити застарілі API (`onPopInvoked` → `onPopInvokedWithResult`, `onReorder` → `onReorderItem`, `DropdownButtonFormField.value` → `initialValue`) та `unnecessary_underscores` (`__` → `_`).
+  - [x] Додати крок `flutter analyze` у `.github/workflows/build_apk.yml`.
+- [ ] **Декомпозиція `lib/screens/home_screen.dart`**
+  - Винести діалоги, форми вводу транзакції/трансферу та секції `businessHub` у окремі модулі/віджети для простішої підтримки.
+- [ ] **Офлайн-компіляція `sqlite3` із вихідного коду**
+  - Додати вихідний `sqlite3.c` (Public Domain) і налаштувати `hooks.user_defines.sqlite3` (`source: source`) у `pubspec.yaml`, щоб прибрати завантаження prebuilt-бінарників із GitHub і спростити CI/F-Droid збірку.
+- [ ] **Оптимізація macOS-збірки**
+  - *(Опціонально)* Використовувати `flutter config --enable-macos-arm64-only` для швидших і менших збірок на Apple Silicon, якщо не потрібна підтримка Intel Mac.
 
 ---
 

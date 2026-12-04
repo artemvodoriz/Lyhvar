@@ -632,9 +632,6 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
 
   Future<void> _onReorderForTab(int tabIndex, int oldIndex, int newIndex) async {
     final currentTabList = _getCategoriesForTab(tabIndex);
-    if (oldIndex < newIndex) {
-      newIndex -= 1;
-    }
     final item = currentTabList.removeAt(oldIndex);
     currentTabList.insert(newIndex, item);
     await _syncReorderedCategories(currentTabList, tabIndex);
@@ -790,7 +787,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
               scrollController: scrollController,
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
               itemCount: categories.length,
-              onReorder: (oldIndex, newIndex) => _onReorderForTab(tabIndex, oldIndex, newIndex),
+              onReorderItem: (oldIndex, newIndex) => _onReorderForTab(tabIndex, oldIndex, newIndex),
               buildDefaultDragHandles: false,
               proxyDecorator: _proxyDecorator,
               itemBuilder: (context, index) {
@@ -1236,7 +1233,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
               });
             }
           },
-          onDraggableCanceled: (_, __) {
+          onDraggableCanceled: (_, _) {
             if (_activeSubcategoryDragData != null || _hoveredSubcategorySlot != null) {
               setState(() {
                 _activeSubcategoryDragData = null;
@@ -1401,7 +1398,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
         });
         _onReorderSubcategory(cat, fromIdx, targetIdx);
       },
-      builder: (_, __, ___) => const ColoredBox(
+      builder: (_, _, _) => const ColoredBox(
         color: Colors.transparent,
         child: SizedBox.expand(),
       ),

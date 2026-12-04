@@ -13,7 +13,7 @@ import 'package:lyhvar/services/localization_service.dart';
 
 class _MultiCurrencyRepo implements IBudgetRepository {
   @override
-  Future<List<String>> listAvailableMonths() async => ['2026-01', '2026-02'];
+  Future<List<String>> listAvailableMonths() async => ['2026-02', '2026-01', '2025-12'];
 
   @override
   Future<List<CategoryModel>> loadCategories() async => [
@@ -81,6 +81,24 @@ class _MultiCurrencyRepo implements IBudgetRepository {
             category: 'Зарплата',
             account: 'EUR Card',
             amount: 200.0,
+            currency: 'EUR',
+          ),
+        ],
+      );
+    }
+    if (monthId == '2025-12') {
+      return MonthlyBudget(
+        monthId: '2025-12',
+        title: 'Грудень 2025',
+        exchangeRateUsdEur: 0.5,
+        openingBalances: {'EUR Card': 100.0},
+        transfers: const [],
+        transactions: [
+          TransactionItem(
+            date: '2025-12-10',
+            category: 'Їжа',
+            account: 'EUR Card',
+            amount: -40.0,
             currency: 'EUR',
           ),
         ],
@@ -166,5 +184,55 @@ void main() {
 
     expect(find.text('+550.00 \$'), findsOneWidget);
     expect(find.text('50.00 \$'), findsWidgets);
+  });
+
+  testWidgets('ChartsScreen switches year automatically when navigating months across year boundary', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = _MultiCurrencyRepo();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ChartsScreen(
+          repository: repo,
+          currentMonthId: '2026-01',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Initially on Jan 2026: top bar and annual chart banner show Січень 2026, annual chart shows 2026
+    expect(find.text('Січень 2026'), findsWidgets);
+    expect(find.text('2026'), findsOneWidget);
+
+    // Tap previous month chevron to cross from 2026-01 into 2025-12
+    await tester.tap(find.byIcon(Icons.chevron_left));
+    await tester.pumpAndSettle();
+
+    // Top bar, annual chart year badge, and monthly breakdown all update to 2025-12
+    expect(find.text('Грудень 2025'), findsWidgets);
+    expect(find.text('2025'), findsOneWidget);
+    expect(find.text('40.00 €'), findsWidgets);
+    expect(find.text('-40.00 €'), findsOneWidget);
+
+    // Tap month title in top bar to open picker with year filter chips and switch back to 2026-02
+    await tester.tap(find.text('Грудень 2025').first);
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(ChoiceChip, '2026'), findsOneWidget);
+    expect(find.widgetWithText(ChoiceChip, '2025'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, '2026'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Лютий 2026'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Лютий 2026'), findsWidgets);
+    expect(find.text('2026'), findsOneWidget);
+    expect(find.text('+275.00 €'), findsOneWidget);
   });
 }

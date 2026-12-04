@@ -155,35 +155,28 @@ class _ChartsScreenState extends State<ChartsScreen> {
     }
   }
 
-  void _onYearChanged(String newYear) async {
-    if (_selectedYear == newYear) return;
-    setState(() {
-      _selectedYear = newYear;
-      _isLoading = true;
-      // If selected month doesn't match new year, pick first available month in new year
-      if (!_selectedMonthId.startsWith(newYear)) {
-        final matchMonth = _availableMonths.firstWhere(
-          (m) => m.startsWith(newYear),
-          orElse: () => '$newYear-01',
-        );
-        _selectedMonthId = matchMonth;
-      }
-    });
-    await _loadYearBudgets();
-    if (mounted) {
-      setState(() => _isLoading = false);
-    }
-  }
+  Future<void> _onMonthChanged(String newMonthId) async {
+    final parts = newMonthId.split('-');
+    final newYear = parts.length == 2 ? parts[0] : _selectedYear;
+    final monthNum = parts.length == 2 ? (int.tryParse(parts[1]) ?? 1) : 1;
+    final yearChanged = newYear != _selectedYear;
 
-  void _onMonthChanged(String newMonthId) {
     setState(() {
       _selectedMonthId = newMonthId;
-      final parts = newMonthId.split('-');
-      if (parts.length == 2 && parts[0] == _selectedYear) {
-        final monthNum = int.tryParse(parts[1]) ?? 1;
-        _selectedChartMonthIndex = monthNum - 1;
+      _selectedChartMonthIndex = (monthNum - 1).clamp(0, 11);
+      if (yearChanged) {
+        _selectedYear = newYear;
+        if (!_availableYears.contains(newYear)) {
+          _availableYears.add(newYear);
+          _availableYears.sort((a, b) => b.compareTo(a));
+        }
       }
     });
+
+    if (yearChanged) {
+      await _loadYearBudgets();
+      if (mounted) setState(() {});
+    }
   }
 
   Future<void> _createAndSelectMonth(String monthId) async {
@@ -192,14 +185,19 @@ class _ChartsScreenState extends State<ChartsScreen> {
       await widget.repository.createEmptyMonth(monthId);
       final months = await widget.repository.listAvailableMonths();
       if (mounted) {
+        final parts = monthId.split('-');
+        final newYear = parts.length == 2 ? parts[0] : _selectedYear;
+        final monthNum = parts.length == 2 ? (int.tryParse(parts[1]) ?? 1) : 1;
         setState(() {
           _availableMonths = months;
+          _availableYears = months
+              .map((m) => m.split('-')[0])
+              .toSet()
+              .toList()
+            ..sort((a, b) => b.compareTo(a));
           _selectedMonthId = monthId;
-          final parts = monthId.split('-');
-          if (parts.length == 2 && parts[0] == _selectedYear) {
-            final monthNum = int.tryParse(parts[1]) ?? 1;
-            _selectedChartMonthIndex = monthNum - 1;
-          }
+          _selectedYear = newYear;
+          _selectedChartMonthIndex = (monthNum - 1).clamp(0, 11);
         });
         await _loadYearBudgets();
       }
@@ -241,19 +239,15 @@ class _ChartsScreenState extends State<ChartsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // 1. Top Year Selector Bar
-                    _buildYearSelectorBar(),
+                    // 1. Top Unified Month Selector Bar (auto-syncs annual chart year)
+                    _buildMonthSelectorBar(),
                     const SizedBox(height: 12),
 
                     // 2. Annual 12-Month Multi-Line Trend Chart
                     _buildAnnualTrendCard(),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 16),
 
-                    // 3. Month Selector Bar for Expense Breakdown
-                    _buildMonthSelectorBar(),
-                    const SizedBox(height: 12),
-
-                    // 4. Monthly Expense Breakdown Pie Chart
+                    // 3. Monthly Expense Breakdown Pie Chart
                     _buildMonthlyExpenseCard(),
                     const SizedBox(height: 24),
                   ],
@@ -276,120 +270,6 @@ class _ChartsScreenState extends State<ChartsScreen> {
         );
       },
   );
-  }
-
-  // --- Year Selector Bar ---
-  Widget _buildYearSelectorBar() {
-    final currentIdx = _availableYears.indexOf(_selectedYear);
-    final canPrev = currentIdx != -1 && currentIdx < _availableYears.length - 1;
-    final canNext = currentIdx > 0;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white12),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          IconButton(
-            icon: const Icon(Icons.chevron_left, color: Colors.white70),
-            tooltip: 'previous_year'.tr(),
-            onPressed: canPrev ? () => _onYearChanged(_availableYears[currentIdx + 1]) : null,
-          ),
-          InkWell(
-            onTap: _showYearPicker,
-            borderRadius: BorderRadius.circular(8),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    _selectedYear,
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.8,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  const Icon(Icons.arrow_drop_down, color: Colors.white70, size: 22),
-                ],
-              ),
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.chevron_right, color: Colors.white70),
-            tooltip: 'next_year'.tr(),
-            onPressed: canNext ? () => _onYearChanged(_availableYears[currentIdx - 1]) : null,
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showYearPicker() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: const Color(0xFF1E293B),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 36,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 14),
-                  decoration: BoxDecoration(
-                    color: Colors.white24,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                Text(
-                  'select_year'.tr(),
-                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white),
-                ),
-                const SizedBox(height: 12),
-                Flexible(
-                  child: ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: _availableYears.length,
-                    itemBuilder: (context, index) {
-                      final y = _availableYears[index];
-                      final isSelected = y == _selectedYear;
-                      return ListTile(
-                        title: Text(
-                          y,
-                          style: TextStyle(
-                            color: isSelected ? const Color(0xFF38BDF8) : Colors.white,
-                            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                          ),
-                        ),
-                        trailing: isSelected ? const Icon(Icons.check, color: Color(0xFF38BDF8)) : null,
-                        onTap: () {
-                          Navigator.pop(ctx);
-                          _onYearChanged(y);
-                        },
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
   }
 
   // --- Annual Trend Card (3-Line Chart) ---
@@ -446,9 +326,30 @@ class _ChartsScreenState extends State<ChartsScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Text(
-                  'year_dynamics'.tr(),
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'year_dynamics'.tr(),
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.white10,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        _selectedYear,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white70,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 Text(
                   '${totalNet >= 0 ? '+' : ''}${totalNet.toStringAsFixed(2)} $currencySymbol',
@@ -681,6 +582,7 @@ class _ChartsScreenState extends State<ChartsScreen> {
   }
 
   void _showMonthPicker() {
+    String filterYear = _selectedYear;
     showModalBottomSheet(
       context: context,
       backgroundColor: const Color(0xFF1E293B),
@@ -688,63 +590,104 @@ class _ChartsScreenState extends State<ChartsScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 36,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 14),
-                  decoration: BoxDecoration(
-                    color: Colors.white24,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                Text(
-                  'select_month'.tr(),
-                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white),
-                ),
-                const SizedBox(height: 12),
-                Flexible(
-                  child: ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: _availableMonths.length,
-                    itemBuilder: (context, index) {
-                      final mId = _availableMonths[index];
-                      final isSelected = mId == _selectedMonthId;
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            final filteredMonths = _availableYears.length > 1
+                ? _availableMonths.where((m) => m.startsWith('$filterYear-')).toList()
+                : _availableMonths;
 
-                      String mTitle = mId;
-                      final p = mId.split('-');
-                      if (p.length == 2) {
-                        final num = int.tryParse(p[1]) ?? 1;
-                        if (num >= 1 && num <= 12) {
-                          mTitle = '${_getMonthNameFull(num)} ${p[0]}';
-                        }
-                      }
-
-                      return ListTile(
-                        title: Text(
-                          mTitle,
-                          style: TextStyle(
-                            color: isSelected ? const Color(0xFF38BDF8) : Colors.white,
-                            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                          ),
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 14),
+                      decoration: BoxDecoration(
+                        color: Colors.white24,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    Text(
+                      'select_month'.tr(),
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white),
+                    ),
+                    if (_availableYears.length > 1) ...[
+                      const SizedBox(height: 12),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: _availableYears.map((y) {
+                            final isYearSelected = y == filterYear;
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 4),
+                              child: ChoiceChip(
+                                label: Text(y),
+                                selected: isYearSelected,
+                                onSelected: (_) {
+                                  setModalState(() => filterYear = y);
+                                },
+                                selectedColor: const Color(0xFF38BDF8).withValues(alpha: 0.25),
+                                backgroundColor: const Color(0xFF0F172A),
+                                labelStyle: TextStyle(
+                                  color: isYearSelected ? const Color(0xFF38BDF8) : Colors.white70,
+                                  fontWeight: isYearSelected ? FontWeight.bold : FontWeight.normal,
+                                ),
+                                side: BorderSide(
+                                  color: isYearSelected ? const Color(0xFF38BDF8) : Colors.white12,
+                                ),
+                              ),
+                            );
+                          }).toList(),
                         ),
-                        trailing: isSelected ? const Icon(Icons.check, color: Color(0xFF38BDF8)) : null,
-                        onTap: () {
-                          Navigator.pop(ctx);
-                          _onMonthChanged(mId);
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    Flexible(
+                      child: ListView.builder(
+                        shrinkWrap: true,
+                        itemCount: filteredMonths.length,
+                        itemBuilder: (context, index) {
+                          final mId = filteredMonths[index];
+                          final isSelected = mId == _selectedMonthId;
+
+                          String mTitle = mId;
+                          final p = mId.split('-');
+                          if (p.length == 2) {
+                            final num = int.tryParse(p[1]) ?? 1;
+                            if (num >= 1 && num <= 12) {
+                              mTitle = '${_getMonthNameFull(num)} ${p[0]}';
+                            }
+                          }
+
+                          return ListTile(
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            tileColor: isSelected ? const Color(0xFF38BDF8).withValues(alpha: 0.15) : null,
+                            title: Text(
+                              mTitle,
+                              style: TextStyle(
+                                color: isSelected ? const Color(0xFF38BDF8) : Colors.white,
+                                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                              ),
+                            ),
+                            trailing: isSelected ? const Icon(Icons.check, color: Color(0xFF38BDF8)) : null,
+                            onTap: () {
+                              Navigator.pop(ctx);
+                              _onMonthChanged(mId);
+                            },
+                          );
                         },
-                      );
-                    },
-                  ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         );
       },
     );
@@ -882,7 +825,7 @@ class _ChartsScreenState extends State<ChartsScreen> {
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: slices.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
                 itemBuilder: (context, index) {
                   final slice = slices[index];
 
@@ -1091,7 +1034,7 @@ class _ChartsScreenState extends State<ChartsScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
                       shrinkWrap: true,
                       itemCount: categoryTxs.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 8),
+                      separatorBuilder: (_, _) => const SizedBox(height: 8),
                       itemBuilder: (context, index) {
                         final tx = categoryTxs[index];
                         return _buildCategoryTransactionItem(tx, slice);

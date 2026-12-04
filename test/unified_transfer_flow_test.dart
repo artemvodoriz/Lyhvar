@@ -315,7 +315,7 @@ void main() {
     expect(sublineSelectAccount, findsWidgets);
 
     final textWidget = tester.widget<Text>(sublineSelectAccount.first);
-    expect(textWidget.style?.color?.opacity, closeTo(0.50, 0.05));
+    expect(textWidget.style?.color?.a, closeTo(0.50, 0.05));
 
     // Verify button label "Оберіть рахунок" on account picker button is grey (0xFF94A3B8), not yellow
     final btnSelectAccount = find.descendant(

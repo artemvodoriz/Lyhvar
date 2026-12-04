@@ -305,7 +305,7 @@ Future<void> showAddAccountDialogModal({
                       Expanded(
                         child: !isCredit
                             ? DropdownButtonFormField<String>(
-                                value: selectedSubtype,
+                                initialValue: selectedSubtype,
                                 dropdownColor: const Color(0xFF1E293B),
                                 isExpanded: true,
                                 style: const TextStyle(color: Colors.white, fontSize: 13.5),
@@ -459,7 +459,7 @@ Future<void> showAddAccountDialogModal({
                       const SizedBox(width: 10),
                       Expanded(
                         child: DropdownButtonFormField<String>(
-                          value: selectedCurrency,
+                          initialValue: selectedCurrency,
                           dropdownColor: const Color(0xFF1E293B),
                           isExpanded: true,
                           style: const TextStyle(color: Colors.white, fontSize: 13.5),
@@ -1079,7 +1079,7 @@ required Future<void> Function(AccountModel) onDelete,
                       children: [
                         Expanded(
                           child: DropdownButtonFormField<String>(
-                            value: selectedSubtype,
+                            initialValue: selectedSubtype,
                             dropdownColor: const Color(0xFF1E293B),
                             isExpanded: true,
                             style: const TextStyle(color: Colors.white, fontSize: 13.5),
@@ -2114,7 +2114,7 @@ Future<void> showConfirmDeleteAccountDialog({
                                           style: const TextStyle(fontSize: 12, color: Color(0xFFEF4444)),
                                         )
                                       : DropdownButtonFormField<String>(
-                                          value: selectedTargetAccount,
+                                          initialValue: selectedTargetAccount,
                                           dropdownColor: const Color(0xFF1E293B),
                                           decoration: InputDecoration(
                                             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),

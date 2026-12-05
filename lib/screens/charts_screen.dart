@@ -20,12 +20,18 @@ class ChartsScreen extends StatefulWidget {
   final IBudgetRepository repository;
   final String currentMonthId;
   final bool isEmbedded;
+  final String? selectedCategoryName;
+  final ValueChanged<String>? onCategorySelected;
+  final ValueChanged<String>? onMonthChanged;
 
   const ChartsScreen({
     super.key,
     required this.repository,
     required this.currentMonthId,
     this.isEmbedded = false,
+    this.selectedCategoryName,
+    this.onCategorySelected,
+    this.onMonthChanged,
   });
 
   @override
@@ -172,6 +178,7 @@ class _ChartsScreenState extends State<ChartsScreen> {
         }
       }
     });
+    widget.onMonthChanged?.call(_selectedMonthId);
 
     if (yearChanged) {
       await _loadYearBudgets();
@@ -199,6 +206,7 @@ class _ChartsScreenState extends State<ChartsScreen> {
           _selectedYear = newYear;
           _selectedChartMonthIndex = (monthNum - 1).clamp(0, 11);
         });
+        widget.onMonthChanged?.call(_selectedMonthId);
         await _loadYearBudgets();
       }
       if (mounted) {
@@ -326,31 +334,37 @@ class _ChartsScreenState extends State<ChartsScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'year_dynamics'.tr(),
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: Colors.white10,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        _selectedYear,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white70,
+                Expanded(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          'year_dynamics'.tr(),
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
                         ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.white10,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          _selectedYear,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white70,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 8),
                 Text(
                   '${totalNet >= 0 ? '+' : ''}${totalNet.toStringAsFixed(2)} $currencySymbol',
                   style: TextStyle(
@@ -402,6 +416,7 @@ class _ChartsScreenState extends State<ChartsScreen> {
                       final targetMonthId = '$_selectedYear-${(monthIdx + 1).toString().padLeft(2, '0')}';
                       _selectedMonthId = targetMonthId;
                     });
+                    widget.onMonthChanged?.call(_selectedMonthId);
                   },
                   child: CustomPaint(
                     size: Size(constraints.maxWidth, chartHeight),
@@ -461,10 +476,14 @@ class _ChartsScreenState extends State<ChartsScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            '$monthName $_selectedYear',
-            style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.white, fontSize: 13),
+          Expanded(
+            child: Text(
+              '$monthName $_selectedYear',
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.white, fontSize: 13),
+            ),
           ),
+          const SizedBox(width: 8),
           Row(
             children: [
               Text(
@@ -752,10 +771,14 @@ class _ChartsScreenState extends State<ChartsScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'expense_structure'.tr(),
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                Expanded(
+                  child: Text(
+                    'expense_structure'.tr(),
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                  ),
                 ),
+                const SizedBox(width: 8),
                 Text(
                   '${totalExpense.toStringAsFixed(2)} $currencySymbol',
                   style: const TextStyle(
@@ -828,16 +851,29 @@ class _ChartsScreenState extends State<ChartsScreen> {
                 separatorBuilder: (_, _) => const SizedBox(height: 8),
                 itemBuilder: (context, index) {
                   final slice = slices[index];
+                  final isSelected = widget.selectedCategoryName == slice.categoryName;
 
-                  return Material(
-                    color: Colors.transparent,
-                    borderRadius: BorderRadius.circular(8),
-                    child: InkWell(
-                      onTap: () {
-                        AppHaptics.buttonClick();
-                        _showCategoryTransactions(slice);
-                      },
+                  return Container(
+                    decoration: BoxDecoration(
+                      color: isSelected ? slice.color.withValues(alpha: 0.14) : Colors.transparent,
                       borderRadius: BorderRadius.circular(8),
+                      border: isSelected
+                          ? Border.all(color: slice.color.withValues(alpha: 0.7), width: 1.2)
+                          : null,
+                    ),
+                    child: Material(
+                      color: Colors.transparent,
+                      borderRadius: BorderRadius.circular(8),
+                      child: InkWell(
+                        onTap: () {
+                          AppHaptics.buttonClick();
+                          if (widget.onCategorySelected != null) {
+                            widget.onCategorySelected!(slice.categoryName);
+                          } else {
+                            _showCategoryTransactions(slice);
+                          }
+                        },
+                        borderRadius: BorderRadius.circular(8),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 6.0),
                         child: Column(
@@ -893,6 +929,7 @@ class _ChartsScreenState extends State<ChartsScreen> {
                           ],
                         ),
                       ),
+                    ),
                     ),
                   );
                 },

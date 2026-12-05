@@ -220,6 +220,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   /// Optional account name filter for full screen transactions list.
   /// When non-null, shows all income, expense, and transfers related to this account.
   String? _selectedAccountFilter;
+  String? _selectedCategoryFilter;
+  String? _chartsCategoryFilter;
+  String? _chartsPreviewMonthId;
+  MonthlyBudget? _chartsPreviewBudget;
+  ExportPreviewSummary? _exportPreviewSummary;
   bool _isAllPeriodsAccountFilter = false;
   String? _pendingDeleteAccountModalName;
   List<FeedItem>? _creditAllFeedItems;
@@ -2125,6 +2130,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       categories: _userCategories,
       creditFirstMonths: _creditFirstBusinessMonths,
       initialTabIndex: _businessTabIndex,
+      useTransparentBackdrop: _isDualPaneMode(context) || MediaQuery.sizeOf(context).width >= 860.0,
       onTabChanged: (index) {
         setState(() {
           _businessTabIndex = index;
@@ -2518,21 +2524,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             ],
           ),
           actions: [
-            if (MediaQuery.sizeOf(context).width >= 860.0)
-              IconButton(
-                key: const ValueKey('toggle_layout_mode_button'),
-                icon: Icon(
-                  _isDualPaneMode(context) ? Icons.view_agenda_outlined : Icons.view_column_outlined,
-                ),
-                tooltip: _isDualPaneMode(context)
-                    ? 'Switch to single-pane preview'
-                    : 'Switch to dual-pane preview',
-                onPressed: () {
-                  setState(() {
-                    _debugDualPaneOverride = !_isDualPaneMode(context);
-                  });
-                },
-              ),
+            ?_buildLayoutToggleAction(context),
           ],
         );
 
@@ -2593,6 +2585,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             onPressed: _cancelToHome,
           ),
           title: Text('accounts_management'.tr()),
+          actions: [
+            ?_buildLayoutToggleAction(context),
+          ],
         );
 
       case AppShellMode.categories:
@@ -2603,6 +2598,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             onPressed: _cancelToHome,
           ),
           title: Text('categories_management'.tr()),
+          actions: [
+            ?_buildLayoutToggleAction(context),
+          ],
         );
 
       case AppShellMode.charts:
@@ -2613,6 +2611,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             onPressed: _cancelToHome,
           ),
           title: Text('charts_analytics'.tr()),
+          actions: [
+            ?_buildLayoutToggleAction(context),
+          ],
         );
 
       case AppShellMode.export:
@@ -2623,6 +2624,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             onPressed: _cancelToHome,
           ),
           title: Text('export_screen_title'.tr()),
+          actions: [
+            ?_buildLayoutToggleAction(context),
+          ],
         );
 
       case AppShellMode.fullTransactions:
@@ -2767,6 +2771,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               ),
             ],
           ),
+          actions: [
+            ?_buildLayoutToggleAction(context),
+          ],
         );
 
       case AppShellMode.addTaxAllowance:
@@ -2826,71 +2833,82 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   Widget _buildMainBody(MonthlyBudget budget) {
     switch (_shellMode) {
       case AppShellMode.accounts:
-        return AccountsScreen(
-          key: _accountsScreenKey,
-          repository: widget.repository,
-          currentMonthId: _selectedMonthId,
-          isEmbedded: true,
-          initialDeleteAccountName: _pendingDeleteAccountModalName,
-          onInitialDeleteHandled: () {
-            setState(() {
-              _pendingDeleteAccountModalName = null;
-            });
-          },
-          onTabChanged: (tabIndex) {
-            if (_accountsTabIndex != tabIndex && mounted) {
-              setState(() {
-                _accountsTabIndex = tabIndex;
-              });
-            }
-          },
-          onViewAccountFeed: (accountName) {
-            setState(() {
-              _selectedAccountFilter = accountName;
-              _isAllPeriodsAccountFilter = true;
-              _pendingDeleteAccountModalName = accountName;
-              _creditAllFeedItems = null;
-              _returnShellMode = AppShellMode.accounts;
-              _shellMode = AppShellMode.fullTransactions;
-            });
-            _loadAccountAllFeedItems(accountName);
-            if (_fullFeedScrollController.hasClients) {
-              _fullFeedScrollController.jumpTo(0.0);
-            }
-          },
+        final isWide = MediaQuery.sizeOf(context).width >= 860.0;
+        if (_isDualPaneMode(context)) {
+          return _buildDualPaneAccountsLayout(context, budget);
+        }
+        final accountsWidget = _buildEmbeddedAccountsScreen(
+          useTransparentBackdrop: isWide,
         );
+        if (isWide) {
+          return Center(
+            child: SizedBox(
+              width: 439.0,
+              child: accountsWidget,
+            ),
+          );
+        }
+        return accountsWidget;
 
       case AppShellMode.categories:
-        return CategoriesScreen(
-          key: _categoriesScreenKey,
-          repository: widget.repository,
-          isEmbedded: true,
-          onCategoriesChanged: _reloadCategoriesOnly,
-          onTabChanged: (tabIndex) {
-            if (_categoriesTabIndex != tabIndex && mounted) {
-              setState(() {
-                _categoriesTabIndex = tabIndex;
-                _categoriesIsIncome = tabIndex == 1;
-              });
-            }
-          },
+        final isWide = MediaQuery.sizeOf(context).width >= 860.0;
+        if (_isDualPaneMode(context)) {
+          return _buildDualPaneCategoriesLayout(context, budget);
+        }
+        final categoriesWidget = _buildEmbeddedCategoriesScreen(
+          useTransparentBackdrop: isWide,
         );
+        if (isWide) {
+          return Center(
+            child: SizedBox(
+              width: 439.0,
+              child: categoriesWidget,
+            ),
+          );
+        }
+        return categoriesWidget;
 
       case AppShellMode.charts:
-        return ChartsScreen(
+        final isWide = MediaQuery.sizeOf(context).width >= 860.0;
+        if (_isDualPaneMode(context)) {
+          return _buildDualPaneChartsLayout(context, budget);
+        }
+        final chartsWidget = ChartsScreen(
           key: const ValueKey('embedded_charts_screen'),
           repository: widget.repository,
           currentMonthId: _selectedMonthId,
           isEmbedded: true,
         );
+        if (isWide) {
+          return Center(
+            child: SizedBox(
+              width: 439.0,
+              child: chartsWidget,
+            ),
+          );
+        }
+        return chartsWidget;
 
       case AppShellMode.export:
-        return ExportScreen(
+        final isWide = MediaQuery.sizeOf(context).width >= 860.0;
+        if (_isDualPaneMode(context)) {
+          return _buildDualPaneExportLayout(context);
+        }
+        final exportWidget = ExportScreen(
           key: const ValueKey('embedded_export_screen'),
           repository: widget.repository,
           currentMonthId: _selectedMonthId,
           isEmbedded: true,
         );
+        if (isWide) {
+          return Center(
+            child: SizedBox(
+              width: 439.0,
+              child: exportWidget,
+            ),
+          );
+        }
+        return exportWidget;
 
       case AppShellMode.fullTransactions:
         return _buildFullTransactionsView(budget);
@@ -2959,9 +2977,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       case AppShellMode.businessHub:
       case AppShellMode.addTaxAllowance:
       case AppShellMode.addBusinessAsset:
-        return true;
       case AppShellMode.accounts:
       case AppShellMode.categories:
+        return true;
       case AppShellMode.charts:
       case AppShellMode.export:
       case AppShellMode.fullTransactions:
@@ -2969,7 +2987,25 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     }
   }
 
-  Widget _buildDualPaneCoreLayout(BuildContext context, MonthlyBudget budget) {
+  Widget? _buildLayoutToggleAction(BuildContext context) {
+    if (MediaQuery.sizeOf(context).width < 860.0) return null;
+    return IconButton(
+      key: const ValueKey('toggle_layout_mode_button'),
+      icon: Icon(
+        _isDualPaneMode(context) ? Icons.view_agenda_outlined : Icons.view_column_outlined,
+      ),
+      tooltip: _isDualPaneMode(context)
+          ? 'Switch to single-pane preview'
+          : 'Switch to dual-pane preview',
+      onPressed: () {
+        setState(() {
+          _debugDualPaneOverride = !_isDualPaneMode(context);
+        });
+      },
+    );
+  }
+
+  ({double leftWidth, double seamWidth}) _resolveDualPaneMetrics(BuildContext context) {
     final totalWidth = MediaQuery.sizeOf(context).width;
     final features = MediaQuery.displayFeaturesOf(context);
     double? hingeLeft;
@@ -2988,38 +3024,122 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
     // Symmetric 50/50 Duo screen split when no hardware hinge bounds are reported
     final leftWidth = hingeLeft ?? ((totalWidth - seamWidth) / 2.0);
+    return (leftWidth: leftWidth, seamWidth: seamWidth);
+  }
 
-    final Widget leftBody;
-    if (_shellMode == AppShellMode.home || _shellMode == AppShellMode.businessHub) {
-      leftBody = SingleChildScrollView(
-        key: const ValueKey('dual_pane_left_accounts'),
-        padding: const EdgeInsets.only(top: 12, bottom: 12),
-        child: _buildHomeAccountsGridSection(budget),
-      );
-    } else {
-      leftBody = AnimatedSwitcher(
-        duration: const Duration(milliseconds: 250),
-        child: _buildCurrentBottomView(budget),
-      );
-    }
+  Widget _buildEmbeddedAccountsScreen({
+    required bool useTransparentBackdrop,
+    ValueChanged<AccountModel>? onAccountSelected,
+  }) {
+    return AccountsScreen(
+      key: _accountsScreenKey,
+      repository: widget.repository,
+      currentMonthId: _selectedMonthId,
+      isEmbedded: true,
+      useTransparentBackdrop: useTransparentBackdrop,
+      selectedAccountName: useTransparentBackdrop ? _selectedAccountFilter : null,
+      onAccountSelected: onAccountSelected,
+      initialDeleteAccountName: _pendingDeleteAccountModalName,
+      onInitialDeleteHandled: () {
+        setState(() {
+          _pendingDeleteAccountModalName = null;
+        });
+      },
+      onTabChanged: (tabIndex) {
+        if (_accountsTabIndex != tabIndex && mounted) {
+          setState(() {
+            _accountsTabIndex = tabIndex;
+          });
+        }
+      },
+      onViewAccountFeed: (accountName) {
+        if (_isDualPaneMode(context)) {
+          setState(() {
+            _selectedAccountFilter = accountName;
+            _isAllPeriodsAccountFilter = true;
+            _creditAllFeedItems = null;
+          });
+          _loadAccountAllFeedItems(accountName);
+          if (_fullFeedScrollController.hasClients) {
+            _fullFeedScrollController.jumpTo(0.0);
+          }
+          return;
+        }
+        setState(() {
+          _selectedAccountFilter = accountName;
+          _isAllPeriodsAccountFilter = true;
+          _pendingDeleteAccountModalName = accountName;
+          _creditAllFeedItems = null;
+          _returnShellMode = AppShellMode.accounts;
+          _shellMode = AppShellMode.fullTransactions;
+        });
+        _loadAccountAllFeedItems(accountName);
+        if (_fullFeedScrollController.hasClients) {
+          _fullFeedScrollController.jumpTo(0.0);
+        }
+      },
+    );
+  }
 
+  Widget _buildEmbeddedCategoriesScreen({
+    required bool useTransparentBackdrop,
+    ValueChanged<CategoryModel>? onCategorySelected,
+  }) {
+    return CategoriesScreen(
+      key: _categoriesScreenKey,
+      repository: widget.repository,
+      isEmbedded: true,
+      useTransparentBackdrop: useTransparentBackdrop,
+      selectedCategoryName: useTransparentBackdrop ? _selectedCategoryFilter : null,
+      onCategorySelected: onCategorySelected,
+      onCategoriesChanged: _reloadCategoriesOnly,
+      onTabChanged: (tabIndex) {
+        if (_categoriesTabIndex != tabIndex && mounted) {
+          setState(() {
+            _categoriesTabIndex = tabIndex;
+            _categoriesIsIncome = tabIndex == 1;
+            _selectedCategoryFilter = null;
+          });
+        }
+      },
+    );
+  }
+
+  Widget _buildDualPaneCategoriesLayout(BuildContext context, MonthlyBudget budget) {
+    final metrics = _resolveDualPaneMetrics(context);
     return Row(
-      key: const ValueKey('home_dual_pane_flow'),
+      key: const ValueKey('categories_dual_pane_flow'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Left Pane: Date Bar + VFD Display + Accounts / Input Panel + Action Buttons
+        // Left Pane: Category-filtered or month transactions feed
         SizedBox(
-          width: leftWidth,
+          key: const ValueKey('dual_pane_categories_feed_pane'),
+          width: metrics.leftWidth,
+          child: _buildDualPaneCategoriesFeedPane(budget),
+        ),
+
+        if (metrics.seamWidth > 0) SizedBox(width: metrics.seamWidth),
+
+        // Right Pane: Categories Management Tabs + Add Category Button
+        Expanded(
           child: Column(
+            key: const ValueKey('dual_pane_categories_control_pane'),
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _buildPersistentDateBar(),
-              const SizedBox(height: 6),
-              RepaintBoundary(
-                child: _buildPersistentVfdCard(budget),
+              Expanded(
+                child: _buildEmbeddedCategoriesScreen(
+                  useTransparentBackdrop: true,
+                  onCategorySelected: (cat) {
+                    final isSame = _selectedCategoryFilter == cat.name;
+                    setState(() {
+                      _selectedCategoryFilter = isSame ? null : cat.name;
+                    });
+                    if (_fullFeedScrollController.hasClients) {
+                      _fullFeedScrollController.jumpTo(0.0);
+                    }
+                  },
+                ),
               ),
-              const SizedBox(height: 6),
-              Expanded(child: leftBody),
               SafeArea(
                 top: false,
                 child: Container(
@@ -3031,19 +3151,570 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             ],
           ),
         ),
+      ],
+    );
+  }
 
-        // Center foldable hinge spacer (no visible divider line in flat desktop mode)
-        if (seamWidth > 0) SizedBox(width: seamWidth),
+  Widget _buildDualPaneCategoriesFeedPane(MonthlyBudget budget) {
+    if (_selectedCategoryFilter == null) {
+      return _buildDualPaneFeedPane(budget);
+    }
 
-        // Right Pane: Live Feed / Account Filter / Business Hub
+    final filterType = _categoriesTabIndex == 0
+        ? 'expense'
+        : (_categoriesTabIndex == 1 ? 'income' : 'transfer');
+    return _buildDualPaneCategoryFilteredFeed(
+      budget,
+      categoryName: _selectedCategoryFilter!,
+      filterType: filterType,
+      onClear: () {
+        setState(() {
+          _selectedCategoryFilter = null;
+        });
+      },
+    );
+  }
+
+  Widget _buildDualPaneCategoryFilteredFeed(
+    MonthlyBudget budget, {
+    required String categoryName,
+    required String filterType,
+    required VoidCallback onClear,
+    String? keyPrefix,
+  }) {
+    final items = HomeFeedHelper.buildFeedItemsForFilter(
+      budget: budget,
+      filter: filterType,
+      selectedAccountFilter: null,
+      userAccounts: _userAccounts,
+    ).where((item) {
+      if (item is TransactionFeedItem) {
+        return item.transaction.category == categoryName;
+      }
+      if (item is TransferFeedItem) {
+        final desc = item.transfer.description;
+        return desc == categoryName || desc.startsWith('$categoryName - ');
+      }
+      return false;
+    }).toList();
+
+    return Column(
+      key: ValueKey('${keyPrefix ?? 'dual_pane_category_filter'}_$categoryName'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.fromLTRB(16, 8, 12, 6),
+          color: const Color(0x66171A24),
+          child: Row(
+            children: [
+              const Icon(Icons.category_rounded, size: 16, color: Color(0xFF818CF8)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  categoryName,
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              TextButton.icon(
+                onPressed: onClear,
+                icon: const Icon(Icons.close_rounded, size: 16, color: Colors.white70),
+                label: Text('all'.tr(), style: const TextStyle(color: Colors.white70, fontSize: 12)),
+              ),
+            ],
+          ),
+        ),
         Expanded(
-          child: _buildDualPaneRightPane(budget),
+          child: HomeFullTransactionsView(
+            creditAccount: null,
+            creditTotalPaid: 0.0,
+            isAllPeriods: false,
+            isLoadingCreditFeed: false,
+            isPreviewFromAudit: false,
+            feedItems: items,
+            scrollController: _fullFeedScrollController,
+            buildTransactionCard: (tx, idx, monthId) => _buildTransactionCard(tx, idx, monthId),
+            buildTransferCard: (tr, idx, monthId) => _buildTransferCard(tr, idx, monthId),
+            useAlphaMask: true,
+          ),
         ),
       ],
     );
   }
 
-  Widget _buildDualPaneRightPane(MonthlyBudget budget) {
+  Future<void> _loadChartsPreviewMonth(String monthId) async {
+    setState(() {
+      _chartsPreviewMonthId = monthId;
+      if (monthId == _selectedMonthId) {
+        _chartsPreviewBudget = null;
+      }
+    });
+    if (monthId == _selectedMonthId) return;
+    try {
+      final loaded = await widget.repository.loadMonth(monthId);
+      if (mounted && _chartsPreviewMonthId == monthId) {
+        setState(() {
+          _chartsPreviewBudget = loaded;
+        });
+      }
+    } catch (_) {}
+  }
+
+  Widget _buildDualPaneExportLayout(BuildContext context) {
+    final metrics = _resolveDualPaneMetrics(context);
+    return Row(
+      key: const ValueKey('export_dual_pane_flow'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Left Pane: Live Excel Report Preview
+        SizedBox(
+          key: const ValueKey('dual_pane_export_preview_pane'),
+          width: metrics.leftWidth,
+          child: _buildDualPaneExportPreviewPane(),
+        ),
+
+        if (metrics.seamWidth > 0) SizedBox(width: metrics.seamWidth),
+
+        // Right Pane: Export Controls & Period Selection
+        Expanded(
+          key: const ValueKey('dual_pane_export_control_pane'),
+          child: ExportScreen(
+            key: const ValueKey('embedded_export_screen'),
+            repository: widget.repository,
+            currentMonthId: _selectedMonthId,
+            isEmbedded: true,
+            onPreviewUpdated: (summary) {
+              if (!mounted) return;
+              setState(() {
+                _exportPreviewSummary = summary;
+              });
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDualPaneExportPreviewPane() {
+    final summary = _exportPreviewSummary;
+    if (summary == null) {
+      return const Center(
+        child: CircularProgressIndicator(color: Color(0xFF10B981)),
+      );
+    }
+
+    final fileName = summary.startMonthId == summary.endMonthId
+        ? 'Lyhvar_${summary.startMonthId}.xlsx'
+        : 'Lyhvar_${summary.startMonthId}_${summary.endMonthId}.xlsx';
+    final totalIncome = summary.rows.fold<double>(0.0, (s, r) => s + r.incomeMain);
+    final totalExpense = summary.rows.fold<double>(0.0, (s, r) => s + r.expenseMain);
+    final totalNet = totalIncome - totalExpense;
+    final curr = summary.mainCurrencySymbol;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16.0, 12.0, 12.0, 16.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Report Header Card
+          Container(
+            padding: const EdgeInsets.all(14.0),
+            decoration: BoxDecoration(
+              color: const Color(0xCC1E293B),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.35)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.table_chart_outlined, size: 18, color: Color(0xFF10B981)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        fileName,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13.5,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    _buildSheetBadge('Summary', const Color(0xFF38BDF8)),
+                    _buildSheetBadge('${summary.monthsCount} ${'months'.tr()}', const Color(0xFF10B981)),
+                    _buildSheetBadge('${summary.accountsCount} ${'accounts'.tr()}', const Color(0xFFA78BFA)),
+                    if (summary.includeBusinessSheet)
+                      _buildSheetBadge('business_badge'.tr(), const Color(0xFFF59E0B)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Table Header
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0x991E293B),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+              border: Border.all(color: Colors.white12),
+            ),
+            child: const Row(
+              children: [
+                Expanded(flex: 3, child: Text('YYYY-MM', style: TextStyle(fontSize: 11, color: Colors.white54, fontWeight: FontWeight.w600))),
+                Expanded(flex: 1, child: Text('#', textAlign: TextAlign.right, style: TextStyle(fontSize: 11, color: Colors.white54, fontWeight: FontWeight.w600))),
+                Expanded(flex: 2, child: Text('+', textAlign: TextAlign.right, style: TextStyle(fontSize: 11, color: Color(0xFF10B981), fontWeight: FontWeight.w600))),
+                Expanded(flex: 2, child: Text('-', textAlign: TextAlign.right, style: TextStyle(fontSize: 11, color: Color(0xFFEF4444), fontWeight: FontWeight.w600))),
+                Expanded(flex: 2, child: Text('Σ', textAlign: TextAlign.right, style: TextStyle(fontSize: 11, color: Colors.white70, fontWeight: FontWeight.w600))),
+              ],
+            ),
+          ),
+
+          // Table Rows
+          Expanded(
+            child: Container(
+              decoration: BoxDecoration(
+                color: const Color(0x661E293B),
+                border: Border.all(color: Colors.white12),
+              ),
+              child: summary.rows.isEmpty
+                  ? Center(
+                      child: Text(
+                        'no_transactions_filter'.tr(),
+                        style: const TextStyle(color: Colors.white54, fontSize: 13),
+                      ),
+                    )
+                  : ListView.separated(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      itemCount: summary.rows.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1, color: Colors.white10),
+                      itemBuilder: (context, index) {
+                        final row = summary.rows[index];
+                        final net = row.netMain;
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                flex: 3,
+                                child: Text(
+                                  row.monthId,
+                                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+                                ),
+                              ),
+                              Expanded(
+                                flex: 1,
+                                child: Text(
+                                  '${row.operationsCount}',
+                                  textAlign: TextAlign.right,
+                                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                                ),
+                              ),
+                              Expanded(
+                                flex: 2,
+                                child: Text(
+                                  row.incomeMain.toStringAsFixed(0),
+                                  textAlign: TextAlign.right,
+                                  style: const TextStyle(color: Color(0xFF10B981), fontSize: 12),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              Expanded(
+                                flex: 2,
+                                child: Text(
+                                  row.expenseMain.toStringAsFixed(0),
+                                  textAlign: TextAlign.right,
+                                  style: const TextStyle(color: Color(0xFFEF4444), fontSize: 12),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              Expanded(
+                                flex: 2,
+                                child: Text(
+                                  '${net >= 0 ? '+' : ''}${net.toStringAsFixed(0)}',
+                                  textAlign: TextAlign.right,
+                                  style: TextStyle(
+                                    color: net >= 0 ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ),
+
+          // Totals Footer Row
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xCC1E293B),
+              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(12)),
+              border: Border.all(color: Colors.white12),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: Text(
+                    'Σ $curr',
+                    style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                Expanded(
+                  flex: 1,
+                  child: Text(
+                    '${summary.operationsCount}',
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                Expanded(
+                  flex: 2,
+                  child: Text(
+                    totalIncome.toStringAsFixed(0),
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(color: Color(0xFF10B981), fontSize: 12, fontWeight: FontWeight.bold),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Expanded(
+                  flex: 2,
+                  child: Text(
+                    totalExpense.toStringAsFixed(0),
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(color: Color(0xFFEF4444), fontSize: 12, fontWeight: FontWeight.bold),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Expanded(
+                  flex: 2,
+                  child: Text(
+                    '${totalNet >= 0 ? '+' : ''}${totalNet.toStringAsFixed(0)}',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                      color: totalNet >= 0 ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSheetBadge(String label, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: color.withValues(alpha: 0.45)),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: color),
+      ),
+    );
+  }
+
+  Widget _buildDualPaneChartsLayout(BuildContext context, MonthlyBudget budget) {
+    final metrics = _resolveDualPaneMetrics(context);
+    final activeBudget = (_chartsPreviewMonthId == null ||
+            _chartsPreviewMonthId == _selectedMonthId ||
+            _chartsPreviewBudget == null)
+        ? budget
+        : _chartsPreviewBudget!;
+
+    final Widget leftPane = _chartsCategoryFilter == null
+        ? _buildDualPaneFeedPane(activeBudget)
+        : _buildDualPaneCategoryFilteredFeed(
+            activeBudget,
+            categoryName: _chartsCategoryFilter!,
+            filterType: 'expense',
+            keyPrefix: 'dual_pane_charts_category_filter',
+            onClear: () {
+              setState(() {
+                _chartsCategoryFilter = null;
+              });
+            },
+          );
+
+    return Row(
+      key: const ValueKey('charts_dual_pane_flow'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Left Pane: Current/selected month transactions or category breakdown filter
+        SizedBox(
+          key: const ValueKey('dual_pane_charts_feed_pane'),
+          width: metrics.leftWidth,
+          child: leftPane,
+        ),
+
+        if (metrics.seamWidth > 0) SizedBox(width: metrics.seamWidth),
+
+        // Right Pane: Charts & Analytics
+        Expanded(
+          key: const ValueKey('dual_pane_charts_control_pane'),
+          child: ChartsScreen(
+            key: const ValueKey('embedded_charts_screen'),
+            repository: widget.repository,
+            currentMonthId: _selectedMonthId,
+            isEmbedded: true,
+            selectedCategoryName: _chartsCategoryFilter,
+            onCategorySelected: (categoryName) {
+              setState(() {
+                _chartsCategoryFilter = _chartsCategoryFilter == categoryName ? null : categoryName;
+              });
+              if (_fullFeedScrollController.hasClients) {
+                _fullFeedScrollController.jumpTo(0.0);
+              }
+            },
+            onMonthChanged: _loadChartsPreviewMonth,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDualPaneAccountsLayout(BuildContext context, MonthlyBudget budget) {
+    final metrics = _resolveDualPaneMetrics(context);
+    return Row(
+      key: const ValueKey('accounts_dual_pane_flow'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Left Pane: Account / Month Transactions Feed
+        SizedBox(
+          key: const ValueKey('dual_pane_accounts_feed_pane'),
+          width: metrics.leftWidth,
+          child: _buildDualPaneFeedPane(budget),
+        ),
+
+        if (metrics.seamWidth > 0) SizedBox(width: metrics.seamWidth),
+
+        // Right Pane: Accounts Management Tabs + Add Account Button
+        Expanded(
+          child: Column(
+            key: const ValueKey('dual_pane_accounts_control_pane'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _buildEmbeddedAccountsScreen(
+                  useTransparentBackdrop: true,
+                  onAccountSelected: (acc) {
+                    final isCreditAcc = acc.isCredit || _isCreditAccount(acc.name);
+                    final isSame = _selectedAccountFilter == acc.name;
+                    setState(() {
+                      _selectedAccountFilter = isSame ? null : acc.name;
+                      _isAllPeriodsAccountFilter = false;
+                      _creditAllFeedItems = null;
+                    });
+                    if (!isSame && isCreditAcc) {
+                      _loadCreditAccountAllFeedItems(acc.name);
+                    }
+                    if (_fullFeedScrollController.hasClients) {
+                      _fullFeedScrollController.jumpTo(0.0);
+                    }
+                  },
+                ),
+              ),
+              SafeArea(
+                top: false,
+                child: Container(
+                  height: 84,
+                  padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 14.0),
+                  child: _buildPersistentBottomBar(),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDualPaneCoreLayout(BuildContext context, MonthlyBudget budget) {
+    final metrics = _resolveDualPaneMetrics(context);
+    final leftWidth = metrics.leftWidth;
+    final seamWidth = metrics.seamWidth;
+
+    final Widget controlBody;
+    if (_shellMode == AppShellMode.home || _shellMode == AppShellMode.businessHub) {
+      controlBody = SingleChildScrollView(
+        key: const ValueKey('dual_pane_control_accounts'),
+        padding: const EdgeInsets.only(top: 12, bottom: 12),
+        child: _buildHomeAccountsGridSection(budget),
+      );
+    } else {
+      controlBody = AnimatedSwitcher(
+        duration: const Duration(milliseconds: 250),
+        child: _buildCurrentBottomView(budget),
+      );
+    }
+
+    return Row(
+      key: const ValueKey('home_dual_pane_flow'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Left Pane: Live Feed / Account Filter / Business Hub
+        SizedBox(
+          key: const ValueKey('dual_pane_feed_pane'),
+          width: leftWidth,
+          child: _buildDualPaneFeedPane(budget),
+        ),
+
+        // Center foldable hinge spacer (no visible divider line in flat desktop mode)
+        if (seamWidth > 0) SizedBox(width: seamWidth),
+
+        // Right Pane: Date Bar + VFD Display + Accounts / Input Panel + Action Buttons
+        Expanded(
+          child: Column(
+            key: const ValueKey('dual_pane_control_pane'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildPersistentDateBar(),
+              const SizedBox(height: 6),
+              RepaintBoundary(
+                child: _buildPersistentVfdCard(budget),
+              ),
+              const SizedBox(height: 6),
+              Expanded(child: controlBody),
+              SafeArea(
+                top: false,
+                child: Container(
+                  height: 84,
+                  padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 14.0),
+                  child: _buildPersistentBottomBar(),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDualPaneFeedPane(MonthlyBudget budget) {
     if (_shellMode == AppShellMode.businessHub ||
         _shellMode == AppShellMode.addTaxAllowance ||
         _shellMode == AppShellMode.addBusinessAsset) {
@@ -3114,6 +3785,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           _categoriesIsIncome = false;
           _categoriesTabIndex = 0;
           _accountsTabIndex = 0;
+          _selectedCategoryFilter = null;
           _shellMode = AppShellMode.categories;
         });
       },
@@ -3122,6 +3794,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         Navigator.pop(context);
         setState(() {
           _returnShellMode = _shellMode;
+          _chartsCategoryFilter = null;
+          _chartsPreviewMonthId = null;
+          _chartsPreviewBudget = null;
           _shellMode = AppShellMode.charts;
         });
       },
@@ -3130,6 +3805,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         Navigator.pop(context);
         setState(() {
           _returnShellMode = _shellMode;
+          _exportPreviewSummary = null;
           _shellMode = AppShellMode.export;
         });
       },

@@ -102,7 +102,7 @@
 - [x] **Адаптивний двопанельний макет (macOS + складні / двоекранні пристрої)**
   - [x] Реалізовано двопанельний `HomeScreen` (`width >= 860dp`) з підтримкою вертикального шарніра через `MediaQuery.displayFeaturesOf(context)` (`lib/screens/home_screen.dart`).
   - [x] Налаштовано фіксоване вікно macOS під пропорції iPhone Duo (`880×860`, дві симетричні половинки по `439×860` без розтягування) у `macos/Runner/MainFlutterWindow.swift`.
-  - [ ] Перевірити та за потреби адаптувати під двопанельний режим вторинні екрани (`AccountsScreen`, `CategoriesScreen`, `ChartsScreen`, `ExportScreen`) і додати скріншоти для iPhone Duo / iPad / macOS.
+  - [x] Адаптовано під двопанельний режим усі вторинні екрани (`AccountsScreen`, `CategoriesScreen`, `ChartsScreen`, `ExportScreen`); залишилося підготувати скріншоти для iPhone Duo / iPad / macOS.
 - [ ] **Експортне шифрування (`ITSAppUsesNonExemptEncryption`)**
   - Додати `ITSAppUsesNonExemptEncryption` (`false` або відповідь щодо звільнення для стандартного AES-256-GCM у локальному E2EE-бекапі/синхронізації, або підготувати річний звіт Apple Export Compliance) у `ios/Runner/Info.plist` та `macos/Runner/Info.plist`, щоб уникнути блокування білдів у App Store Connect / TestFlight.
 - [ ] **Доступ до iCloud Drive / «Файлів» (синхронізація Mac ↔ iPhone без сторонніх сервісів)**

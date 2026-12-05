@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lyhvar/models/account_model.dart';
+import 'package:lyhvar/models/business_asset.dart';
 import 'package:lyhvar/models/category_model.dart';
 import 'package:lyhvar/models/custom_svg_icon.dart';
 import 'package:lyhvar/models/monthly_budget.dart';
@@ -32,6 +33,9 @@ class _MockDualPaneRepository implements IBudgetRepository {
 
   @override
   Future<List<CustomSvgIcon>> loadCustomIcons() async => [];
+
+  @override
+  Future<List<BusinessAsset>> loadAssets() async => [];
 
   @override
   Future<MonthlyBudget> loadMonth(String monthId) async => budget;
@@ -108,10 +112,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('home_dual_pane_flow')), findsOneWidget);
-    expect(find.byKey(const ValueKey('dual_pane_left_accounts')), findsOneWidget);
+    expect(find.byKey(const ValueKey('dual_pane_feed_pane')), findsOneWidget);
+    expect(find.byKey(const ValueKey('dual_pane_control_accounts')), findsOneWidget);
     expect(find.byKey(const ValueKey('home_core_flow')), findsNothing);
     expect(find.textContaining('Groceries'), findsOneWidget);
-    expect(tester.getRect(find.byKey(const ValueKey('dual_pane_left_accounts'))).width, closeTo(440.0, 0.1));
+    final feedRect = tester.getRect(find.byKey(const ValueKey('dual_pane_feed_pane')));
+    final controlRect = tester.getRect(find.byKey(const ValueKey('dual_pane_control_pane')));
+    expect(feedRect.width, closeTo(440.0, 0.1));
+    expect(controlRect.width, closeTo(440.0, 0.1));
+    expect(feedRect.right, lessThanOrEqualTo(controlRect.left));
 
     // Narrow mobile size
     tester.view.physicalSize = const Size(430, 860);
@@ -142,7 +151,7 @@ void main() {
     expect(find.textContaining('Groceries'), findsOneWidget);
   });
 
-  testWidgets('Dual-pane mode filters right pane in place when tapping an account card', (tester) async {
+  testWidgets('Dual-pane mode filters left feed pane in place when tapping an account card on right pane', (tester) async {
     tester.view.physicalSize = const Size(920, 860);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -154,7 +163,11 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Secondary Cash').first);
+    final accountCardText = find.descendant(
+      of: find.byKey(const ValueKey('dual_pane_control_accounts')),
+      matching: find.text('Secondary Cash'),
+    );
+    await tester.tap(accountCardText.first);
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('dual_pane_account_filter_Secondary Cash')), findsOneWidget);
@@ -189,8 +202,10 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    final leftPaneBox = tester.getRect(find.byKey(const ValueKey('dual_pane_left_accounts')));
-    expect(leftPaneBox.width, closeTo(460.0, 0.1));
+    final leftFeedBox = tester.getRect(find.byKey(const ValueKey('dual_pane_feed_pane')));
+    final rightControlBox = tester.getRect(find.byKey(const ValueKey('dual_pane_control_pane')));
+    expect(leftFeedBox.width, closeTo(460.0, 0.1));
+    expect(rightControlBox.left, closeTo(480.0, 0.1));
   });
 
   testWidgets('AppBar layout toggle switches between dual-pane (with ShaderMask) and single-pane preview', (tester) async {
@@ -222,5 +237,149 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('home_dual_pane_flow')), findsOneWidget);
+  });
+
+  testWidgets('Dual-pane AccountsScreen shows feed on left and accounts + add button on right, filtering on tap', (tester) async {
+    tester.view.physicalSize = const Size(880, 860);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = _createSampleRepo();
+    await tester.pumpWidget(MaterialApp(
+      home: HomeScreen(repository: repo, initialShellMode: AppShellMode.accounts),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('accounts_dual_pane_flow')), findsOneWidget);
+    final feedRect = tester.getRect(find.byKey(const ValueKey('dual_pane_accounts_feed_pane')));
+    final controlRect = tester.getRect(find.byKey(const ValueKey('dual_pane_accounts_control_pane')));
+    expect(feedRect.width, closeTo(440.0, 0.1));
+    expect(controlRect.width, closeTo(440.0, 0.1));
+    expect(feedRect.right, lessThanOrEqualTo(controlRect.left));
+
+    final secondaryCashInRight = find.descendant(
+      of: find.byKey(const ValueKey('dual_pane_accounts_control_pane')),
+      matching: find.text('Secondary Cash'),
+    );
+    expect(secondaryCashInRight, findsOneWidget);
+
+    await tester.tap(secondaryCashInRight);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('dual_pane_account_filter_Secondary Cash')), findsOneWidget);
+    expect(find.byKey(const ValueKey('accounts_dual_pane_flow')), findsOneWidget);
+    expect(find.textContaining('Coffee'), findsOneWidget);
+  });
+
+  testWidgets('Dual-pane CategoriesScreen shows feed on left and categories + add button on right, filtering on tap', (tester) async {
+    tester.view.physicalSize = const Size(880, 860);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = _createSampleRepo();
+    await tester.pumpWidget(MaterialApp(
+      home: HomeScreen(repository: repo, initialShellMode: AppShellMode.categories),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('categories_dual_pane_flow')), findsOneWidget);
+    final feedRect = tester.getRect(find.byKey(const ValueKey('dual_pane_categories_feed_pane')));
+    final controlRect = tester.getRect(find.byKey(const ValueKey('dual_pane_categories_control_pane')));
+    expect(feedRect.width, closeTo(440.0, 0.1));
+    expect(controlRect.width, closeTo(440.0, 0.1));
+    expect(feedRect.right, lessThanOrEqualTo(controlRect.left));
+
+    final foodCatInRight = find.descendant(
+      of: find.byKey(const ValueKey('dual_pane_categories_control_pane')),
+      matching: find.text('Food'),
+    );
+    expect(foodCatInRight, findsOneWidget);
+
+    await tester.tap(foodCatInRight);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('dual_pane_category_filter_Food')), findsOneWidget);
+    expect(find.byKey(const ValueKey('categories_dual_pane_flow')), findsOneWidget);
+    expect(find.textContaining('Groceries'), findsOneWidget);
+  });
+
+  testWidgets('Dual-pane ChartsScreen shows feed on left and charts on right, filtering on category tap', (tester) async {
+    tester.view.physicalSize = const Size(880, 860);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = _createSampleRepo();
+    await tester.pumpWidget(MaterialApp(
+      home: HomeScreen(repository: repo, initialShellMode: AppShellMode.charts),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('charts_dual_pane_flow')), findsOneWidget);
+    final feedRect = tester.getRect(find.byKey(const ValueKey('dual_pane_charts_feed_pane')));
+    final controlRect = tester.getRect(find.byKey(const ValueKey('dual_pane_charts_control_pane')));
+    expect(feedRect.width, closeTo(440.0, 0.1));
+    expect(controlRect.width, closeTo(440.0, 0.1));
+    expect(feedRect.right, lessThanOrEqualTo(controlRect.left));
+
+    final foodInCharts = find.descendant(
+      of: find.byKey(const ValueKey('dual_pane_charts_control_pane')),
+      matching: find.text('Food'),
+    );
+    expect(foodInCharts, findsOneWidget);
+
+    await tester.ensureVisible(foodInCharts);
+    await tester.tap(foodInCharts);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('dual_pane_charts_category_filter_Food')), findsOneWidget);
+    expect(find.textContaining('Groceries'), findsOneWidget);
+  });
+
+  testWidgets('Dual-pane ExportScreen shows live report preview on left and export controls on right', (tester) async {
+    tester.view.physicalSize = const Size(880, 860);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = _createSampleRepo();
+    await tester.pumpWidget(MaterialApp(
+      home: HomeScreen(repository: repo, initialShellMode: AppShellMode.export),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('export_dual_pane_flow')), findsOneWidget);
+    final previewRect = tester.getRect(find.byKey(const ValueKey('dual_pane_export_preview_pane')));
+    final controlRect = tester.getRect(find.byKey(const ValueKey('dual_pane_export_control_pane')));
+    expect(previewRect.width, closeTo(440.0, 0.1));
+    expect(controlRect.width, closeTo(440.0, 0.1));
+    expect(previewRect.right, lessThanOrEqualTo(controlRect.left));
+
+    expect(find.text('Lyhvar_2026-10.xlsx'), findsOneWidget);
+    expect(find.text('Summary'), findsOneWidget);
+    expect(find.text('2026-10'), findsWidgets);
+  });
+
+  testWidgets('Dual-pane BusinessHub renders BusinessHubView on left with transparent ShaderMask and controls on right', (tester) async {
+    tester.view.physicalSize = const Size(880, 860);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = _createSampleRepo();
+    await tester.pumpWidget(MaterialApp(
+      home: HomeScreen(repository: repo, initialShellMode: AppShellMode.businessHub),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('home_dual_pane_flow')), findsOneWidget);
+    final feedRect = tester.getRect(find.byKey(const ValueKey('dual_pane_feed_pane')));
+    final controlRect = tester.getRect(find.byKey(const ValueKey('dual_pane_control_pane')));
+    expect(feedRect.width, closeTo(440.0, 0.1));
+    expect(controlRect.width, closeTo(440.0, 0.1));
+    expect(find.byKey(const ValueKey('business_hub_view')), findsOneWidget);
+    expect(find.byKey(const ValueKey('toggle_layout_mode_button')), findsOneWidget);
   });
 }

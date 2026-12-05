@@ -20,7 +20,7 @@ Complete inventory of user-facing features and technical capabilities currently 
   - Tap an active filter tab to open the full-screen transaction feed (`AppShellMode.fullTransactions`) in single-pane mode.
 - **Adaptive Dual-Pane Mode (macOS & Wide/Foldable Screens)**:
   - Automatically activates at `width >= 860dp` (default `920 x 860` resizable macOS window, `minSize 450 x 700`, and foldable hinge-aware via `DisplayFeature` bounds).
-  - Left pane keeps Date Bar, VFD Display, Accounts Grid / Input Panel, and bottom action buttons; Right pane keeps the live Feed (or in-place account filter / Business Hub) visible simultaneously during entry and browsing.
+  - Left pane keeps the live Feed (or in-place account filter / Business Hub) visible simultaneously during entry and browsing; Right pane keeps Date Bar, VFD Display, Accounts Grid / Input Panel, and bottom action buttons.
 
 ## 2. Transaction & Transfer Entry (`TransactionInputPanel`, `TransferInputPanel`)
 - **Expenses & Income**:

@@ -26,6 +26,10 @@ class AccountsScreen extends StatefulWidget {
   final String? initialDeleteAccountName;
   final VoidCallback? onInitialDeleteHandled;
   final int initialTabIndex;
+  final String? selectedAccountName;
+  final ValueChanged<AccountModel>? onAccountSelected;
+  final bool useTransparentBackdrop;
+  final VoidCallback? onAccountsChanged;
 
   const AccountsScreen({
     super.key,
@@ -37,6 +41,10 @@ class AccountsScreen extends StatefulWidget {
     this.initialDeleteAccountName,
     this.onInitialDeleteHandled,
     this.initialTabIndex = 0,
+    this.selectedAccountName,
+    this.onAccountSelected,
+    this.useTransparentBackdrop = false,
+    this.onAccountsChanged,
   });
 
   @override
@@ -296,23 +304,10 @@ class AccountsScreenState extends State<AccountsScreen> with SingleTickerProvide
       totalPaid: totalPaid,
     );
 
-    return Card(
-      key: ValueKey(account.name),
-      margin: const EdgeInsets.only(bottom: 8),
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: (isArchivedView || isArchived)
-              ? Colors.white12
-              : accColor.withValues(alpha: 0.35),
-          width: 1,
-        ),
-      ),
-      color: (isArchivedView || isArchived) ? const Color(0xFF0F172A) : const Color(0xFF1E293B),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        child: Row(
+    final isSelected = !isArchivedView && widget.selectedAccountName == account.name;
+    final cardContent = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: Row(
           children: [
             CircleAvatar(
               backgroundColor: (isArchivedView || isArchived)
@@ -560,7 +555,33 @@ class AccountsScreenState extends State<AccountsScreen> with SingleTickerProvide
               ),
           ],
         ),
+      );
+
+    return Card(
+      key: ValueKey(account.name),
+      margin: const EdgeInsets.only(bottom: 8),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: isSelected
+              ? accColor
+              : ((isArchivedView || isArchived)
+                  ? Colors.white12
+                  : accColor.withValues(alpha: 0.35)),
+          width: isSelected ? 1.8 : 1.0,
+        ),
       ),
+      color: isSelected
+          ? accColor.withValues(alpha: 0.14)
+          : ((isArchivedView || isArchived) ? const Color(0xFF0F172A) : const Color(0xFF1E293B)),
+      child: (widget.onAccountSelected != null && !isArchivedView)
+          ? InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => widget.onAccountSelected!(account),
+              child: cardContent,
+            )
+          : cardContent,
     );
   }
 
@@ -712,6 +733,7 @@ class AccountsScreenState extends State<AccountsScreen> with SingleTickerProvide
             scrollController: scrollController,
             minHeight: 20.0,
             maxHeight: 64.0,
+            useAlphaMask: widget.useTransparentBackdrop,
             child: ListView.builder(
               key: PageStorageKey<String>('accounts_list_tab_$tabIndex'),
               controller: scrollController,
@@ -808,20 +830,21 @@ class AccountsScreenState extends State<AccountsScreen> with SingleTickerProvide
       listenable: LocalizationService.instance,
       builder: (context, _) {
         if (widget.isEmbedded) {
+          final bgColor = widget.useTransparentBackdrop ? Colors.transparent : const Color(0xFF171A24);
           return Material(
-            color: const Color(0xFF171A24),
+            color: bgColor,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const SizedBox(height: 12),
+                SizedBox(height: widget.useTransparentBackdrop ? 6 : 12),
                 Container(
-                  color: const Color(0xFF171A24),
+                  color: bgColor,
                   padding: const EdgeInsets.symmetric(horizontal: 16.0),
                   child: _buildTabBarWidget(),
                 ),
                 Expanded(
                   child: Container(
-                    color: const Color(0xFF171A24),
+                    color: bgColor,
                     child: _buildTabBarView(),
                   ),
                 ),

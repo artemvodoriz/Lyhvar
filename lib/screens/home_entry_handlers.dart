@@ -254,6 +254,11 @@ extension _HomeEntryHandlers on _HomeScreenState {
       _animateVfdRoll = true;
       if (targetMode == AppShellMode.home || targetMode == AppShellMode.accounts) {
         _selectedAccountFilter = null;
+        _selectedCategoryFilter = null;
+        _chartsCategoryFilter = null;
+        _chartsPreviewMonthId = null;
+        _chartsPreviewBudget = null;
+        _exportPreviewSummary = null;
         _isAllPeriodsAccountFilter = false;
         _creditAllFeedItems = null;
         if (targetMode == AppShellMode.home) {

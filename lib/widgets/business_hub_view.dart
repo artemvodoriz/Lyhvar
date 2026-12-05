@@ -36,6 +36,7 @@ class BusinessHubView extends StatefulWidget {
   final int initialTabIndex;
   final ValueChanged<int>? onTabChanged;
   final Map<String, String>? creditFirstMonths;
+  final bool useTransparentBackdrop;
 
   const BusinessHubView({
     super.key,
@@ -55,6 +56,7 @@ class BusinessHubView extends StatefulWidget {
     this.initialTabIndex = 0,
     this.onTabChanged,
     this.creditFirstMonths,
+    this.useTransparentBackdrop = false,
   });
 
   @override
@@ -280,15 +282,16 @@ class _BusinessHubViewState extends State<BusinessHubView> with SingleTickerProv
 
   @override
   Widget build(BuildContext context) {
+    final bgColor = widget.useTransparentBackdrop ? Colors.transparent : const Color(0xFF171A24);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 12px top spacing matching Home Screen distance from VFD display to account cards (6px + 12px = 18px total)
-        const SizedBox(height: 12),
+        // Top spacing matching Home Screen distance from VFD display to account cards
+        SizedBox(height: widget.useTransparentBackdrop ? 6 : 12),
 
         // 1. Folder Tab Bar at the top, identical to the main screen
         Container(
-          color: const Color(0xFF171A24),
+          color: bgColor,
           padding: const EdgeInsets.symmetric(horizontal: 16.0),
           child: FolderTabsBar(
             tabs: _businessTabs,
@@ -304,7 +307,7 @@ class _BusinessHubViewState extends State<BusinessHubView> with SingleTickerProv
         // 2. Tab views with smooth fading top and bottom edge gradients
         Expanded(
           child: Container(
-            color: const Color(0xFF171A24),
+            color: bgColor,
             child: TabBarView(
               controller: _tabController,
               children: [
@@ -343,6 +346,7 @@ class _BusinessHubViewState extends State<BusinessHubView> with SingleTickerProv
             scrollController: _txScrollController,
             minHeight: 20.0,
             maxHeight: 64.0,
+            useAlphaMask: widget.useTransparentBackdrop,
             child: ListView.builder(
               key: const PageStorageKey('business_transactions_feed'),
               controller: _txScrollController,
@@ -574,6 +578,7 @@ class _BusinessHubViewState extends State<BusinessHubView> with SingleTickerProv
             scrollController: _allowanceScrollController,
             minHeight: 20.0,
             maxHeight: 64.0,
+            useAlphaMask: widget.useTransparentBackdrop,
             child: ListView.builder(
               key: const PageStorageKey('business_allowances_feed'),
               controller: _allowanceScrollController,
@@ -683,6 +688,7 @@ class _BusinessHubViewState extends State<BusinessHubView> with SingleTickerProv
             scrollController: _assetScrollController,
             minHeight: 20.0,
             maxHeight: 64.0,
+            useAlphaMask: widget.useTransparentBackdrop,
             child: ListView.builder(
               key: const PageStorageKey('business_assets_feed'),
               controller: _assetScrollController,
@@ -800,6 +806,7 @@ class _BusinessHubViewState extends State<BusinessHubView> with SingleTickerProv
             scrollController: _annualScrollController,
             minHeight: 20.0,
             maxHeight: 64.0,
+            useAlphaMask: widget.useTransparentBackdrop,
             child: txs.isEmpty
                 ? ListView(
                     key: const PageStorageKey('business_annual_feed'),

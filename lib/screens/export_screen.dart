@@ -3,21 +3,66 @@ import '../models/account_model.dart';
 import '../models/monthly_budget.dart';
 import '../services/app_haptics.dart';
 import '../services/budget_repository_interface.dart';
+import '../services/business_feature_service.dart';
+import '../services/currency_catalog.dart';
+import '../services/currency_rate_service.dart';
 import '../services/excel_export_service.dart';
 import '../services/localization_service.dart';
 import '../widgets/metal_background.dart';
+
+/// Monthly breakdown row displayed in the dual-pane export live preview.
+class ExportMonthPreviewRow {
+  final String monthId;
+  final int operationsCount;
+  final double incomeMain;
+  final double expenseMain;
+
+  const ExportMonthPreviewRow({
+    required this.monthId,
+    required this.operationsCount,
+    required this.incomeMain,
+    required this.expenseMain,
+  });
+
+  double get netMain => incomeMain - expenseMain;
+}
+
+/// Summary payload emitted by [ExportScreen] for dual-pane live report preview.
+class ExportPreviewSummary {
+  final String startMonthId;
+  final String endMonthId;
+  final int monthsCount;
+  final int operationsCount;
+  final int accountsCount;
+  final String mainCurrencySymbol;
+  final bool includeBusinessSheet;
+  final List<ExportMonthPreviewRow> rows;
+
+  const ExportPreviewSummary({
+    required this.startMonthId,
+    required this.endMonthId,
+    required this.monthsCount,
+    required this.operationsCount,
+    required this.accountsCount,
+    required this.mainCurrencySymbol,
+    required this.includeBusinessSheet,
+    required this.rows,
+  });
+}
 
 /// Screen for selecting reporting periods and exporting budget data to Excel.
 class ExportScreen extends StatefulWidget {
   final IBudgetRepository repository;
   final String currentMonthId;
   final bool isEmbedded;
+  final ValueChanged<ExportPreviewSummary>? onPreviewUpdated;
 
   const ExportScreen({
     super.key,
     required this.repository,
     required this.currentMonthId,
     this.isEmbedded = false,
+    this.onPreviewUpdated,
   });
 
   @override
@@ -138,20 +183,45 @@ class _ExportScreenState extends State<ExportScreen> {
     final selectedIds = _getSelectedMonthIds();
     int opCount = 0;
     final activeAccNames = <String>{};
+    final mainCurrency = CurrencyRateService.instance.mainCurrency;
+    final mainSymbol = CurrencyCatalog.getSymbol(mainCurrency);
+    final rows = <ExportMonthPreviewRow>[];
 
     for (final mId in selectedIds) {
       final MonthlyBudget? budget = await widget.repository.loadMonth(mId);
+      double monthIncome = 0.0;
+      double monthExpense = 0.0;
+      int monthOps = 0;
+
       if (budget != null) {
-        opCount += budget.transactions.length + budget.transfers.length;
+        monthOps = budget.transactions.length + budget.transfers.length;
+        opCount += monthOps;
         activeAccNames.addAll(budget.openingBalances.keys);
         for (final tx in budget.transactions) {
           if (tx.account.isNotEmpty) activeAccNames.add(tx.account);
+          final converted = CurrencyRateService.instance.convert(
+            tx.amount.abs(),
+            from: tx.currency,
+            to: mainCurrency,
+          );
+          if (tx.amount > 0) {
+            monthIncome += converted;
+          } else if (tx.amount < 0) {
+            monthExpense += converted;
+          }
         }
         for (final tr in budget.transfers) {
           if (tr.fromAccount != '-' && tr.fromAccount.isNotEmpty) activeAccNames.add(tr.fromAccount);
           if (tr.toAccount != '-' && tr.toAccount.isNotEmpty) activeAccNames.add(tr.toAccount);
         }
       }
+
+      rows.add(ExportMonthPreviewRow(
+        monthId: mId,
+        operationsCount: monthOps,
+        incomeMain: monthIncome,
+        expenseMain: monthExpense,
+      ));
     }
 
     if (mounted) {
@@ -160,6 +230,16 @@ class _ExportScreenState extends State<ExportScreen> {
         _previewOperationsCount = opCount;
         _previewAccountsCount = activeAccNames.length;
       });
+      widget.onPreviewUpdated?.call(ExportPreviewSummary(
+        startMonthId: selectedIds.isNotEmpty ? selectedIds.first : _startMonthId,
+        endMonthId: selectedIds.isNotEmpty ? selectedIds.last : _endMonthId,
+        monthsCount: selectedIds.length,
+        operationsCount: opCount,
+        accountsCount: activeAccNames.length,
+        mainCurrencySymbol: mainSymbol,
+        includeBusinessSheet: BusinessFeatureService.isEnabled.value,
+        rows: rows,
+      ));
     }
   }
 

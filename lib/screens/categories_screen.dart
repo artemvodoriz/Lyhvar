@@ -24,6 +24,9 @@ class CategoriesScreen extends StatefulWidget {
   final bool isEmbedded;
   final ValueChanged<int>? onTabChanged;
   final VoidCallback? onCategoriesChanged;
+  final String? selectedCategoryName;
+  final ValueChanged<CategoryModel>? onCategorySelected;
+  final bool useTransparentBackdrop;
 
   const CategoriesScreen({
     super.key,
@@ -31,6 +34,9 @@ class CategoriesScreen extends StatefulWidget {
     this.isEmbedded = false,
     this.onTabChanged,
     this.onCategoriesChanged,
+    this.selectedCategoryName,
+    this.onCategorySelected,
+    this.useTransparentBackdrop = false,
   });
 
   @override
@@ -782,6 +788,7 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
             scrollController: scrollController,
             minHeight: 20.0,
             maxHeight: 64.0,
+            useAlphaMask: widget.useTransparentBackdrop,
             child: ReorderableListView.builder(
               key: PageStorageKey<String>('categories_list_tab_$tabIndex'),
               scrollController: scrollController,
@@ -807,20 +814,21 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
       listenable: LocalizationService.instance,
       builder: (context, _) {
         if (widget.isEmbedded) {
+          final bgColor = widget.useTransparentBackdrop ? Colors.transparent : const Color(0xFF171A24);
           return Material(
-            color: const Color(0xFF171A24),
+            color: bgColor,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const SizedBox(height: 12),
+                SizedBox(height: widget.useTransparentBackdrop ? 6 : 12),
                 Container(
-                  color: const Color(0xFF171A24),
+                  color: bgColor,
                   padding: const EdgeInsets.symmetric(horizontal: 16.0),
                   child: _buildTabBarWidget(),
                 ),
                 Expanded(
                   child: Container(
-                    color: const Color(0xFF171A24),
+                    color: bgColor,
                     child: _buildTabBarView(),
                   ),
                 ),
@@ -966,17 +974,9 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
   Widget _buildCategoryCard(CategoryModel cat, int index, {bool isReorderable = true}) {
     final catColor = _getCategoryColor(cat);
     final catIconId = _getCategoryIconId(cat);
+    final isSelected = widget.selectedCategoryName == cat.name;
 
-    return Card(
-      key: ValueKey(cat.name),
-      margin: const EdgeInsets.only(bottom: 8),
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: catColor.withValues(alpha: 0.35), width: 1),
-      ),
-      color: const Color(0xFF1E293B),
-      child: Padding(
+    final cardContent = Padding(
         padding: const EdgeInsets.all(12.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1069,7 +1069,27 @@ class CategoriesScreenState extends State<CategoriesScreen> with SingleTickerPro
             ],
           ],
         ),
+      );
+
+    return Card(
+      key: ValueKey(cat.name),
+      margin: const EdgeInsets.only(bottom: 8),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: isSelected ? catColor : catColor.withValues(alpha: 0.35),
+          width: isSelected ? 1.8 : 1.0,
+        ),
       ),
+      color: isSelected ? catColor.withValues(alpha: 0.14) : const Color(0xFF1E293B),
+      child: widget.onCategorySelected != null
+          ? InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => widget.onCategorySelected!(cat),
+              child: cardContent,
+            )
+          : cardContent,
     );
   }
 

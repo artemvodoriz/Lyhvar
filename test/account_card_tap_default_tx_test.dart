@@ -62,7 +62,7 @@ class _MockAccountTapRepository implements IBudgetRepository {
 
 void main() {
   testWidgets('Tapping account card on HomeScreen preselects that account for Add, Subtract, and Transfer', (tester) async {
-    tester.view.physicalSize = const Size(1200, 1000);
+    tester.view.physicalSize = const Size(800, 1000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -182,7 +182,7 @@ void main() {
   });
 
   testWidgets('Tapping credit account card on HomeScreen sets credit repayment defaults for Expense', (tester) async {
-    tester.view.physicalSize = const Size(1200, 1000);
+    tester.view.physicalSize = const Size(800, 1000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);

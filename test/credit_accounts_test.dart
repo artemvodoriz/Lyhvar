@@ -796,7 +796,7 @@ void main() {
     });
 
     testWidgets('Tapping credit account card on Home screen displays all-time operations across months and top credit summary banner', (tester) async {
-      tester.view.physicalSize = const Size(1200, 1000);
+      tester.view.physicalSize = const Size(800, 1000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -892,7 +892,7 @@ void main() {
     });
 
     testWidgets('Tapping credit card on earlier month and returning to Home keeps earlier month debt on card', (tester) async {
-      tester.view.physicalSize = const Size(1200, 1000);
+      tester.view.physicalSize = const Size(800, 1000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);

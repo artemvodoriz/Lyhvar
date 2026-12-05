@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/account_model.dart';
@@ -226,6 +227,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   String? _editingTxMonthId;
   String? _editingTransferMonthId;
   bool _isAccountsExpanded = false;
+  bool? _debugDualPaneOverride;
   late final ScrollController _feedScrollController;
   late final ScrollController _expenseFeedScrollController;
   late final ScrollController _incomeFeedScrollController;
@@ -2058,63 +2060,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         );
 
       case AppShellMode.businessHub:
-        return BusinessHubView(
-          key: const ValueKey('business_hub_view'),
-          repository: widget.repository,
-          currentMonthId: _selectedMonthId,
-          budget: budget,
-          assets: _userAssets,
-          accounts: _userAccounts,
-          categories: _userCategories,
-          creditFirstMonths: _creditFirstBusinessMonths,
-          initialTabIndex: _businessTabIndex,
-          onTabChanged: (index) {
-            setState(() {
-              _businessTabIndex = index;
-              _animateVfdRoll = true;
-            });
-          },
-          onDataChanged: () => _loadMonthData(_selectedMonthId),
-          onAddTaxAllowance: () async {
-            await showTaxAllowanceDialog(
-              context: context,
-              repository: widget.repository,
-              monthId: _selectedMonthId,
-              onDataChanged: () => _loadMonthData(_selectedMonthId),
-            );
-          },
-          onAddBusinessAsset: () async {
-            await showBusinessAssetDialog(
-              context: context,
-              repository: widget.repository,
-              monthId: _selectedMonthId,
-              onDataChanged: () => _loadMonthData(_selectedMonthId),
-            );
-          },
-          onEditTaxAllowance: (item, index) async {
-            await showTaxAllowanceDialog(
-              context: context,
-              repository: widget.repository,
-              monthId: _selectedMonthId,
-              initialItem: item,
-              editIndex: index,
-              onDataChanged: () => _loadMonthData(_selectedMonthId),
-            );
-          },
-          onEditBusinessAsset: (asset) async {
-            await showBusinessAssetDialog(
-              context: context,
-              repository: widget.repository,
-              monthId: _selectedMonthId,
-              initialAsset: asset,
-              onDataChanged: () => _loadMonthData(_selectedMonthId),
-            );
-          },
-          transactionCardBuilder: (context, tx, originalIndex) =>
-              _buildTransactionCard(tx, originalIndex, null, true),
-          onTransactionTap: (tx, originalIndex) =>
-              _startEditTransaction(tx, originalIndex),
-        );
+        return _buildBusinessHubView(budget);
 
       case AppShellMode.addTaxAllowance:
         return AddTaxAllowanceView(
@@ -2168,50 +2114,120 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   }
 
   // Normal Home Dashboard View (Accounts chips, filters, feed)
-  Widget _buildHomeDashboardView(MonthlyBudget budget) {
-    final accountBalances = _getOrderedAccountBalances(budget);
+  Widget _buildBusinessHubView(MonthlyBudget? budget) {
+    return BusinessHubView(
+      key: const ValueKey('business_hub_view'),
+      repository: widget.repository,
+      currentMonthId: _selectedMonthId,
+      budget: budget,
+      assets: _userAssets,
+      accounts: _userAccounts,
+      categories: _userCategories,
+      creditFirstMonths: _creditFirstBusinessMonths,
+      initialTabIndex: _businessTabIndex,
+      onTabChanged: (index) {
+        setState(() {
+          _businessTabIndex = index;
+          _animateVfdRoll = true;
+        });
+      },
+      onDataChanged: () => _loadMonthData(_selectedMonthId),
+      onAddTaxAllowance: () async {
+        await showTaxAllowanceDialog(
+          context: context,
+          repository: widget.repository,
+          monthId: _selectedMonthId,
+          onDataChanged: () => _loadMonthData(_selectedMonthId),
+        );
+      },
+      onAddBusinessAsset: () async {
+        await showBusinessAssetDialog(
+          context: context,
+          repository: widget.repository,
+          monthId: _selectedMonthId,
+          onDataChanged: () => _loadMonthData(_selectedMonthId),
+        );
+      },
+      onEditTaxAllowance: (item, index) async {
+        await showTaxAllowanceDialog(
+          context: context,
+          repository: widget.repository,
+          monthId: _selectedMonthId,
+          initialItem: item,
+          editIndex: index,
+          onDataChanged: () => _loadMonthData(_selectedMonthId),
+        );
+      },
+      onEditBusinessAsset: (asset) async {
+        await showBusinessAssetDialog(
+          context: context,
+          repository: widget.repository,
+          monthId: _selectedMonthId,
+          initialAsset: asset,
+          onDataChanged: () => _loadMonthData(_selectedMonthId),
+        );
+      },
+      transactionCardBuilder: (context, tx, originalIndex) =>
+          _buildTransactionCard(tx, originalIndex, null, true),
+      onTransactionTap: (tx, originalIndex) =>
+          _startEditTransaction(tx, originalIndex),
+    );
+  }
 
+  Widget _buildHomeAccountsGridSection(MonthlyBudget budget) {
+    final accountBalances = _getOrderedAccountBalances(budget);
+    return HomeAccountsGrid(
+      accountBalances: accountBalances,
+      totalMainCurrency: _calculateTotalMainCurrency(budget),
+      mainCurrencySymbol: CurrencyCatalog.getSymbol(CurrencyRateService.instance.mainCurrency),
+      isExpanded: _isAccountsExpanded,
+      onToggleExpanded: () {
+        setState(() {
+          _isAccountsExpanded = !_isAccountsExpanded;
+        });
+      },
+      onTapAccount: (acc) {
+        final isCreditAcc = acc.isCredit || _isCreditAccount(acc.name);
+        if (_isDualPaneMode(context)) {
+          final isSame = _selectedAccountFilter == acc.name;
+          setState(() {
+            _selectedAccountFilter = isSame ? null : acc.name;
+            _creditAllFeedItems = null;
+          });
+          if (!isSame && isCreditAcc) {
+            _loadCreditAccountAllFeedItems(acc.name);
+          }
+          if (_fullFeedScrollController.hasClients) {
+            _fullFeedScrollController.jumpTo(0.0);
+          }
+          return;
+        }
+        setState(() {
+          _selectedAccountFilter = acc.name;
+          _creditAllFeedItems = null;
+          _shellMode = AppShellMode.fullTransactions;
+        });
+        if (isCreditAcc) {
+          _loadCreditAccountAllFeedItems(acc.name);
+        }
+        if (_fullFeedScrollController.hasClients) {
+          _fullFeedScrollController.jumpTo(0.0);
+        }
+      },
+      onReorderAccount: _onReorderAccountToPosition,
+    );
+  }
+
+  Widget _buildHomeFeedTabs(MonthlyBudget budget) {
+    final isDualPane = _isDualPaneMode(context);
+    final isTransparentTabs = isDualPane || MediaQuery.sizeOf(context).width >= 860.0;
     return Column(
-      key: const ValueKey('home_dashboard_view'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 12px top spacing from persistent VFD display
-        const SizedBox(height: 12),
-
-        // Account Balances Section (Grid of account buttons + totals below)
-        HomeAccountsGrid(
-          accountBalances: accountBalances,
-          totalMainCurrency: _calculateTotalMainCurrency(budget),
-          mainCurrencySymbol: CurrencyCatalog.getSymbol(CurrencyRateService.instance.mainCurrency),
-          isExpanded: _isAccountsExpanded,
-          onToggleExpanded: () {
-            setState(() {
-              _isAccountsExpanded = !_isAccountsExpanded;
-            });
-          },
-          onTapAccount: (acc) {
-            final isCreditAcc = acc.isCredit || _isCreditAccount(acc.name);
-            setState(() {
-              _selectedAccountFilter = acc.name;
-              _creditAllFeedItems = null;
-              _shellMode = AppShellMode.fullTransactions;
-            });
-            if (isCreditAcc) {
-              _loadCreditAccountAllFeedItems(acc.name);
-            }
-            if (_fullFeedScrollController.hasClients) {
-              _fullFeedScrollController.jumpTo(0.0);
-            }
-          },
-          onReorderAccount: _onReorderAccountToPosition,
-        ),
-
-        // 12px bottom spacing before filter tabs
-        const SizedBox(height: 12),
-
         // 1. Folder Tab Bar at the top, identical to Business Hub
         Container(
-          color: const Color(0xFF171A24),
+          color: isTransparentTabs ? Colors.transparent : const Color(0xFF171A24),
+          padding: isDualPane ? const EdgeInsets.only(top: 6) : EdgeInsets.zero,
           child: HomeFilterTabBar(
             selectedIndex: _selectedHomeTabIndex,
             onTabSelected: (index, filterKey) {
@@ -2223,6 +2239,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               _homeTabController.animateTo(index);
             },
             onActiveTabReselected: () {
+              if (_isDualPaneMode(context)) return;
               setState(() {
                 _selectedAccountFilter = null;
                 _shellMode = AppShellMode.fullTransactions;
@@ -2237,7 +2254,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         // 2. Tab views with smooth fading top and bottom edge gradients and horizontal paging
         Expanded(
           child: Container(
-            color: const Color(0xFF171A24),
+            color: isTransparentTabs ? Colors.transparent : const Color(0xFF171A24),
             child: TabBarView(
               controller: _homeTabController,
               children: [
@@ -2247,6 +2264,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   listKey: const PageStorageKey('home_feed_list_key'),
                   buildTransactionCard: (tx, idx) => _buildTransactionCard(tx, idx),
                   buildTransferCard: (tr, idx) => _buildTransferCard(tr, idx),
+                  useAlphaMask: isTransparentTabs,
                 ),
                 HomeFeedTabList(
                   feedItems: _buildFeedItemsForFilter(budget, 'expense'),
@@ -2254,6 +2272,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   listKey: const PageStorageKey('home_feed_expense_key'),
                   buildTransactionCard: (tx, idx) => _buildTransactionCard(tx, idx),
                   buildTransferCard: (tr, idx) => _buildTransferCard(tr, idx),
+                  useAlphaMask: isTransparentTabs,
                 ),
                 HomeFeedTabList(
                   feedItems: _buildFeedItemsForFilter(budget, 'income'),
@@ -2261,6 +2280,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   listKey: const PageStorageKey('home_feed_income_key'),
                   buildTransactionCard: (tx, idx) => _buildTransactionCard(tx, idx),
                   buildTransferCard: (tr, idx) => _buildTransferCard(tr, idx),
+                  useAlphaMask: isTransparentTabs,
                 ),
                 HomeFeedTabList(
                   feedItems: _buildFeedItemsForFilter(budget, 'transfer'),
@@ -2268,11 +2288,31 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   listKey: const PageStorageKey('home_feed_transfer_key'),
                   buildTransactionCard: (tx, idx) => _buildTransactionCard(tx, idx),
                   buildTransferCard: (tr, idx) => _buildTransferCard(tr, idx),
+                  useAlphaMask: isTransparentTabs,
                 ),
               ],
             ),
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _buildHomeDashboardView(MonthlyBudget budget) {
+    return Column(
+      key: const ValueKey('home_dashboard_view'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // 12px top spacing from persistent VFD display
+        const SizedBox(height: 12),
+
+        // Account Balances Section (Grid of account buttons + totals below)
+        _buildHomeAccountsGridSection(budget),
+
+        // 12px bottom spacing before filter tabs
+        const SizedBox(height: 12),
+
+        Expanded(child: _buildHomeFeedTabs(budget)),
       ],
     );
   }
@@ -2325,6 +2365,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       scrollController: _fullFeedScrollController,
       buildTransactionCard: (tx, idx, monthId) => _buildTransactionCard(tx, idx, monthId),
       buildTransferCard: (tr, idx, monthId) => _buildTransferCard(tr, idx, monthId),
+      useAlphaMask: _isDualPaneMode(context),
     );
   }
 
@@ -2476,7 +2517,23 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               Text('app_name'.tr(), style: const TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.5)),
             ],
           ),
-          actions: const [],
+          actions: [
+            if (MediaQuery.sizeOf(context).width >= 860.0)
+              IconButton(
+                key: const ValueKey('toggle_layout_mode_button'),
+                icon: Icon(
+                  _isDualPaneMode(context) ? Icons.view_agenda_outlined : Icons.view_column_outlined,
+                ),
+                tooltip: _isDualPaneMode(context)
+                    ? 'Switch to single-pane preview'
+                    : 'Switch to dual-pane preview',
+                onPressed: () {
+                  setState(() {
+                    _debugDualPaneOverride = !_isDualPaneMode(context);
+                  });
+                },
+              ),
+          ],
         );
 
       case AppShellMode.addExpense:
@@ -2847,7 +2904,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       case AppShellMode.businessHub:
       case AppShellMode.addTaxAllowance:
       case AppShellMode.addBusinessAsset:
-        return Column(
+        if (_isDualPaneMode(context)) {
+          return _buildDualPaneCoreLayout(context, budget);
+        }
+        final singlePaneContent = Column(
           key: const ValueKey('home_core_flow'),
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -2868,7 +2928,170 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             ),
           ],
         );
+        if (MediaQuery.sizeOf(context).width >= 860.0) {
+          return Center(
+            child: SizedBox(
+              width: 439.0,
+              child: singlePaneContent,
+            ),
+          );
+        }
+        return singlePaneContent;
     }
+  }
+
+  bool _isDualPaneMode(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    if (_debugDualPaneOverride != null && width >= 860.0) {
+      return _debugDualPaneOverride!;
+    }
+    return width >= 860.0;
+  }
+
+  bool get _isCoreDualPaneShell {
+    switch (_shellMode) {
+      case AppShellMode.home:
+      case AppShellMode.addExpense:
+      case AppShellMode.addIncome:
+      case AppShellMode.editTransaction:
+      case AppShellMode.transferStep1:
+      case AppShellMode.transferStep2:
+      case AppShellMode.businessHub:
+      case AppShellMode.addTaxAllowance:
+      case AppShellMode.addBusinessAsset:
+        return true;
+      case AppShellMode.accounts:
+      case AppShellMode.categories:
+      case AppShellMode.charts:
+      case AppShellMode.export:
+      case AppShellMode.fullTransactions:
+        return false;
+    }
+  }
+
+  Widget _buildDualPaneCoreLayout(BuildContext context, MonthlyBudget budget) {
+    final totalWidth = MediaQuery.sizeOf(context).width;
+    final features = MediaQuery.displayFeaturesOf(context);
+    double? hingeLeft;
+    double seamWidth = 0.0;
+
+    for (final f in features) {
+      if ((f.type == ui.DisplayFeatureType.hinge || f.type == ui.DisplayFeatureType.fold) &&
+          f.bounds.height > f.bounds.width &&
+          f.bounds.left > 200 &&
+          f.bounds.right < totalWidth - 200) {
+        hingeLeft = f.bounds.left;
+        seamWidth = f.bounds.width.clamp(1.0, 32.0);
+        break;
+      }
+    }
+
+    // Symmetric 50/50 Duo screen split when no hardware hinge bounds are reported
+    final leftWidth = hingeLeft ?? ((totalWidth - seamWidth) / 2.0);
+
+    final Widget leftBody;
+    if (_shellMode == AppShellMode.home || _shellMode == AppShellMode.businessHub) {
+      leftBody = SingleChildScrollView(
+        key: const ValueKey('dual_pane_left_accounts'),
+        padding: const EdgeInsets.only(top: 12, bottom: 12),
+        child: _buildHomeAccountsGridSection(budget),
+      );
+    } else {
+      leftBody = AnimatedSwitcher(
+        duration: const Duration(milliseconds: 250),
+        child: _buildCurrentBottomView(budget),
+      );
+    }
+
+    return Row(
+      key: const ValueKey('home_dual_pane_flow'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Left Pane: Date Bar + VFD Display + Accounts / Input Panel + Action Buttons
+        SizedBox(
+          width: leftWidth,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildPersistentDateBar(),
+              const SizedBox(height: 6),
+              RepaintBoundary(
+                child: _buildPersistentVfdCard(budget),
+              ),
+              const SizedBox(height: 6),
+              Expanded(child: leftBody),
+              SafeArea(
+                top: false,
+                child: Container(
+                  height: 84,
+                  padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 14.0),
+                  child: _buildPersistentBottomBar(),
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        // Center foldable hinge spacer (no visible divider line in flat desktop mode)
+        if (seamWidth > 0) SizedBox(width: seamWidth),
+
+        // Right Pane: Live Feed / Account Filter / Business Hub
+        Expanded(
+          child: _buildDualPaneRightPane(budget),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDualPaneRightPane(MonthlyBudget budget) {
+    if (_shellMode == AppShellMode.businessHub ||
+        _shellMode == AppShellMode.addTaxAllowance ||
+        _shellMode == AppShellMode.addBusinessAsset) {
+      return _buildBusinessHubView(budget);
+    }
+
+    if (_selectedAccountFilter != null) {
+      final isCreditAcc = _isCreditAccount(_selectedAccountFilter!);
+      final headerTitle = isCreditAcc
+          ? '${_selectedAccountFilter!} • ${'all_periods'.tr()}'
+          : _selectedAccountFilter!;
+      return Column(
+        key: ValueKey('dual_pane_account_filter_$_selectedAccountFilter'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 8, 12, 6),
+            color: const Color(0x66171A24),
+            child: Row(
+              children: [
+                const Icon(Icons.filter_list_rounded, size: 16, color: Color(0xFF38BDF8)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    headerTitle,
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: () {
+                    setState(() {
+                      _selectedAccountFilter = null;
+                      _creditAllFeedItems = null;
+                    });
+                  },
+                  icon: const Icon(Icons.close_rounded, size: 16, color: Colors.white70),
+                  label: Text('all'.tr(), style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                ),
+              ],
+            ),
+          ),
+          Expanded(child: _buildFullTransactionsView(budget)),
+        ],
+      );
+    }
+
+    return _buildHomeFeedTabs(budget);
   }
 
   Widget _buildDrawer() {
@@ -2988,6 +3211,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 : PageStorage(
                     bucket: _feedPageStorageBucket,
                     child: AnimatedSwitcher(
+                      key: ValueKey('body_switcher_${_isDualPaneMode(context)}'),
                       duration: const Duration(milliseconds: 250),
                       layoutBuilder: (currentChild, previousChildren) {
                         return Stack(
@@ -3001,7 +3225,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       child: _buildMainBody(budget),
                     ),
                   ),
-        bottomNavigationBar: (_isLoading || _initErrorMessage != null || budget == null)
+        bottomNavigationBar: (_isLoading ||
+                _initErrorMessage != null ||
+                budget == null ||
+                (_isDualPaneMode(context) && _isCoreDualPaneShell))
             ? null
             : Builder(
                 builder: (context) {
@@ -3010,6 +3237,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       (_shellMode == AppShellMode.fullTransactions &&
                           (_isAllPeriodsAccountFilter || _returnShellMode == AppShellMode.accounts));
                   return ClipRect(
+                    clipBehavior: hideBottomBar ? Clip.hardEdge : Clip.none,
                     child: AnimatedAlign(
                       alignment: Alignment.topCenter,
                       heightFactor: hideBottomBar ? 0.0 : 1.0,
@@ -3019,14 +3247,19 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                         offset: hideBottomBar ? const Offset(0.0, 1.0) : Offset.zero,
                         duration: const Duration(milliseconds: 250),
                         curve: Curves.easeOutCubic,
-                        child: Container(
-                          color: const Color(0xFF171A24),
-                          child: SafeArea(
-                            top: false,
-                            child: Container(
-                              height: 76,
-                              padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 10.0),
-                              child: _buildPersistentBottomBar(),
+                        child: SafeArea(
+                          top: false,
+                          child: Center(
+                            heightFactor: 1.0,
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: MediaQuery.sizeOf(context).width >= 860.0 ? 439.0 : double.infinity,
+                              ),
+                              child: Container(
+                                height: 84,
+                                padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 14.0),
+                                child: _buildPersistentBottomBar(),
+                              ),
                             ),
                           ),
                         ),

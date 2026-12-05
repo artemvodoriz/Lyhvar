@@ -349,6 +349,7 @@ class HomeFeedTabList extends StatelessWidget {
   final PageStorageKey<String> listKey;
   final Widget Function(TransactionItem tx, int index) buildTransactionCard;
   final Widget Function(TransferItem tr, int index) buildTransferCard;
+  final bool useAlphaMask;
 
   const HomeFeedTabList({
     super.key,
@@ -357,6 +358,7 @@ class HomeFeedTabList extends StatelessWidget {
     required this.listKey,
     required this.buildTransactionCard,
     required this.buildTransferCard,
+    this.useAlphaMask = false,
   });
 
   @override
@@ -382,6 +384,7 @@ class HomeFeedTabList extends StatelessWidget {
             scrollController: scrollController,
             minHeight: 20.0,
             maxHeight: 64.0,
+            useAlphaMask: useAlphaMask,
             child: ListView.builder(
               key: listKey,
               controller: scrollController,
@@ -527,6 +530,7 @@ class HomeFullTransactionsView extends StatelessWidget {
   final ScrollController scrollController;
   final Widget Function(TransactionItem tx, int index, String? monthId) buildTransactionCard;
   final Widget Function(TransferItem tr, int index, String? monthId) buildTransferCard;
+  final bool useAlphaMask;
 
   const HomeFullTransactionsView({
     super.key,
@@ -539,6 +543,7 @@ class HomeFullTransactionsView extends StatelessWidget {
     required this.scrollController,
     required this.buildTransactionCard,
     required this.buildTransferCard,
+    this.useAlphaMask = false,
   });
 
   @override
@@ -547,7 +552,7 @@ class HomeFullTransactionsView extends StatelessWidget {
 
     return Container(
       key: const ValueKey('full_transactions_view'),
-      color: const Color(0xFF171A24),
+      color: useAlphaMask ? Colors.transparent : const Color(0xFF171A24),
       child: SafeArea(
         top: false,
         bottom: isPreviewFromAudit,
@@ -585,6 +590,7 @@ class HomeFullTransactionsView extends StatelessWidget {
                                 scrollController: scrollController,
                                 minHeight: 20.0,
                                 maxHeight: 64.0,
+                                useAlphaMask: useAlphaMask,
                                 child: ListView.builder(
                                   key: const PageStorageKey('full_feed_list_key'),
                                   controller: scrollController,

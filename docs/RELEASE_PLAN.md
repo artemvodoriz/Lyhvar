@@ -94,3 +94,20 @@
   - Перевірити зауваження щодо `android:screenOrientation="portrait"` у `android/app/src/main/AndroidManifest.xml` на планшетах та великих екранах.
   - Підготувати графічні матеріали: іконка 512×512, feature graphic 1024×500, скріншоти.
   - Пройти закрите тестування (якщо акаунт новий особистий — 12 тестувальників протягом 14 днів) і відправити реліз на модерацію.
+
+---
+
+## Етап 4. Підготовка та реліз в Apple App Store (iOS / iPhone Duo / macOS)
+
+- [x] **Адаптивний двопанельний макет (macOS + складні / двоекранні пристрої)**
+  - [x] Реалізовано двопанельний `HomeScreen` (`width >= 860dp`) з підтримкою вертикального шарніра через `MediaQuery.displayFeaturesOf(context)` (`lib/screens/home_screen.dart`).
+  - [x] Налаштовано фіксоване вікно macOS під пропорції iPhone Duo (`880×860`, дві симетричні половинки по `439×860` без розтягування) у `macos/Runner/MainFlutterWindow.swift`.
+  - [ ] Перевірити та за потреби адаптувати під двопанельний режим вторинні екрани (`AccountsScreen`, `CategoriesScreen`, `ChartsScreen`, `ExportScreen`) і додати скріншоти для iPhone Duo / iPad / macOS.
+- [ ] **Експортне шифрування (`ITSAppUsesNonExemptEncryption`)**
+  - Додати `ITSAppUsesNonExemptEncryption` (`false` або відповідь щодо звільнення для стандартного AES-256-GCM у локальному E2EE-бекапі/синхронізації, або підготувати річний звіт Apple Export Compliance) у `ios/Runner/Info.plist` та `macos/Runner/Info.plist`, щоб уникнути блокування білдів у App Store Connect / TestFlight.
+- [ ] **Доступ до iCloud Drive / «Файлів» (синхронізація Mac ↔ iPhone без сторонніх сервісів)**
+  - Налаштувати `UIFileSharingEnabled` (`true`), `LSSupportsOpeningDocumentsInPlace` (`true`) та `NSUbiquitousContainers` у `ios/Runner/Info.plist` (і відповідний iCloud capability / `Entitlements` для iOS та macOS).
+  - Перевірити iCloud Drive папку синхронізації (`LocalFolderSyncProvider` / `ICloudSyncProvider`) між macOS і iOS.
+- [ ] **Темний екран запуску та мультисценність**
+  - Перефарбувати `ios/Runner/Base.lproj/LaunchScreen.storyboard` у темний базовий колір `#171A24`, щоб при запуску на iPhone / iPhone Duo не блимав білий екран.
+  - Додати `UIApplicationSupportsMultipleScenes` (`true`) у `ios/Runner/Info.plist` для коректної роботи багатовіконності, Stage Manager та двоекранних сценаріїв на iOS/iPadOS.

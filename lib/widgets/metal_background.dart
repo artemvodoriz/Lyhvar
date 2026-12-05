@@ -64,19 +64,34 @@ class MetalBackground extends StatelessWidget {
                         color: baseColor,
                       ),
 
-                      // 2. Single non-tiled header wallpaper in the upper section
+                      // 2. Single non-tiled header wallpaper in the upper section with smooth bottom alpha fade
                       if (endY > 0)
                         Positioned(
                           top: 0,
                           left: 0,
                           right: 0,
                           height: endY,
-                          child: Image.asset(
-                            theme.wallpaperAsset,
-                            key: ValueKey('metal_background_wallpaper_${theme.id}'),
-                            fit: BoxFit.cover,
-                            alignment: Alignment.topCenter,
-                            filterQuality: FilterQuality.medium,
+                          child: ShaderMask(
+                            blendMode: BlendMode.dstIn,
+                            shaderCallback: (Rect bounds) {
+                              return const LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Color(0xFFFFFFFF),
+                                  Color(0xFFFFFFFF),
+                                  Color(0x00FFFFFF),
+                                ],
+                                stops: [0.0, 0.55, 1.0],
+                              ).createShader(bounds);
+                            },
+                            child: Image.asset(
+                              theme.wallpaperAsset,
+                              key: ValueKey('metal_background_wallpaper_${theme.id}'),
+                              fit: BoxFit.cover,
+                              alignment: Alignment.topCenter,
+                              filterQuality: FilterQuality.medium,
+                            ),
                           ),
                         ),
                     ],

@@ -6,43 +6,41 @@ class MainFlutterWindow: NSWindow {
     let flutterViewController = FlutterViewController()
     self.contentViewController = flutterViewController
 
-    // Configure calculator-style window size and prevent resizing/fullscreen
+    // Configure fixed dual-screen window dimensions matching iPhone Duo proportions (two 1:1.96 panes)
     configureWindowSize()
 
     RegisterGeneratedPlugins(registry: flutterViewController)
     super.awakeFromNib()
   }
 
-  /// Sets fixed calculator dimensions (450 x 900).
+  /// Sets fixed dual-pane window dimensions (880 x 860, two 439 x 860 panes) without resizing.
   private func configureWindowSize() {
-    var targetWidth: CGFloat = 450
-    var targetHeight: CGFloat = 900
+    var targetWidth: CGFloat = 880
+    var targetHeight: CGFloat = 860
 
     // Detect active display dimensions
     let screen = NSScreen.main ?? NSScreen.screens.first
-    let visibleHeight = screen?.visibleFrame.height ?? 900
+    let visibleFrame = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
 
-    // Ensure window never exceeds available screen height (excluding Dock and Menu bar)
-    let maxAllowedHeight = visibleHeight - 40
+    // Ensure window never exceeds available screen bounds (excluding Dock and Menu bar)
+    let maxAllowedWidth = visibleFrame.width - 40
+    let maxAllowedHeight = visibleFrame.height - 40
+    if targetWidth > maxAllowedWidth {
+      targetWidth = max(860, maxAllowedWidth)
+    }
     if targetHeight > maxAllowedHeight {
-      let ratio = maxAllowedHeight / targetHeight
-      targetHeight = maxAllowedHeight
-      targetWidth *= ratio
+      targetHeight = max(700, maxAllowedHeight)
     }
 
     // Center window on screen
-    if let screenFrame = screen?.visibleFrame {
-      let originX = screenFrame.midX - (targetWidth / 2)
-      let originY = screenFrame.midY - (targetHeight / 2)
-      self.setFrame(NSRect(x: originX, y: originY, width: targetWidth, height: targetHeight), display: true)
-    } else {
-      self.setFrame(NSRect(x: 100, y: 100, width: targetWidth, height: targetHeight), display: true)
-    }
+    let originX = visibleFrame.midX - (targetWidth / 2)
+    let originY = visibleFrame.midY - (targetHeight / 2)
+    self.setFrame(NSRect(x: originX, y: originY, width: targetWidth, height: targetHeight), display: true)
 
-    // Lock window size: disable resizing and native fullscreen expansion
+    // Lock window to fixed size without user stretching/resizing
     self.styleMask.remove(.resizable)
-    self.collectionBehavior = [.fullScreenNone]
-    self.minSize = NSSize(width: targetWidth, height: targetHeight)
-    self.maxSize = NSSize(width: targetWidth, height: targetHeight)
+    let fixedSize = NSSize(width: targetWidth, height: targetHeight)
+    self.minSize = fixedSize
+    self.maxSize = fixedSize
   }
 }

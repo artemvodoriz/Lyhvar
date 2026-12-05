@@ -12,6 +12,7 @@ class FadingEdgesWrapper extends StatefulWidget {
   final double maxHeight;
   final double scrollRange;
   final Color fadeColor;
+  final bool useAlphaMask;
 
   const FadingEdgesWrapper({
     super.key,
@@ -21,6 +22,7 @@ class FadingEdgesWrapper extends StatefulWidget {
     this.maxHeight = 64.0,
     this.scrollRange = 64.0,
     this.fadeColor = const Color(0xFF171A24),
+    this.useAlphaMask = false,
   });
 
   @override
@@ -93,6 +95,52 @@ class _FadingEdgesWrapperState extends State<FadingEdgesWrapper> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.useAlphaMask) {
+      return NotificationListener<ScrollMetricsNotification>(
+        onNotification: (notification) {
+          if (notification.metrics.axis == Axis.vertical) {
+            _updateMetrics();
+          }
+          return false;
+        },
+        child: ValueListenableBuilder<double>(
+          valueListenable: _topHeight,
+          builder: (context, topH, _) {
+            return ValueListenableBuilder<double>(
+              valueListenable: _bottomHeight,
+              builder: (context, bottomH, _) {
+                return ShaderMask(
+                  blendMode: BlendMode.dstIn,
+                  shaderCallback: (Rect bounds) {
+                    final h = bounds.height <= 0 ? 1.0 : bounds.height;
+                    final topStop = (topH / h).clamp(0.0, 0.45);
+                    final bottomStop = (1.0 - (bottomH / h)).clamp(0.55, 1.0);
+                    return LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: const [
+                        Color(0x00FFFFFF),
+                        Color(0xFFFFFFFF),
+                        Color(0xFFFFFFFF),
+                        Color(0x00FFFFFF),
+                      ],
+                      stops: [
+                        0.0,
+                        topStop,
+                        bottomStop,
+                        1.0,
+                      ],
+                    ).createShader(bounds);
+                  },
+                  child: widget.child,
+                );
+              },
+            );
+          },
+        ),
+      );
+    }
+
     final transparentFade = widget.fadeColor.withValues(alpha: 0.0);
     final midOpaque = widget.fadeColor.withValues(alpha: 0.70);
     final softOpaque = widget.fadeColor.withValues(alpha: 0.25);

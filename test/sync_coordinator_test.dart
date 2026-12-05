@@ -3,6 +3,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lyhvar/database/app_database.dart';
 import 'package:lyhvar/models/account_model.dart';
+import 'package:lyhvar/models/monthly_budget.dart';
 import 'package:lyhvar/models/transaction_item.dart';
 import 'package:lyhvar/services/encryption_service.dart';
 import 'package:lyhvar/services/local_folder_sync_provider.dart';
@@ -261,6 +262,74 @@ void main() {
       // Mac database remains intact and empty
       final macAccounts = await repoMac.loadAccounts();
       expect(macAccounts.isEmpty, isTrue);
+    });
+
+    test('Initial sync against existing snapshot replaces local demo/old records without mixing databases', () async {
+      // 1. Phone uploads its real database to snapshot.enc
+      await repoPhone.addAccount(const AccountModel(name: 'Real Account', currency: 'EUR'));
+      await repoPhone.saveMonth(
+        MonthlyBudget(
+          monthId: '2026-12',
+          title: 'December 2026',
+          openingBalances: const {'Real Account': 1000.0},
+          transfers: const [],
+          transactions: const [],
+        ),
+      );
+      await repoPhone.addTransaction(
+        monthId: '2026-12',
+        transaction: const TransactionItem(
+          id: 'tx-real-1',
+          date: '2026-12-01',
+          category: 'Salary',
+          account: 'Real Account',
+          amount: 500.0,
+        ),
+      );
+      final phoneRes = await syncPhone.performSync(password: syncPassword);
+      expect(phoneRes.status, SyncStateStatus.success);
+
+      // 2. Mac has completely different local/demo data and lastSyncTime == 0
+      await repoMac.addAccount(const AccountModel(name: 'Demo Account', currency: 'USD'));
+      await repoMac.saveMonth(
+        MonthlyBudget(
+          monthId: '2026-01',
+          title: 'January 2026',
+          openingBalances: const {'Demo Account': 9999.0},
+          transfers: const [],
+          transactions: const [],
+        ),
+      );
+      await repoMac.addTransaction(
+        monthId: '2026-01',
+        transaction: const TransactionItem(
+          id: 'tx-demo-1',
+          date: '2026-01-01',
+          category: 'Demo Cat',
+          account: 'Demo Account',
+          amount: -50.0,
+        ),
+      );
+
+      // 3. Wrong password must NOT clear Mac's local database
+      final badRes = await syncMac.performSync(password: 'WrongPassword!');
+      expect(badRes.status, SyncStateStatus.error);
+      expect((await repoMac.loadAccounts()).any((a) => a.name == 'Demo Account'), isTrue);
+
+      // 4. Correct password cleanly replaces local DB with remote snapshot (zero mixing)
+      final macRes = await syncMac.performSync(password: syncPassword);
+      expect(macRes.status, SyncStateStatus.success);
+
+      final macAccounts = await repoMac.loadAccounts();
+      expect(macAccounts.map((a) => a.name).toList(), ['Real Account']);
+      expect(macAccounts.any((a) => a.name == 'Demo Account'), isFalse);
+
+      final demoMonth = await repoMac.loadMonth('2026-01');
+      expect(demoMonth, isNull);
+
+      final realMonth = await repoMac.loadMonth('2026-12');
+      expect(realMonth, isNotNull);
+      expect(realMonth!.transactions.map((t) => t.id).toList(), ['tx-real-1']);
     });
   });
 }

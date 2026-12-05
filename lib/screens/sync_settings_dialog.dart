@@ -221,10 +221,14 @@ class _SyncSettingsDialogState extends State<SyncSettingsDialog> {
             dialogTitle: 'sync_pick_folder'.tr(),
           );
     if (selected != null) {
+      final changedFolder = selected != _localFolderPath;
       setState(() {
         _localFolderPath = selected;
         _syncCompletedSuccessfully = false;
       });
+      if (changedFolder) {
+        await _mergeEngine.setLastSyncTimestamp(0);
+      }
       _coordinator.resetState();
       final ICloudSyncProvider provider = SafSyncService.isContentUri(selected)
           ? SafFolderSyncProvider(treeUri: selected)
@@ -500,15 +504,19 @@ class _SyncSettingsDialogState extends State<SyncSettingsDialog> {
                       ],
                       onChanged: isSyncing
                           ? null
-                          : (val) {
+                          : (val) async {
                               if (val != null) {
+                                final changedProvider = val != _selectedProvider;
                                 setState(() {
                                   _selectedProvider = val;
                                   _syncCompletedSuccessfully = false;
                                 });
+                                if (changedProvider) {
+                                  await _mergeEngine.setLastSyncTimestamp(0);
+                                }
                                 _coordinator.resetState();
-                                _initProvider();
-                                _saveSettings();
+                                await _initProvider();
+                                await _saveSettings();
                               }
                             },
                     ),

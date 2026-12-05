@@ -883,9 +883,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   ),
                 ),
                 icon: const Icon(Icons.storage_rounded, color: Colors.white, size: 20),
-                label: const Text(
-                  'База даних',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
+                label: Text(
+                  'db_section_title'.tr(),
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
                 ),
                 onPressed: () async {
                   final changed = await SettingsDialog.show(context, repository: widget.repository);

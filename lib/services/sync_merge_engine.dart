@@ -150,7 +150,9 @@ class SyncMergeEngine {
   }
 
   /// Merges a remote [SyncDelta] into the local database using Last-Write-Wins (LWW).
-  /// If [isBaseline] is true, remote records take full precedence over local default starter records.
+  /// If [isBaseline] is true, existing local user-data tables are cleared atomically
+  /// inside the transaction before applying the remote snapshot so two distinct
+  /// databases can never mix together.
   Future<SyncMergeResult> mergeDelta(SyncDelta remoteDelta, {bool isBaseline = false}) async {
     int applied = 0;
     int skipped = 0;
@@ -163,6 +165,19 @@ class SyncMergeEngine {
     }
 
     await db.transaction(() async {
+      if (isBaseline) {
+        await db.delete(db.transactions).go();
+        await db.delete(db.transfers).go();
+        await db.delete(db.taxAllowances).go();
+        await db.delete(db.monthOpeningBalances).go();
+        await db.delete(db.months).go();
+        await db.delete(db.subcategories).go();
+        await db.delete(db.categories).go();
+        await db.delete(db.accounts).go();
+        await db.delete(db.businessAssets).go();
+        await db.delete(db.customSvgIcons).go();
+      }
+
       Future<void> mergeTable<Tbl extends Table, Row extends DataClass>({
         required TableInfo<Tbl, Row> table,
         required List<Row> incoming,

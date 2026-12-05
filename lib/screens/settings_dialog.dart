@@ -329,11 +329,9 @@ class _SettingsDialogState extends State<SettingsDialog> {
       if (!mounted) return;
       if (restoreRes['success'] == true) {
         _didChangeData = true;
-        await _checkDatabaseStatus();
-        setState(() {
-          _isLoading = false;
-          _successMessage = 'restore_db_success'.tr(params: {'file': file.name});
-        });
+        if (mounted) {
+          Navigator.pop(context, true);
+        }
       } else {
         setState(() {
           _isLoading = false;
@@ -419,17 +417,16 @@ class _SettingsDialogState extends State<SettingsDialog> {
   }
 
   Future<void> _handleOpenCloudSync() async {
-    final wasEmptyDb = !_isDatabaseActive;
     final synced = await showCloudSyncDialog(
       context,
       repository: widget.repository,
-      autoCloseOnSuccess: wasEmptyDb,
+      autoCloseOnSuccess: true,
       onSyncCompleted: () {
         _didChangeData = true;
         _checkDatabaseStatus();
       },
     );
-    if (wasEmptyDb && synced == true && mounted) {
+    if (synced == true && mounted) {
       Navigator.pop(context, true);
     }
   }

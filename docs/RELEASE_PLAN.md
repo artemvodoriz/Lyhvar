@@ -40,14 +40,14 @@
   - [x] Вирівняти Gradle (`9.3.1` у `android/gradle/wrapper/gradle-wrapper.properties`) під діапазон Flutter і прибрати `--android-skip-build-dependency-validation` у `.github/workflows/build_apk.yml` (перевірити збірку `flutter build apk --release --flavor fdroid` на CI з Android SDK).
   - [x] Видалити застарілий `sqlite3_flutter_libs: ^0.6.0+eol` із `pubspec.yaml` (перевірити на CI/F-Droid, чи потрібно для `sqlite3` перемикати `hooks.user_defines.sqlite3.source: source` із `sqlite3.c` для офлайн-збірки без завантаження prebuilt-бінарників із GitHub).
   - [x] Зафіксовано версію `version: 1.0.0+1` у `pubspec.yaml`.
-- [ ] **Створити метадані Fastlane**
+- [x] **Створити метадані Fastlane**
   - [x] Підготовлено структуру `fastlane/metadata/android/uk/` та `fastlane/metadata/android/en-US/`:
     - [x] `title.txt`
     - [x] `short_description.txt` (до 80 символів)
     - [x] `full_description.txt` (з описом мережевих запитів курсів валют)
     - [x] `changelogs/1.txt`
     - [x] `images/icon.png` (512×512)
-  - [ ] Додати скріншоти в `images/phoneScreenshots/` (після перевірки APK з CI).
+  - [x] Додано скріншоти в `en-US/images/phoneScreenshots/` (`01_home.png` – `08_categories.png`).
 - [ ] **Реліз і подача заявки в F-Droid**
   - Створити git-тег релізу (наприклад, `v1.0.0`).
   - *(Опціонально)* Перевірити збірку через IzzyOnDroid для швидкого фітбеку.

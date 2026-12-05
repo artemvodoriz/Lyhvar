@@ -48,7 +48,7 @@ Complete inventory of user-facing features and technical capabilities currently 
 - **Monthly Expense Breakdown (`_MonthlyExpensePiePainter`)**: Donut/pie chart + sorted category list; tapping a category opens a bottom sheet with its transactions.
 
 ## 7. Multi-Currency & Localization
-- **Multi-Theme / Backdrop Presets (`ThemeService`, `MetalBackground`)**: Live-switchable visual themes in Settings (`wallpaper1.png`, `wallpaper2.png`) persisted across launches and structured for future color token overrides.
+- **Multi-Theme / Backdrop Presets (`ThemeService`, `MetalBackground`)**: Live-switchable visual themes in Settings (`wallpaper1.webp`, `wallpaper2.webp`) persisted across launches and structured for future color token overrides.
 - **Currency Rates (`CurrencyRateService`)**: Supports multiple currencies (`CurrencyCatalog`), selectable main currency, and automatic/manual exchange rate fetching with local caching.
 - **Bilingual UI (`LocalizationService`, `assets/translations.csv`)**: Ukrainian (`uk`) and English (`en`) switching at runtime.
 

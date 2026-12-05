@@ -19,7 +19,7 @@ void main() {
       expect(ThemeService.currentTheme.value.id, 'wallpaper2');
       expect(
         ThemeService.currentTheme.value.wallpaperAsset,
-        'assets/textures/wallpaper2.png',
+        'assets/textures/wallpaper2.webp',
       );
 
       // Re-initialize from SharedPreferences

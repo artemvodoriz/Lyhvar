@@ -79,8 +79,8 @@ flutter:
 
   assets:
     - assets/translations.csv
-    - assets/textures/wallpaper1.png
-    - assets/textures/wallpaper2.png
+    - assets/textures/wallpaper1.webp
+    - assets/textures/wallpaper2.webp
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
@@ -92,5 +92,3 @@ flutter:
     - family: DSEG14
       fonts:
         - asset: assets/fonts/DSEG14Classic-Regular.ttf
-        - asset: assets/fonts/DSEG14Classic-Bold.ttf
-          weight: 700

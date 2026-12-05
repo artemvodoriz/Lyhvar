@@ -28,14 +28,14 @@ class ThemeService {
       id: 'wallpaper1',
       nameKey: 'theme_wallpaper_1',
       shortCode: '1',
-      wallpaperAsset: 'assets/textures/wallpaper1.png',
+      wallpaperAsset: 'assets/textures/wallpaper1.webp',
       deepMetalColor: Color(0xFF171A24),
     ),
     AppThemePreset(
       id: 'wallpaper2',
       nameKey: 'theme_wallpaper_2',
       shortCode: '2',
-      wallpaperAsset: 'assets/textures/wallpaper2.png',
+      wallpaperAsset: 'assets/textures/wallpaper2.webp',
       deepMetalColor: Color(0xFF171A24),
     ),
   ];

@@ -10,7 +10,7 @@ Single Source of Truth for visual tokens, colors, modal dialogs, input fields, c
 | :--- | :--- | :--- |
 | **Primary App Background** | `#0A0F1D` | Deep dark-blue base background |
 | **Lower Metal Panel (Feed / Bottom)** | `#171A24` | `MetalBackground.deepMetal` solid lower surface |
-| **Header Backdrop Presets** | `wallpaper1.png` / `wallpaper2.png` | `ThemeService.currentTheme` upper-zone non-tiled header backdrop |
+| **Header Backdrop Presets** | `wallpaper1.webp` / `wallpaper2.webp` | `ThemeService.currentTheme` upper-zone non-tiled header backdrop |
 | **Upper Metal Panel Illumination** | `#282F3E` → `#202431` | `MetalBackground.topLight` / `displayZone` subtle gradient |
 | **Card / Modal Surface** | `#1E293B` | `Card`, `AlertDialog`, input panels |
 | **Input Field Background** | `#0F172A` | Recessed `TextField` surfaces |

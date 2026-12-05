@@ -6,7 +6,7 @@ import '../services/theme_service.dart';
 /// solid [deepMetal] (#171A24) surface below.
 class MetalBackground extends StatelessWidget {
   /// Default header wallpaper asset.
-  static const String wallpaperAsset = 'assets/textures/wallpaper1.png';
+  static const String wallpaperAsset = 'assets/textures/wallpaper1.webp';
 
   /// Main base anodized aluminum color (#171A24) used below the header zone.
   static const Color deepMetal = Color(0xFF171A24);

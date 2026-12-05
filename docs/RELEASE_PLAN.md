@@ -48,10 +48,9 @@
     - [x] `changelogs/1.txt`
     - [x] `images/icon.png` (512×512)
   - [x] Додано скріншоти в `en-US/images/phoneScreenshots/` (`01_home.png` – `08_categories.png`).
-- [ ] **Реліз і подача заявки в F-Droid**
-  - Створити git-тег релізу (наприклад, `v1.0.0`).
-  - *(Опціонально)* Перевірити збірку через IzzyOnDroid для швидкого фітбеку.
-  - Подати Merge Request до `fdroid/fdroiddata` на GitLab із конфігурацією збірки для `fdroid` flavor.
+- [x] **Реліз і подача заявки в F-Droid**
+  - [x] Створено git-тег релізу `v1.0.0`.
+  - [x] Подано Merge Request до `fdroid/fdroiddata` на GitLab (`fdroid/fdroiddata!60733`, статус `Ready to merge`).
 
 ---
 

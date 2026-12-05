@@ -1,0 +1,170 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:lyhvar/models/account_model.dart';
+import 'package:lyhvar/models/category_model.dart';
+import 'package:lyhvar/models/custom_svg_icon.dart';
+import 'package:lyhvar/models/monthly_budget.dart';
+import 'package:lyhvar/models/transaction_item.dart';
+import 'package:lyhvar/screens/charts_screen.dart';
+import 'package:lyhvar/services/budget_repository_interface.dart';
+import 'package:lyhvar/services/currency_rate_service.dart';
+import 'package:lyhvar/services/localization_service.dart';
+
+class _MultiCurrencyRepo implements IBudgetRepository {
+  @override
+  Future<List<String>> listAvailableMonths() async => ['2026-01', '2026-02'];
+
+  @override
+  Future<List<CategoryModel>> loadCategories() async => [
+        CategoryModel(
+          name: 'Їжа',
+          icon: 'groceries',
+          color: '#EF4444',
+          isIncome: false,
+        ),
+        CategoryModel(
+          name: 'Зарплата',
+          icon: 'briefcase',
+          color: '#10B981',
+          isIncome: true,
+        ),
+      ];
+
+  @override
+  Future<List<CustomSvgIcon>> loadCustomIcons() async => [];
+
+  @override
+  Future<List<AccountModel>> loadAccounts() async => [
+        const AccountModel(name: 'EUR Card', currency: 'EUR'),
+        const AccountModel(name: 'USD Card', currency: 'USD'),
+      ];
+
+  @override
+  Future<MonthlyBudget?> loadMonth(String monthId) async {
+    if (monthId == '2026-01') {
+      return MonthlyBudget(
+        monthId: '2026-01',
+        title: 'Січень 2026',
+        openingBalances: {},
+        transfers: [],
+        transactions: [
+          // 100 EUR income
+          const TransactionItem(
+            date: '2026-01-05',
+            category: 'Зарплата',
+            account: 'EUR Card',
+            amount: 100.0,
+            currency: 'EUR',
+          ),
+          // 50 USD expense (at 1 EUR = 1.05 USD => 50 / 1.05 = 47.62 EUR)
+          const TransactionItem(
+            date: '2026-01-10',
+            category: 'Їжа',
+            subcategory: 'Кафе',
+            account: 'USD Card',
+            amount: -50.0,
+            currency: 'USD',
+          ),
+        ],
+      );
+    } else if (monthId == '2026-02') {
+      return MonthlyBudget(
+        monthId: '2026-02',
+        title: 'Лютий 2026',
+        openingBalances: {},
+        transfers: [],
+        transactions: [
+          // 200 EUR income
+          const TransactionItem(
+            date: '2026-02-05',
+            category: 'Зарплата',
+            account: 'EUR Card',
+            amount: 200.0,
+            currency: 'EUR',
+          ),
+        ],
+      );
+    }
+    return null;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+void main() {
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({
+      'main_currency': 'EUR',
+      'currency_rates_cache': '{"EUR":1.0,"USD":2.0,"UAH":40.0}',
+      'currency_rates_updated_epoch': DateTime.now().millisecondsSinceEpoch,
+    });
+    await LocalizationService.instance.init();
+    await CurrencyRateService.instance.init();
+  });
+
+  testWidgets('ChartsScreen calculates multi-currency annual trends and breakdown', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = _MultiCurrencyRepo();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ChartsScreen(
+          repository: repo,
+          currentMonthId: '2026-01',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // In Jan 2026:
+    // Income: 100 EUR
+    // Expense: 50 USD. With rate USD: 2.0 (1 EUR = 2 USD), 50 USD = 25 EUR.
+    // In Feb 2026:
+    // Income: 200 EUR
+    // Year total income: 100 + 200 = 300 EUR
+    // Year total expense: 25 EUR
+    // Year total net: 300 - 25 = +275.00 €
+    expect(find.text('+275.00 €'), findsOneWidget);
+
+    // Selected month is 2026-01:
+    // Expense structure total for Jan: 25.00 €
+    expect(find.text('25.00 €'), findsWidgets);
+    expect(find.text('Їжа'), findsWidgets);
+
+    // Tap on category 'Їжа' in breakdown list to open transactions bottom sheet
+    final catTile = find.text('Їжа').last;
+    await tester.tap(catTile);
+    await tester.pumpAndSettle();
+
+    // Bottom sheet shows category total converted in EUR (-25.00 €)
+    expect(find.text('-25.00 €'), findsOneWidget);
+
+    // Individual transaction shows original currency (-50.00 $) and converted approximation (≈ 25.00 €)
+    expect(find.text('-50.00 \$'), findsOneWidget);
+    expect(find.text('≈ 25.00 €'), findsOneWidget);
+
+    // Close bottom sheet
+    final closeBtn = find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.byIcon(Icons.close),
+    );
+    await tester.tap(closeBtn);
+    await tester.pumpAndSettle();
+
+    // Switch main currency to USD (1 EUR = 2 USD)
+    // Total income: 300 EUR * 2 = 600 USD
+    // Total expense: 25 EUR * 2 = 50 USD
+    // Total net: 600 - 50 = +550.00 $
+    await CurrencyRateService.instance.setMainCurrency('USD');
+    await tester.pumpAndSettle();
+
+    expect(find.text('+550.00 \$'), findsOneWidget);
+    expect(find.text('50.00 \$'), findsWidgets);
+  });
+}

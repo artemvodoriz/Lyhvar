@@ -75,7 +75,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                hint ?? 'Введіть пароль для наскрізного шифрування файлу.',
+                hint ?? 'enter_password_encrypt'.tr(),
                 style: const TextStyle(color: Colors.white70, fontSize: 13),
               ),
               const SizedBox(height: 16),
@@ -85,7 +85,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
                 autofocus: true,
                 style: const TextStyle(color: Colors.white, fontSize: 14),
                 decoration: InputDecoration(
-                  labelText: 'Пароль шифрування',
+                  labelText: 'encryption_password_label'.tr(),
                   labelStyle: const TextStyle(color: Colors.white70, fontSize: 13),
                   filled: true,
                   fillColor: const Color(0xFF0F172A),
@@ -117,7 +117,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, null),
-              child: const Text('Скасувати', style: TextStyle(color: Colors.white60)),
+              child: Text('cancel'.tr(), style: const TextStyle(color: Colors.white60)),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
@@ -140,9 +140,9 @@ class _SettingsDialogState extends State<SettingsDialog> {
 
   Future<void> _handleExportEncryptedBackup() async {
     final password = await _promptPasswordDialog(
-      title: 'Створити резервну копію',
-      confirmBtnText: 'Експортувати',
-      hint: 'Файл .lyhvar буде зашифровано наскрізним алгоритмом AES-256-GCM. Запамʼятайте цей пароль для відновлення.',
+      title: 'create_backup_title'.tr(),
+      confirmBtnText: 'export_action'.tr(),
+      hint: 'create_backup_desc'.tr(),
     );
 
     if (password == null || password.isEmpty) return;
@@ -160,12 +160,12 @@ class _SettingsDialogState extends State<SettingsDialog> {
         final fileName = res['fileName'] ?? 'lyhvar_backup.lyhvar';
         setState(() {
           _isLoading = false;
-          _successMessage = 'Зашифровану резервну копію успішно створено:\n$fileName';
+          _successMessage = 'backup_created_success'.tr(params: {'file': '$fileName'});
         });
       } else {
         setState(() {
           _isLoading = false;
-          _errorMessage = res['error']?.toString() ?? 'Помилка експорту копії';
+          _errorMessage = res['error']?.toString() ?? 'backup_export_error'.tr();
         });
       }
     } catch (e) {
@@ -185,7 +185,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
     });
 
     final result = await FilePicker.pickFiles(
-      dialogTitle: 'Оберіть зашифровану копію (*.lyhvar)',
+      dialogTitle: 'pick_backup_short_title'.tr(),
       type: FileType.custom,
       allowedExtensions: ['lyhvar'],
     );
@@ -195,15 +195,15 @@ class _SettingsDialogState extends State<SettingsDialog> {
     final bytes = await file.readAsBytes();
 
     if (bytes.isEmpty) {
-      setState(() => _errorMessage = 'Не вдалося прочитати обраний файл копії');
+      setState(() => _errorMessage = 'read_backup_error'.tr());
       return;
     }
 
     if (!mounted) return;
     final password = await _promptPasswordDialog(
-      title: 'Розшифрування копії',
-      confirmBtnText: 'Перевірити копію',
-      hint: 'Введіть пароль, яким було зашифровано цей файл резервної копії.',
+      title: 'decrypt_backup_title'.tr(),
+      confirmBtnText: 'verify_backup_action'.tr(),
+      hint: 'decrypt_backup_desc'.tr(),
     );
 
     if (password == null || password.isEmpty) return;
@@ -218,7 +218,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
 
     if (inspectRes['success'] != true) {
       setState(() {
-        _errorMessage = inspectRes['error']?.toString() ?? 'Невірний пароль або пошкоджений файл резервної копії';
+        _errorMessage = inspectRes['error']?.toString() ?? 'invalid_password_or_corrupt'.tr();
       });
       return;
     }
@@ -232,20 +232,20 @@ class _SettingsDialogState extends State<SettingsDialog> {
     final latest = summary['latestMonth'] as String?;
     final periodStr = earliest != null && latest != null
         ? (earliest == latest ? earliest : '$earliest – $latest')
-        : 'немає періодів';
+        : 'no_periods'.tr();
 
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF1E293B),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.shield_outlined, color: Color(0xFF10B981), size: 22),
-            SizedBox(width: 8),
+            const Icon(Icons.shield_outlined, color: Color(0xFF10B981), size: 22),
+            const SizedBox(width: 8),
             Text(
-              'Відновлення з копії',
-              style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+              'restore_from_backup_title'.tr(),
+              style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
             ),
           ],
         ),
@@ -253,9 +253,9 @@ class _SettingsDialogState extends State<SettingsDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'Файл успішно розшифровано. Зміст резервної копії:',
-              style: TextStyle(color: Colors.white70, fontSize: 13),
+            Text(
+              'backup_decrypted_summary'.tr(),
+              style: const TextStyle(color: Colors.white70, fontSize: 13),
             ),
             const SizedBox(height: 12),
             Container(
@@ -267,9 +267,16 @@ class _SettingsDialogState extends State<SettingsDialog> {
               ),
               child: Column(
                 children: [
-                  _buildSummaryRow('Рахунків:', '$accountsCount'),
-                  _buildSummaryRow('Місяців обліку:', '$monthsCount ($periodStr)'),
-                  _buildSummaryRow('Операцій:', '${txCount + trCount} (транзакцій: $txCount, переказів: $trCount)'),
+                  _buildSummaryRow('accounts_count_label'.tr(), '$accountsCount'),
+                  _buildSummaryRow('months_count_label'.tr(), '$monthsCount ($periodStr)'),
+                  _buildSummaryRow(
+                    'operations_count_label'.tr(),
+                    'operations_count_value'.tr(params: {
+                      'total': '${txCount + trCount}',
+                      'tx': '$txCount',
+                      'tr': '$trCount',
+                    }),
+                  ),
                 ],
               ),
             ),
@@ -281,9 +288,9 @@ class _SettingsDialogState extends State<SettingsDialog> {
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.35)),
               ),
-              child: const Text(
-                'Увага: Усі поточні дані в додатку буде замінено записами з резервної копії. Попередній стан бази буде збережено в резервний архів безпеки.',
-                style: TextStyle(color: Color(0xFFFCA5A5), fontSize: 11.5, height: 1.3),
+              child: Text(
+                'settings_restore_warning'.tr(),
+                style: const TextStyle(color: Color(0xFFFCA5A5), fontSize: 11.5, height: 1.3),
               ),
             ),
           ],
@@ -292,7 +299,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Скасувати', style: TextStyle(color: Colors.white60)),
+            child: Text('cancel'.tr(), style: const TextStyle(color: Colors.white60)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -300,7 +307,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Відновити базу', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: Text('restore_db_action'.tr(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -325,12 +332,12 @@ class _SettingsDialogState extends State<SettingsDialog> {
         await _checkDatabaseStatus();
         setState(() {
           _isLoading = false;
-          _successMessage = 'Базу даних успішно відновлено з резервної копії:\n${file.name}';
+          _successMessage = 'restore_db_success'.tr(params: {'file': file.name});
         });
       } else {
         setState(() {
           _isLoading = false;
-          _errorMessage = restoreRes['error']?.toString() ?? 'Помилка відновлення копії';
+          _errorMessage = restoreRes['error']?.toString() ?? 'restore_error'.tr();
         });
       }
     } catch (e) {
@@ -349,21 +356,21 @@ class _SettingsDialogState extends State<SettingsDialog> {
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF1E293B),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Створити нову базу?', style: TextStyle(color: Colors.white, fontSize: 16)),
-        content: const Text(
-          'Поточна база даних буде збережена в архівну резервну копію. Додаток створить чисту базу даних для нового обліку.\n\nПродовжити?',
-          style: TextStyle(color: Colors.white70, fontSize: 13),
+        title: Text('create_new_db_title'.tr(), style: const TextStyle(color: Colors.white, fontSize: 16)),
+        content: Text(
+          'create_new_db_desc'.tr(),
+          style: const TextStyle(color: Colors.white70, fontSize: 13),
         ),
         actionsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Скасувати', style: TextStyle(color: Colors.white60)),
+            child: Text('cancel'.tr(), style: const TextStyle(color: Colors.white60)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Створити нову', style: TextStyle(color: Colors.white)),
+            child: Text('create_new_action'.tr(), style: const TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -392,13 +399,13 @@ class _SettingsDialogState extends State<SettingsDialog> {
           _isLoading = false;
           _isDatabaseActive = true;
           _successMessage = backupPath != null && backupPath.isNotEmpty
-              ? 'Створено нову чисту базу даних!\n\nАрхівну копію попередньої бази збережено:\n$backupPath'
-              : 'Створено нову чисту базу даних!';
+              ? 'new_db_created_with_backup'.tr(params: {'path': backupPath})
+              : 'new_db_created_short'.tr();
         });
       } else {
         setState(() {
           _isLoading = false;
-          _errorMessage = 'Не вдалося створити нову базу';
+          _errorMessage = 'new_db_create_error'.tr();
         });
       }
     } catch (e) {
@@ -449,10 +456,10 @@ class _SettingsDialogState extends State<SettingsDialog> {
           backgroundColor: const Color(0xFF1E293B),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-          title: const Center(
+          title: Center(
             child: Text(
-              'База даних',
-              style: TextStyle(
+              'db_section_title'.tr(),
+              style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
                 color: Colors.white,
@@ -495,7 +502,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                _isDatabaseActive ? 'База даних активна' : 'База даних відсутня',
+                                _isDatabaseActive ? 'db_active'.tr() : 'db_missing'.tr(),
                                 style: TextStyle(
                                   color: _isDatabaseActive ? const Color(0xFF34D399) : const Color(0xFFFBBF24),
                                   fontSize: 13,
@@ -505,7 +512,10 @@ class _SettingsDialogState extends State<SettingsDialog> {
                               if (_isDatabaseActive) ...[
                                 const SizedBox(height: 2),
                                 Text(
-                                  'Рахунків: $_accountsCount | Періодів: $_monthsCount',
+                                  'db_stats_summary'.tr(params: {
+                                    'accounts': '$_accountsCount',
+                                    'months': '$_monthsCount',
+                                  }),
                                   style: const TextStyle(color: Colors.white70, fontSize: 11),
                                 ),
                               ],
@@ -519,7 +529,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
 
                   // 2. Encrypted Backup Section
                   _buildSectionHeader(
-                    title: 'РЕЗЕРВНА КОПІЯ (AES-256-GCM)',
+                    title: 'backup_section_header'.tr(),
                     icon: Icons.shield_rounded,
                     color: const Color(0xFF38BDF8),
                   ),
@@ -530,8 +540,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
                         child: _buildActionBtn(
                           icon: Icons.lock_outline_rounded,
                           accentColor: const Color(0xFF10B981),
-                          actionText: 'Створити копію',
-                          targetText: 'файл .lyhvar',
+                          actionText: 'create_backup_btn'.tr(),
+                          targetText: 'backup_file_sub'.tr(),
                           onTap: _isLoading ? null : _handleExportEncryptedBackup,
                         ),
                       ),
@@ -540,8 +550,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
                         child: _buildActionBtn(
                           icon: Icons.restore_page_outlined,
                           accentColor: const Color(0xFFA855F7),
-                          actionText: 'Відновити з копії',
-                          targetText: 'файл .lyhvar',
+                          actionText: 'restore_backup_btn'.tr(),
+                          targetText: 'backup_file_sub'.tr(),
                           onTap: _isLoading ? null : _handleRestoreEncryptedBackup,
                         ),
                       ),
@@ -551,7 +561,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
 
                   // 3. Cloud Sync Section
                   _buildSectionHeader(
-                    title: 'ХМАРНА СИНХРОНІЗАЦІЯ',
+                    title: 'cloud_sync_header'.tr(),
                     icon: Icons.cloud_sync_rounded,
                     color: const Color(0xFF38BDF8),
                   ),
@@ -566,27 +576,27 @@ class _SettingsDialogState extends State<SettingsDialog> {
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.35)),
                       ),
-                      child: const Row(
+                      child: Row(
                         children: [
-                          Icon(Icons.sync_rounded, color: Color(0xFF38BDF8), size: 22),
-                          SizedBox(width: 12),
+                          const Icon(Icons.sync_rounded, color: Color(0xFF38BDF8), size: 22),
+                          const SizedBox(width: 12),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Налаштування синхронізації',
-                                  style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
+                                  'sync_settings_btn'.tr(),
+                                  style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
                                 ),
-                                SizedBox(height: 2),
+                                const SizedBox(height: 2),
                                 Text(
-                                  'Синхронізація через локальну папку (E2EE)',
-                                  style: TextStyle(color: Colors.white54, fontSize: 11),
+                                  'sync_local_folder_sub'.tr(),
+                                  style: const TextStyle(color: Colors.white54, fontSize: 11),
                                 ),
                               ],
                             ),
                           ),
-                          Icon(Icons.chevron_right_rounded, color: Colors.white38, size: 20),
+                          const Icon(Icons.chevron_right_rounded, color: Colors.white38, size: 20),
                         ],
                       ),
                     ),
@@ -595,7 +605,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
 
                   // 4. Reset Action
                   _buildSectionHeader(
-                    title: 'СКИДАННЯ',
+                    title: 'reset_section_header'.tr(),
                     icon: Icons.refresh_rounded,
                     color: const Color(0xFFF43F5E),
                   ),
@@ -608,7 +618,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                     icon: const Icon(Icons.delete_sweep_outlined, size: 18),
-                    label: const Text('Очистити та створити нову базу', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
+                    label: Text('reset_create_new_db'.tr(), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
                     onPressed: _isLoading ? null : _handleResetDatabase,
                   ),
 
@@ -665,7 +675,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
                 minimumSize: const Size(120, 42),
               ),
               onPressed: _isLoading ? null : () => Navigator.pop(context, _didChangeData),
-              child: const Text('Закрити', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+              child: Text('close'.tr(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
             ),
           ],
         );

@@ -216,7 +216,7 @@ class _ChartsScreenState extends State<ChartsScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             backgroundColor: const Color(0xFFEF4444),
-            content: Text('Помилка створення місяця: $e'),
+            content: Text('month_create_error'.tr(params: {'error': '$e'})),
           ),
         );
       }

@@ -41,13 +41,13 @@
   - [x] Видалити застарілий `sqlite3_flutter_libs: ^0.6.0+eol` із `pubspec.yaml` (перевірити на CI/F-Droid, чи потрібно для `sqlite3` перемикати `hooks.user_defines.sqlite3.source: source` із `sqlite3.c` для офлайн-збірки без завантаження prebuilt-бінарників із GitHub).
   - [x] Зафіксовано версію `version: 1.0.0+1` у `pubspec.yaml`.
 - [ ] **Створити метадані Fastlane**
-  - Підготувати структуру `fastlane/metadata/android/uk/` та `fastlane/metadata/android/en-US/`:
-    - `title.txt`
-    - `short_description.txt` (до 80 символів)
-    - `full_description.txt` (з описом мережевих запитів курсів валют)
-    - `changelogs/<versionCode>.txt`
-    - `images/icon.png` (512×512)
-    - `images/phoneScreenshots/`
+  - [x] Підготовлено структуру `fastlane/metadata/android/uk/` та `fastlane/metadata/android/en-US/`:
+    - [x] `title.txt`
+    - [x] `short_description.txt` (до 80 символів)
+    - [x] `full_description.txt` (з описом мережевих запитів курсів валют)
+    - [x] `changelogs/1.txt`
+    - [x] `images/icon.png` (512×512)
+  - [ ] Додати скріншоти в `images/phoneScreenshots/` (після перевірки APK з CI).
 - [ ] **Реліз і подача заявки в F-Droid**
   - Створити git-тег релізу (наприклад, `v1.0.0`).
   - *(Опціонально)* Перевірити збірку через IzzyOnDroid для швидкого фітбеку.

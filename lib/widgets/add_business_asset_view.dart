@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../services/localization_service.dart';
 
 /// Form view for adding or editing a Business Asset (AfA / Depreciation).
 /// Visual styling of fields is identical to the Add Account dialog.
@@ -72,9 +73,9 @@ class AddBusinessAssetView extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // Asset Name
-                const Text(
-                  'Назва активу',
-                  style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold),
+                Text(
+                  'asset_name_label'.tr(),
+                  style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 6),
                 TextField(
@@ -83,7 +84,7 @@ class AddBusinessAssetView extends StatelessWidget {
                   style: const TextStyle(color: Colors.white, fontSize: 15),
                   onChanged: (_) => onChanged(),
                   decoration: _buildInputDecoration(
-                    hintText: 'наприклад: Mac Mini M4 Pro, Монітор 4K',
+                    hintText: 'asset_name_hint'.tr(),
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -97,9 +98,9 @@ class AddBusinessAssetView extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Дата придбання',
-                            style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold),
+                          Text(
+                            'purchase_date_label'.tr(),
+                            style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold),
                           ),
                           const SizedBox(height: 6),
                           InkWell(
@@ -127,7 +128,7 @@ class AddBusinessAssetView extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Вартість ($currency)',
+                            '${'cost_label'.tr()} ($currency)',
                             style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold),
                           ),
                           const SizedBox(height: 6),
@@ -155,12 +156,12 @@ class AddBusinessAssetView extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'Строк амортизації (місяців)',
-                      style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold),
+                    Text(
+                      'depreciation_months_label'.tr(),
+                      style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold),
                     ),
                     Text(
-                      '${(int.tryParse(monthsController.text) ?? 36) ~/ 12} роки/років',
+                      '${(int.tryParse(monthsController.text) ?? 36) ~/ 12} ${'years_suffix'.tr()}',
                       style: const TextStyle(color: Colors.white54, fontSize: 12),
                     ),
                   ],
@@ -174,7 +175,7 @@ class AddBusinessAssetView extends StatelessWidget {
                   onChanged: (_) => onChanged(),
                   decoration: _buildInputDecoration(
                     hintText: '36',
-                    suffixText: 'міс',
+                    suffixText: 'months_short'.tr(),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -183,7 +184,7 @@ class AddBusinessAssetView extends StatelessWidget {
                 Row(
                   children: [
                     _buildQuickChip(
-                      label: '12 міс (1 р)',
+                      label: 'chip_12_mo'.tr(),
                       isSelected: monthsController.text == '12',
                       onTap: () {
                         monthsController.text = '12';
@@ -192,7 +193,7 @@ class AddBusinessAssetView extends StatelessWidget {
                     ),
                     const SizedBox(width: 6),
                     _buildQuickChip(
-                      label: '24 міс (2 р)',
+                      label: 'chip_24_mo'.tr(),
                       isSelected: monthsController.text == '24',
                       onTap: () {
                         monthsController.text = '24';
@@ -201,7 +202,7 @@ class AddBusinessAssetView extends StatelessWidget {
                     ),
                     const SizedBox(width: 6),
                     _buildQuickChip(
-                      label: '36 міс (ПК)',
+                      label: 'chip_36_mo'.tr(),
                       isSelected: monthsController.text == '36',
                       onTap: () {
                         monthsController.text = '36';
@@ -210,7 +211,7 @@ class AddBusinessAssetView extends StatelessWidget {
                     ),
                     const SizedBox(width: 6),
                     _buildQuickChip(
-                      label: '60 міс (5 р)',
+                      label: 'chip_60_mo'.tr(),
                       isSelected: monthsController.text == '60',
                       onTap: () {
                         monthsController.text = '60';
@@ -222,9 +223,9 @@ class AddBusinessAssetView extends StatelessWidget {
                 const SizedBox(height: 14),
 
                 // Business allocation percentage
-                const Text(
-                  'Частка використання для бізнесу (%)',
-                  style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold),
+                Text(
+                  'business_usage_percent_label'.tr(),
+                  style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 6),
                 TextField(
@@ -244,7 +245,7 @@ class AddBusinessAssetView extends StatelessWidget {
                 Row(
                   children: [
                     _buildQuickChip(
-                      label: '100% (Повністю бізнес)',
+                      label: 'chip_100_biz'.tr(),
                       isSelected: percentController.text == '100',
                       onTap: () {
                         percentController.text = '100';
@@ -262,7 +263,7 @@ class AddBusinessAssetView extends StatelessWidget {
                     ),
                     const SizedBox(width: 6),
                     _buildQuickChip(
-                      label: '50% (Змішане)',
+                      label: 'chip_50_mixed'.tr(),
                       isSelected: percentController.text == '50',
                       onTap: () {
                         percentController.text = '50';
@@ -274,9 +275,9 @@ class AddBusinessAssetView extends StatelessWidget {
                 const SizedBox(height: 14),
 
                 // Notes
-                const Text(
-                  'Примітки (опціонально)',
-                  style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold),
+                Text(
+                  'notes_optional_label'.tr(),
+                  style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 6),
                 TextField(
@@ -284,7 +285,7 @@ class AddBusinessAssetView extends StatelessWidget {
                   style: const TextStyle(color: Colors.white, fontSize: 15),
                   onChanged: (_) => onChanged(),
                   decoration: _buildInputDecoration(
-                    hintText: 'Серійний номер або номер чека',
+                    hintText: 'asset_notes_hint'.tr(),
                   ),
                 ),
                 const SizedBox(height: 12),

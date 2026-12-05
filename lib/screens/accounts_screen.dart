@@ -449,14 +449,14 @@ class AccountsScreenState extends State<AccountsScreen> with SingleTickerProvide
                             borderRadius: BorderRadius.circular(4),
                             border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.5)),
                           ),
-                          child: const Row(
+                          child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.work_outline, size: 10, color: Color(0xFF38BDF8)),
-                              SizedBox(width: 3),
+                              const Icon(Icons.work_outline, size: 10, color: Color(0xFF38BDF8)),
+                              const SizedBox(width: 3),
                               Text(
-                                'Бізнес',
-                                style: TextStyle(
+                                'business_badge'.tr(),
+                                style: const TextStyle(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.bold,
                                   color: Color(0xFF38BDF8),

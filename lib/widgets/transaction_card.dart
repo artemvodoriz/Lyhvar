@@ -6,6 +6,7 @@ import '../services/business_feature_service.dart';
 import '../services/business_report_service.dart';
 import '../services/currency_catalog.dart';
 import '../services/icon_catalog.dart';
+import '../services/localization_service.dart';
 import 'app_icon.dart';
 
 /// Displays a single transaction item card in the home or account feed.
@@ -239,9 +240,9 @@ class _BusinessBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final badgeColor = isTaxDed ? const Color(0xFFA78BFA) : const Color(0xFF38BDF8);
     final String badgeText = isTaxDed
-        ? 'Відрахування'
+        ? 'deduction_badge'.tr()
         : (isBusinessContext && effectivePct < 100
-            ? '$effectivePct% (з ${absAmount.toStringAsFixed(2)} $currencySymbol)'
+            ? '$effectivePct% (${'of_word'.tr()} ${absAmount.toStringAsFixed(2)} $currencySymbol)'
             : '${businessPercent ?? 100}%');
     final IconData badgeIcon = isTaxDed
         ? Icons.medical_services_outlined

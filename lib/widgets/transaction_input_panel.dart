@@ -197,10 +197,10 @@ class TransactionInputPanel extends StatelessWidget {
         contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
         actionsPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
         actionsAlignment: MainAxisAlignment.center,
-        title: const Center(
+        title: Center(
           child: Text(
-            'Частка для бізнесу (%)',
-            style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+            'business_share_title'.tr(),
+            style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
           ),
         ),
         content: TextField(
@@ -209,7 +209,7 @@ class TransactionInputPanel extends StatelessWidget {
           autofocus: true,
           style: const TextStyle(color: Colors.white, fontSize: 16),
           decoration: AppDialog.inputDecoration(
-            hintText: 'Введіть % (1 - 100)',
+            hintText: 'business_share_hint'.tr(),
             suffixText: '%',
             focusedBorderColor: AppDialog.businessColor,
           ),
@@ -401,7 +401,7 @@ class TransactionInputPanel extends StatelessWidget {
                                           const SizedBox(width: 12),
                                           Expanded(
                                             child: Text(
-                                              'Для бізнесу',
+                                              'for_business'.tr(),
                                               style: TextStyle(
                                                 fontSize: 14.5,
                                                 fontWeight: isBusiness ? FontWeight.w600 : FontWeight.w500,
@@ -494,7 +494,7 @@ class TransactionInputPanel extends StatelessWidget {
                                       const SizedBox(width: 12),
                                       Expanded(
                                         child: Text(
-                                          'Податкове відрахування',
+                                          'tax_deduction'.tr(),
                                           style: TextStyle(
                                             fontSize: 14.5,
                                             fontWeight: isTaxDeduction ? FontWeight.w600 : FontWeight.w500,

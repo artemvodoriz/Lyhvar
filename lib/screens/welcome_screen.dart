@@ -2,6 +2,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/budget_repository_interface.dart';
+import '../services/localization_service.dart';
 import 'sync_dialog_launcher.dart';
 
 /// Onboarding welcome screen shown on fresh app launch or clean unconfigured state.
@@ -53,7 +54,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                hint ?? 'Введіть пароль для розшифрування резервної копії.',
+                hint ?? 'enter_password_decrypt'.tr(),
                 style: const TextStyle(color: Colors.white70, fontSize: 13),
               ),
               const SizedBox(height: 16),
@@ -63,7 +64,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 autofocus: true,
                 style: const TextStyle(color: Colors.white, fontSize: 14),
                 decoration: InputDecoration(
-                  labelText: 'Пароль шифрування',
+                  labelText: 'encryption_password_label'.tr(),
                   labelStyle: const TextStyle(color: Colors.white70, fontSize: 13),
                   filled: true,
                   fillColor: const Color(0xFF0F172A),
@@ -95,7 +96,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, null),
-              child: const Text('Скасувати', style: TextStyle(color: Colors.white60)),
+              child: Text('cancel'.tr(), style: const TextStyle(color: Colors.white60)),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
@@ -132,7 +133,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       } else {
         setState(() {
           _isLoading = false;
-          _errorMessage = 'Не вдалося створити початкову базу даних.';
+          _errorMessage = 'init_db_error'.tr();
         });
       }
     } catch (e) {
@@ -149,7 +150,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     setState(() => _errorMessage = null);
 
     final result = await FilePicker.pickFiles(
-      dialogTitle: 'Оберіть зашифровану резервну копію (*.lyhvar)',
+      dialogTitle: 'pick_backup_title'.tr(),
       type: FileType.custom,
       allowedExtensions: ['lyhvar'],
     );
@@ -159,15 +160,15 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     final bytes = await file.readAsBytes();
 
     if (bytes.isEmpty) {
-      setState(() => _errorMessage = 'Не вдалося прочитати обраний файл копії');
+      setState(() => _errorMessage = 'read_backup_error'.tr());
       return;
     }
 
     if (!mounted) return;
     final password = await _promptPasswordDialog(
-      title: 'Розшифрування копії',
-      confirmBtnText: 'Перевірити копію',
-      hint: 'Введіть пароль, яким було зашифровано цей файл резервної копії.',
+      title: 'decrypt_backup_title'.tr(),
+      confirmBtnText: 'verify_backup_action'.tr(),
+      hint: 'decrypt_backup_desc'.tr(),
     );
 
     if (password == null || password.isEmpty) return;
@@ -182,7 +183,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
     if (inspectRes['success'] != true) {
       setState(() {
-        _errorMessage = inspectRes['error']?.toString() ?? 'Невірний пароль або пошкоджений файл резервної копії';
+        _errorMessage = inspectRes['error']?.toString() ?? 'invalid_password_or_corrupt'.tr();
       });
       return;
     }
@@ -196,20 +197,20 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     final latest = summary['latestMonth'] as String?;
     final periodStr = earliest != null && latest != null
         ? (earliest == latest ? earliest : '$earliest – $latest')
-        : 'немає періодів';
+        : 'no_periods'.tr();
 
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF1E293B),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.shield_outlined, color: Color(0xFF10B981), size: 22),
-            SizedBox(width: 8),
+            const Icon(Icons.shield_outlined, color: Color(0xFF10B981), size: 22),
+            const SizedBox(width: 8),
             Text(
-              'Підтвердження відновлення',
-              style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+              'confirm_restore_title'.tr(),
+              style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
             ),
           ],
         ),
@@ -217,9 +218,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'Файл успішно розшифровано. Зміст резервної копії:',
-              style: TextStyle(color: Colors.white70, fontSize: 13),
+            Text(
+              'backup_decrypted_summary'.tr(),
+              style: const TextStyle(color: Colors.white70, fontSize: 13),
             ),
             const SizedBox(height: 12),
             Container(
@@ -231,9 +232,16 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               ),
               child: Column(
                 children: [
-                  _buildSummaryRow('Рахунків:', '$accountsCount'),
-                  _buildSummaryRow('Місяців обліку:', '$monthsCount ($periodStr)'),
-                  _buildSummaryRow('Операцій:', '${txCount + trCount} (транзакцій: $txCount, переказів: $trCount)'),
+                  _buildSummaryRow('accounts_count_label'.tr(), '$accountsCount'),
+                  _buildSummaryRow('months_count_label'.tr(), '$monthsCount ($periodStr)'),
+                  _buildSummaryRow(
+                    'operations_count_label'.tr(),
+                    'operations_count_value'.tr(params: {
+                      'total': '${txCount + trCount}',
+                      'tx': '$txCount',
+                      'tr': '$trCount',
+                    }),
+                  ),
                 ],
               ),
             ),
@@ -245,9 +253,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.35)),
               ),
-              child: const Text(
-                'База даних додатка буде чисто завантажена з цієї резервної копії.',
-                style: TextStyle(color: Color(0xFF34D399), fontSize: 11.5, height: 1.3),
+              child: Text(
+                'welcome_restore_notice'.tr(),
+                style: const TextStyle(color: Color(0xFF34D399), fontSize: 11.5, height: 1.3),
               ),
             ),
           ],
@@ -256,7 +264,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Скасувати', style: TextStyle(color: Colors.white60)),
+            child: Text('cancel'.tr(), style: const TextStyle(color: Colors.white60)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -264,7 +272,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Відновити базу', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: Text('restore_db_action'.tr(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -289,7 +297,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       } else {
         setState(() {
           _isLoading = false;
-          _errorMessage = restoreRes['error']?.toString() ?? 'Помилка відновлення копії';
+          _errorMessage = restoreRes['error']?.toString() ?? 'restore_error'.tr();
         });
       }
     } catch (e) {
@@ -373,9 +381,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  const Text(
-                    'ЛИХВАР',
-                    style: TextStyle(
+                  Text(
+                    'welcome_title'.tr(),
+                    style: const TextStyle(
                       fontSize: 26,
                       fontWeight: FontWeight.w900,
                       letterSpacing: 3.5,
@@ -384,9 +392,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 6),
-                  const Text(
-                    'Локальний безпечний облік фінансів',
-                    style: TextStyle(
+                  Text(
+                    'welcome_tagline'.tr(),
+                    style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
                       color: Color(0xFF38BDF8),
@@ -395,9 +403,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 14),
-                  const Text(
-                    'Оберіть, як ви бажаєте розпочати роботу з додатком:',
-                    style: TextStyle(
+                  Text(
+                    'welcome_choose_start'.tr(),
+                    style: const TextStyle(
                       fontSize: 13,
                       color: Colors.white70,
                       height: 1.4,
@@ -410,8 +418,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   _buildOptionCard(
                     icon: Icons.add_circle_outline_rounded,
                     accentColor: const Color(0xFF10B981),
-                    title: 'Створити новий бюджет',
-                    description: 'Чистий старт. Нова локальна база даних на цьому пристрої.',
+                    title: 'welcome_new_budget'.tr(),
+                    description: 'welcome_new_budget_desc'.tr(),
                     onTap: _isLoading ? null : _handleCreateNew,
                   ),
                   const SizedBox(height: 14),
@@ -420,8 +428,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   _buildOptionCard(
                     icon: Icons.file_open_outlined,
                     accentColor: const Color(0xFFA855F7),
-                    title: 'Відновити з файлу (.lyhvar)',
-                    description: 'Завантажити зашифровану копію з паролем. Повне відновлення бази.',
+                    title: 'welcome_restore_file'.tr(),
+                    description: 'welcome_restore_file_desc'.tr(),
                     onTap: _isLoading ? null : _handleRestoreFromFile,
                   ),
                   const SizedBox(height: 14),
@@ -430,8 +438,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   _buildOptionCard(
                     icon: Icons.cloud_sync_outlined,
                     accentColor: const Color(0xFF38BDF8),
-                    title: 'Підключити синхронізацію',
-                    description: 'Синхронізація через локальну папку із наскрізним шифруванням.',
+                    title: 'welcome_connect_sync'.tr(),
+                    description: 'welcome_connect_sync_desc'.tr(),
                     onTap: _isLoading ? null : _handleConnectSync,
                   ),
 
@@ -467,14 +475,14 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(color: Colors.white10),
                     ),
-                    child: const Row(
+                    child: Row(
                       children: [
-                        Icon(Icons.lock_rounded, color: Colors.white38, size: 16),
-                        SizedBox(width: 8),
+                        const Icon(Icons.lock_rounded, color: Colors.white38, size: 16),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Усі дані шифруються виключно на ваших пристроях (AES-256-GCM). Нульовий доступ сторонніх осіб.',
-                            style: TextStyle(color: Colors.white38, fontSize: 10.5, height: 1.3),
+                            'welcome_security_note'.tr(),
+                            style: const TextStyle(color: Colors.white38, fontSize: 10.5, height: 1.3),
                           ),
                         ),
                       ],

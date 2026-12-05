@@ -1,0 +1,11 @@
+Lyhvar is a local-first personal and small-business budget tracker featuring a retro VFD-inspired interface. All financial data is stored locally on your device in an SQLite database with zero ads, zero telemetry, and no mandatory cloud accounts.
+
+Key features:
+• Local-first & offline: works completely offline with full ownership of your data.
+• Multi-currency accounting: debit and credit accounts across currencies, cross-currency transfers, and automatic monthly balance carry-over.
+• Business & tax mode: track business allocation percentages, asset depreciation, and tax deductions.
+• End-to-end encrypted backups & sync: AES-256-GCM encrypted .lyhvar backups and device-to-device folder synchronization (e.g. via Syncthing).
+• Analytics & export: monthly and annual charts plus report export to Excel (.xlsx) and Markdown (.md).
+
+Network usage:
+The app only uses HTTPS requests to fetch currency exchange rates when requested. Proprietary Google Play Services are completely excluded from the F-Droid build.

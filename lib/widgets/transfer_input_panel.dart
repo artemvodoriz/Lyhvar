@@ -375,7 +375,9 @@ class TransferInputPanel extends StatelessWidget {
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
-                                      selectedType.isNotEmpty ? selectedType : 'Трансфер коштів',
+                                      (selectedType.isEmpty || selectedType == 'Трансфер коштів')
+                                          ? 'transfer_type_funds'.tr()
+                                          : selectedType,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       textAlign: TextAlign.center,

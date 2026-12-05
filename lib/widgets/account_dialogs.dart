@@ -526,10 +526,10 @@ Future<void> showAddAccountDialogModal({
                             children: [
                               const Icon(Icons.work_outline, size: 18, color: Color(0xFF38BDF8)),
                               const SizedBox(width: 8),
-                              const Expanded(
+                              Expanded(
                                 child: Text(
-                                  'Бізнес-рахунок',
-                                  style: TextStyle(
+                                  'business_account'.tr(),
+                                  style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 13.5,
                                     fontWeight: FontWeight.w500,
@@ -1229,10 +1229,10 @@ required Future<void> Function(AccountModel) onDelete,
                               children: [
                                 const Icon(Icons.work_outline, size: 18, color: Color(0xFF38BDF8)),
                                 const SizedBox(width: 8),
-                                const Expanded(
+                                Expanded(
                                   child: Text(
-                                    'Бізнес-рахунок',
-                                    style: TextStyle(
+                                    'business_account'.tr(),
+                                    style: const TextStyle(
                                       color: Colors.white,
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w500,

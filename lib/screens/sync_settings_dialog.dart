@@ -8,6 +8,7 @@ import '../services/encryption_service.dart';
 import '../services/flavor_config.dart';
 import '../services/google_drive_sync_provider.dart';
 import '../services/local_folder_sync_provider.dart';
+import '../services/localization_service.dart';
 import '../services/mobile_budget_init.dart';
 import '../services/saf_folder_sync_provider.dart';
 import '../services/sqlite_budget_repository.dart';
@@ -147,13 +148,13 @@ class _SyncSettingsDialogState extends State<SyncSettingsDialog> {
         if (SafSyncService.isContentUri(_localFolderPath)) {
           _coordinator.updateProvider(SafFolderSyncProvider(
             treeUri: _localFolderPath!,
-            displayName: 'Власна папка',
+            displayName: 'sync_custom_folder'.tr(),
           ));
         } else {
           final dir = Directory(_localFolderPath!);
           _coordinator.updateProvider(LocalFolderSyncProvider(
             syncDir: dir,
-            displayName: 'Власна папка',
+            displayName: 'sync_custom_folder'.tr(),
             onEnsurePermission: MobileBudgetInit.ensureStoragePermission,
           ));
         }
@@ -206,7 +207,7 @@ class _SyncSettingsDialogState extends State<SyncSettingsDialog> {
       final hasSafPerm = await SafSyncService.hasPersistedPermission(path);
       if (hasSafPerm) return true;
       if (mounted) {
-        _coordinator.setError('Доступ до папки втрачено. Натисніть «Змінити», щоб обрати папку знову.');
+        _coordinator.setError('sync_folder_perm_lost'.tr());
       }
       return false;
     }
@@ -217,7 +218,7 @@ class _SyncSettingsDialogState extends State<SyncSettingsDialog> {
     final selected = Platform.isAndroid
         ? await SafSyncService.pickTreeUri()
         : await FilePicker.getDirectoryPath(
-            dialogTitle: 'Оберіть папку для синхронізації',
+            dialogTitle: 'sync_pick_folder'.tr(),
           );
     if (selected != null) {
       setState(() {
@@ -239,8 +240,8 @@ class _SyncSettingsDialogState extends State<SyncSettingsDialog> {
   Future<void> _handlePerformSync() async {
     if (_selectedProvider == 'none') {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Оберіть спосіб синхронізації у списку вище'),
+        SnackBar(
+          content: Text('sync_pick_provider_err'.tr()),
           backgroundColor: Colors.amber,
         ),
       );
@@ -249,13 +250,13 @@ class _SyncSettingsDialogState extends State<SyncSettingsDialog> {
 
     final password = _passwordController.text.trim();
     if (password.isEmpty) {
-      _coordinator.setError('Введіть пароль шифрування для синхронізації');
+      _coordinator.setError('sync_enter_pwd_err'.tr());
       return;
     }
 
     if (_selectedProvider == 'local_folder') {
       if (_localFolderPath == null || _localFolderPath!.isEmpty) {
-        _coordinator.setError('Оберіть папку для синхронізації');
+        _coordinator.setError('sync_pick_folder'.tr());
         return;
       }
       final ok = await _ensureAndroidStoragePermission(_localFolderPath!);
@@ -273,20 +274,20 @@ class _SyncSettingsDialogState extends State<SyncSettingsDialog> {
           builder: (ctx) => AlertDialog(
             backgroundColor: const Color(0xFF1E293B),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            title: const Text('Сховище порожнє', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
-            content: const Text(
-              'У вибраному сховищі не знайдено наявних даних бюджету.\n\nСтворити тут новий бюджет і розпочати синхронізацію?',
-              style: TextStyle(color: Colors.white70, fontSize: 13),
+            title: Text('sync_empty_storage_title'.tr(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
+            content: Text(
+              'sync_empty_storage_desc'.tr(),
+              style: const TextStyle(color: Colors.white70, fontSize: 13),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Змінити папку / акаунт', style: TextStyle(color: Colors.white60)),
+                child: Text('sync_change_folder_btn'.tr(), style: const TextStyle(color: Colors.white60)),
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0284C7)),
                 onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Створити новий', style: TextStyle(color: Colors.white)),
+                child: Text('sync_create_new_btn'.tr(), style: const TextStyle(color: Colors.white)),
               ),
             ],
           ),
@@ -334,9 +335,9 @@ class _SyncSettingsDialogState extends State<SyncSettingsDialog> {
           strokeWidth: 2,
         ),
       );
-      textWidget = const Text(
-        'Виконується синхронізація даних...\nЗачекайте, будь ласка.',
-        style: TextStyle(color: Color(0xFF38BDF8), fontSize: 11, height: 1.3),
+      textWidget = Text(
+        'sync_in_progress'.tr(),
+        style: const TextStyle(color: Color(0xFF38BDF8), fontSize: 11, height: 1.3),
       );
     } else if (state.errorMessage != null) {
       bgColor = Colors.redAccent.withValues(alpha: 0.12);
@@ -350,7 +351,9 @@ class _SyncSettingsDialogState extends State<SyncSettingsDialog> {
             state.errorMessage!,
             style: const TextStyle(color: Colors.redAccent, fontSize: 11, height: 1.3),
           ),
-          if (Platform.isAndroid && state.errorMessage!.contains('налаштуваннях Android')) ...[
+          if (Platform.isAndroid &&
+              (state.errorMessage!.contains('налаштуваннях Android') ||
+                  state.errorMessage!.contains('Android settings'))) ...[
             const SizedBox(height: 6),
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
@@ -360,9 +363,9 @@ class _SyncSettingsDialogState extends State<SyncSettingsDialog> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
               ),
               icon: const Icon(Icons.settings_outlined, size: 13, color: Color(0xFF38BDF8)),
-              label: const Text(
-                'Відкрити налаштування дозволів',
-                style: TextStyle(fontSize: 10, color: Color(0xFF38BDF8)),
+              label: Text(
+                'sync_open_perm_settings'.tr(),
+                style: const TextStyle(fontSize: 10, color: Color(0xFF38BDF8)),
               ),
               onPressed: () => openAppSettings(),
             ),
@@ -374,22 +377,26 @@ class _SyncSettingsDialogState extends State<SyncSettingsDialog> {
       borderColor = const Color(0xFF10B981).withValues(alpha: 0.35);
       iconWidget = const Icon(Icons.check_circle_outline_rounded, color: Color(0xFF34D399), size: 18);
       textWidget = Text(
-        'Синхронізація успішна!\nЗастосовано: ${state.changesApplied}, Завантажено: ${state.changesUploaded}',
+        'sync_success_msg'.tr(params: {
+          'applied': '${state.changesApplied}',
+          'uploaded': '${state.changesUploaded}',
+        }),
         style: const TextStyle(color: Color(0xFF34D399), fontSize: 11, height: 1.3),
       );
     } else {
       bgColor = const Color(0xFF0F172A);
       borderColor = Colors.white12;
       iconWidget = const Icon(Icons.shield_outlined, color: Color(0xFF38BDF8), size: 18);
-      textWidget = const Text(
-        'Дані захищено наскрізним шифруванням AES-256-GCM. Тільки пристрої з цим паролем можуть прочитати інформацію.',
-        style: TextStyle(color: Colors.white54, fontSize: 11, height: 1.3),
+      textWidget = Text(
+        'sync_e2ee_note'.tr(),
+        style: const TextStyle(color: Colors.white54, fontSize: 11, height: 1.3),
       );
     }
 
     final hasAndroidButton = Platform.isAndroid &&
         state.errorMessage != null &&
-        state.errorMessage!.contains('налаштуваннях Android');
+        (state.errorMessage!.contains('налаштуваннях Android') ||
+            state.errorMessage!.contains('Android settings'));
 
     return Container(
       height: hasAndroidButton ? null : 78,
@@ -425,10 +432,10 @@ class _SyncSettingsDialogState extends State<SyncSettingsDialog> {
       backgroundColor: const Color(0xFF1E293B),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-      title: const Center(
+      title: Center(
         child: Text(
-          'Синхронізація',
-          style: TextStyle(
+          'sync_title'.tr(),
+          style: const TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.bold,
             color: Colors.white,
@@ -459,7 +466,7 @@ class _SyncSettingsDialogState extends State<SyncSettingsDialog> {
                       style: const TextStyle(color: Colors.white, fontSize: 13.5),
                       icon: const Icon(Icons.arrow_drop_down, color: Colors.white70),
                       decoration: InputDecoration(
-                        labelText: 'Синхронізація',
+                        labelText: 'sync_title'.tr(),
                         labelStyle: const TextStyle(color: Colors.white70, fontSize: 13),
                         filled: true,
                         fillColor: const Color(0xFF0F172A),
@@ -481,14 +488,14 @@ class _SyncSettingsDialogState extends State<SyncSettingsDialog> {
                         ),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                       ),
-                      items: const [
+                      items: [
                         DropdownMenuItem(
                           value: 'none',
-                          child: Text('Вимкнено', style: TextStyle(color: Colors.white70, fontSize: 13)),
+                          child: Text('sync_disabled'.tr(), style: const TextStyle(color: Colors.white70, fontSize: 13)),
                         ),
                         DropdownMenuItem(
                           value: 'local_folder',
-                          child: Text('Власна папка', style: TextStyle(color: Colors.white, fontSize: 13)),
+                          child: Text('sync_custom_folder'.tr(), style: const TextStyle(color: Colors.white, fontSize: 13)),
                         ),
                       ],
                       onChanged: isSyncing
@@ -516,14 +523,14 @@ class _SyncSettingsDialogState extends State<SyncSettingsDialog> {
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: Colors.white12),
                         ),
-                        child: const Row(
+                        child: Row(
                           children: [
-                            Icon(Icons.cloud_off_rounded, color: Colors.white38, size: 20),
-                            SizedBox(width: 10),
+                            const Icon(Icons.cloud_off_rounded, color: Colors.white38, size: 20),
+                            const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                'Вимкнено. Оберіть власну папку для синхронізації між пристроями.',
-                                style: TextStyle(color: Colors.white54, fontSize: 11, height: 1.3),
+                                'sync_disabled_hint'.tr(),
+                                style: const TextStyle(color: Colors.white54, fontSize: 11, height: 1.3),
                               ),
                             ),
                           ],
@@ -546,15 +553,15 @@ class _SyncSettingsDialogState extends State<SyncSettingsDialog> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
-                                    'Папка синхронізації:',
-                                    style: TextStyle(color: Colors.white54, fontSize: 10),
+                                  Text(
+                                    'sync_folder_label'.tr(),
+                                    style: const TextStyle(color: Colors.white54, fontSize: 10),
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
                                     _localFolderPath != null && _localFolderPath!.isNotEmpty
                                         ? SafSyncService.formatDisplayPath(_localFolderPath!)
-                                        : 'sync/ (за замовчуванням)',
+                                        : 'sync_default_folder'.tr(),
                                     style: const TextStyle(
                                       color: Colors.white,
                                       fontSize: 12,
@@ -576,7 +583,7 @@ class _SyncSettingsDialogState extends State<SyncSettingsDialog> {
                               ),
                               icon: const Icon(Icons.folder_open_rounded, size: 14),
                               label: Text(
-                                _localFolderPath != null && _localFolderPath!.isNotEmpty ? 'Змінити' : 'Обрати',
+                                _localFolderPath != null && _localFolderPath!.isNotEmpty ? 'sync_change_btn'.tr() : 'sync_choose_btn'.tr(),
                                 style: const TextStyle(fontSize: 11),
                               ),
                               onPressed: isSyncing ? null : _handlePickLocalFolder,
@@ -603,14 +610,14 @@ class _SyncSettingsDialogState extends State<SyncSettingsDialog> {
                                   const SizedBox(width: 6),
                                   Expanded(
                                     child: Text(
-                                      _googleEmail ?? 'Google Drive підключено',
+                                      _googleEmail ?? 'sync_gdrive_connected'.tr(),
                                       style: const TextStyle(color: Color(0xFF34D399), fontSize: 12),
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
                                   TextButton(
                                     onPressed: isSyncing ? null : _handleGoogleSignOut,
-                                    child: const Text('Вийти', style: TextStyle(color: Colors.redAccent, fontSize: 12)),
+                                    child: Text('sync_sign_out'.tr(), style: const TextStyle(color: Colors.redAccent, fontSize: 12)),
                                   ),
                                 ],
                               )
@@ -624,7 +631,7 @@ class _SyncSettingsDialogState extends State<SyncSettingsDialog> {
                                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                                   ),
                                   icon: const Icon(Icons.login_rounded, size: 16),
-                                  label: const Text('Увійти через Google', style: TextStyle(fontSize: 12)),
+                                  label: Text('sync_sign_in_google'.tr(), style: const TextStyle(fontSize: 12)),
                                   onPressed: isSyncing ? null : _handleGoogleSignIn,
                                 ),
                               ),
@@ -640,14 +647,14 @@ class _SyncSettingsDialogState extends State<SyncSettingsDialog> {
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: Colors.white12),
                         ),
-                        child: const Row(
+                        child: Row(
                           children: [
-                            Icon(Icons.apple_rounded, color: Colors.white70, size: 20),
-                            SizedBox(width: 10),
+                            const Icon(Icons.apple_rounded, color: Colors.white70, size: 20),
+                            const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                'Синхронізація автоматично керується контейнером iCloud на пристроях Apple.',
-                                style: TextStyle(color: Colors.white70, fontSize: 11, height: 1.3),
+                                'sync_icloud_note'.tr(),
+                                style: const TextStyle(color: Colors.white70, fontSize: 11, height: 1.3),
                               ),
                             ),
                           ],
@@ -664,9 +671,9 @@ class _SyncSettingsDialogState extends State<SyncSettingsDialog> {
                       style: const TextStyle(color: Colors.white, fontSize: 13.5),
                       onChanged: (_) => _saveSettings(),
                       decoration: InputDecoration(
-                        labelText: 'Майстер-пароль шифрування',
+                        labelText: 'sync_master_pwd_label'.tr(),
                         labelStyle: const TextStyle(color: Colors.white70, fontSize: 13),
-                        hintText: 'Введіть пароль для E2EE',
+                        hintText: 'sync_master_pwd_hint'.tr(),
                         hintStyle: const TextStyle(color: Colors.white38, fontSize: 13),
                         filled: true,
                         fillColor: const Color(0xFF0F172A),
@@ -721,7 +728,7 @@ class _SyncSettingsDialogState extends State<SyncSettingsDialog> {
             fixedSize: const Size(120, 42),
           ),
           onPressed: isSyncing ? null : () => Navigator.pop(context, true),
-          child: const Text('Закрити', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          child: Text('close'.tr(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
         ),
         const SizedBox(width: 12),
         ElevatedButton(
@@ -741,9 +748,9 @@ class _SyncSettingsDialogState extends State<SyncSettingsDialog> {
                   height: 18,
                   child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                 )
-              : const Text(
-                  'Синхронізувати',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+              : Text(
+                  'sync_now_btn'.tr(),
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
                   maxLines: 1,
                   softWrap: false,
                 ),

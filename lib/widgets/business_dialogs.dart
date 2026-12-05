@@ -32,7 +32,7 @@ Future<void> showTaxAllowanceDialog({
   final isEditing = initialItem != null;
   final titleController = TextEditingController(text: initialItem?.title ?? '');
   String selectedUnitType = initialItem?.unitType ?? 'days';
-  String unitLabel = initialItem?.unitLabel ?? 'дні';
+  String unitLabel = initialItem?.unitLabel ?? 'unit_days_short'.tr();
   final isInitialFlat = selectedUnitType == 'flat';
   final quantityController = TextEditingController(
     text: isInitialFlat
@@ -84,7 +84,7 @@ Future<void> showTaxAllowanceDialog({
           actionsAlignment: MainAxisAlignment.center,
           title: Center(
             child: Text(
-              isEditing ? 'Редагувати норму' : 'Нова норма',
+              isEditing ? 'edit_allowance'.tr() : 'add_allowance'.tr(),
               style: const TextStyle(
                 color: Colors.white,
                 fontWeight: FontWeight.bold,
@@ -136,9 +136,9 @@ Future<void> showTaxAllowanceDialog({
                             style: const TextStyle(color: Colors.white, fontSize: 13.5),
                             icon: const Icon(Icons.arrow_drop_down, color: Colors.white70),
                             decoration: InputDecoration(
-                              labelText: 'Одиниця виміру',
+                              labelText: 'unit_type_label'.tr(),
                               labelStyle: const TextStyle(color: Colors.white70, fontSize: 13),
-                              hintText: 'Одиниця виміру',
+                              hintText: 'unit_type_label'.tr(),
                               hintStyle: const TextStyle(color: Colors.white38, fontSize: 13),
                               filled: true,
                               fillColor: fieldFillColor,
@@ -156,22 +156,22 @@ Future<void> showTaxAllowanceDialog({
                               ),
                               contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
                             ),
-                            items: const [
+                            items: [
                               DropdownMenuItem<String>(
                                 value: 'days',
-                                child: Text('Дні', style: TextStyle(color: Colors.white, fontSize: 13)),
+                                child: Text('unit_days'.tr(), style: const TextStyle(color: Colors.white, fontSize: 13)),
                               ),
                               DropdownMenuItem<String>(
                                 value: 'distance',
-                                child: Text('Кілометри', style: TextStyle(color: Colors.white, fontSize: 13)),
+                                child: Text('unit_distance'.tr(), style: const TextStyle(color: Colors.white, fontSize: 13)),
                               ),
                               DropdownMenuItem<String>(
                                 value: 'hours',
-                                child: Text('Години', style: TextStyle(color: Colors.white, fontSize: 13)),
+                                child: Text('unit_hours'.tr(), style: const TextStyle(color: Colors.white, fontSize: 13)),
                               ),
                               DropdownMenuItem<String>(
                                 value: 'flat',
-                                child: Text('Фіксовано', style: TextStyle(color: Colors.white, fontSize: 13)),
+                                child: Text('unit_flat'.tr(), style: const TextStyle(color: Colors.white, fontSize: 13)),
                               ),
                             ],
                             onChanged: (val) {
@@ -179,22 +179,22 @@ Future<void> showTaxAllowanceDialog({
                                 setDialogState(() {
                                   selectedUnitType = val;
                                   if (val == 'days') {
-                                    unitLabel = 'дні';
+                                    unitLabel = 'unit_days_short'.tr();
                                     if (quantityController.text.isEmpty) quantityController.text = '18';
                                     if (rateController.text.trim().isEmpty || rateController.text == '0.00') {
                                       rateController.text = '6.00';
                                     }
                                   } else if (val == 'distance') {
-                                    unitLabel = 'км';
+                                    unitLabel = 'unit_km_short'.tr();
                                     if (quantityController.text.isEmpty) quantityController.text = '100';
                                     if (rateController.text.trim().isEmpty || rateController.text == '6.00') {
                                       rateController.text = '0.30';
                                     }
                                   } else if (val == 'hours') {
-                                    unitLabel = 'год';
+                                    unitLabel = 'unit_hours_short'.tr();
                                     if (quantityController.text.isEmpty) quantityController.text = '10';
                                   } else if (val == 'flat') {
-                                    unitLabel = 'фікс';
+                                    unitLabel = 'unit_flat_short'.tr();
                                     quantityController.text = '';
                                   }
                                 });
@@ -223,7 +223,7 @@ Future<void> showTaxAllowanceDialog({
                       }
                     },
                     decoration: InputDecoration(
-                      hintText: 'Назва норми',
+                      hintText: 'allowance_name_hint'.tr(),
                       hintStyle: const TextStyle(color: Colors.white38, fontSize: 13.5),
                       filled: true,
                       fillColor: fieldFillColor,
@@ -261,7 +261,7 @@ Future<void> showTaxAllowanceDialog({
                                 fontSize: 13.5,
                               ),
                               decoration: InputDecoration(
-                                hintText: !isFlat ? 'Кількість' : '—',
+                                hintText: !isFlat ? 'quantity_label'.tr() : '—',
                                 hintStyle: const TextStyle(color: Colors.white38, fontSize: 13.5),
                                 suffixText: !isFlat ? unitLabel : null,
                                 suffixStyle: const TextStyle(color: Colors.white54, fontSize: 12),
@@ -298,7 +298,7 @@ Future<void> showTaxAllowanceDialog({
                               ],
                               style: const TextStyle(color: Colors.white, fontSize: 13.5),
                               decoration: InputDecoration(
-                                hintText: isFlat ? 'Сума' : 'Ставка',
+                                hintText: isFlat ? 'amount_label'.tr() : 'rate_label'.tr(),
                                 hintStyle: const TextStyle(color: Colors.white38, fontSize: 13.5),
                                 suffixText: CurrencyCatalog.getSymbol(selectedCurrency),
                                 suffixStyle: const TextStyle(color: Colors.white54, fontSize: 12),
@@ -330,9 +330,9 @@ Future<void> showTaxAllowanceDialog({
                           style: const TextStyle(color: Colors.white, fontSize: 13.5),
                           icon: const Icon(Icons.arrow_drop_down, color: Colors.white70),
                           decoration: InputDecoration(
-                            labelText: 'Валюта',
+                            labelText: 'currency_label'.tr(),
                             labelStyle: const TextStyle(color: Colors.white70, fontSize: 13),
-                            hintText: 'Валюта',
+                            hintText: 'currency_label'.tr(),
                             hintStyle: const TextStyle(color: Colors.white38, fontSize: 13),
                             filled: true,
                             fillColor: fieldFillColor,
@@ -376,7 +376,7 @@ Future<void> showTaxAllowanceDialog({
                     controller: notesController,
                     style: const TextStyle(color: Colors.white, fontSize: 13.5),
                     decoration: InputDecoration(
-                      hintText: 'Примітки',
+                      hintText: 'notes_label'.tr(),
                       hintStyle: const TextStyle(color: Colors.white38, fontSize: 13.5),
                       filled: true,
                       fillColor: fieldFillColor,
@@ -410,9 +410,9 @@ Future<void> showTaxAllowanceDialog({
                     context: context,
                     builder: (delCtx) => AlertDialog(
                       backgroundColor: const Color(0xFF1E293B),
-                      title: const Text('Видалити норму?', style: TextStyle(color: Colors.white)),
+                      title: Text('delete_allowance_confirm'.tr(), style: const TextStyle(color: Colors.white)),
                       content: Text(
-                        'Ви дійсно бажаєте видалити норму "${initialItem.title}"?',
+                        'delete_allowance_body'.tr(params: {'name': initialItem.title}),
                         style: const TextStyle(color: Colors.white70),
                       ),
                       actions: [
@@ -592,7 +592,7 @@ Future<void> showBusinessAssetDialog({
           actionsAlignment: MainAxisAlignment.center,
           title: Center(
             child: Text(
-              isEditing ? 'Редагувати актив' : 'Новий актив',
+              isEditing ? 'dialog_edit_asset'.tr() : 'dialog_new_asset'.tr(),
               style: const TextStyle(
                 color: Colors.white,
                 fontWeight: FontWeight.bold,
@@ -764,7 +764,7 @@ Future<void> showBusinessAssetDialog({
                             }
                           },
                           decoration: InputDecoration(
-                            hintText: 'Назва активу',
+                            hintText: 'asset_name_label'.tr(),
                             hintStyle: const TextStyle(color: Colors.white38, fontSize: 13.5),
                             filled: true,
                             fillColor: fieldFillColor,
@@ -795,7 +795,7 @@ Future<void> showBusinessAssetDialog({
                           ],
                           style: const TextStyle(color: Colors.white, fontSize: 13.5),
                           decoration: InputDecoration(
-                            hintText: 'Вартість',
+                            hintText: 'cost_label'.tr(),
                             hintStyle: const TextStyle(color: Colors.white38, fontSize: 13.5),
                             suffixText: CurrencyCatalog.getSymbol(selectedCurrency),
                             suffixStyle: const TextStyle(color: Colors.white54, fontSize: 13),
@@ -832,9 +832,9 @@ Future<void> showBusinessAssetDialog({
                           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                           style: const TextStyle(color: Colors.white, fontSize: 13.5),
                           decoration: InputDecoration(
-                            hintText: 'Строк (міс)',
+                            hintText: 'term_months_short'.tr(),
                             hintStyle: const TextStyle(color: Colors.white38, fontSize: 13.5),
-                            suffixText: 'міс',
+                            suffixText: 'months_short'.tr(),
                             suffixStyle: const TextStyle(color: Colors.white54, fontSize: 13),
                             filled: true,
                             fillColor: fieldFillColor,
@@ -863,7 +863,7 @@ Future<void> showBusinessAssetDialog({
                           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                           style: const TextStyle(color: Colors.white, fontSize: 13.5),
                           decoration: InputDecoration(
-                            hintText: 'Частка бізнесу (%)',
+                            hintText: 'asset_business_share_hint'.tr(),
                             hintStyle: const TextStyle(color: Colors.white38, fontSize: 13.5),
                             suffixText: '%',
                             suffixStyle: const TextStyle(color: Colors.white54, fontSize: 13),
@@ -894,7 +894,7 @@ Future<void> showBusinessAssetDialog({
                     controller: notesController,
                     style: const TextStyle(color: Colors.white, fontSize: 13.5),
                     decoration: InputDecoration(
-                      hintText: 'Примітки',
+                      hintText: 'notes_label'.tr(),
                       hintStyle: const TextStyle(color: Colors.white38, fontSize: 13.5),
                       filled: true,
                       fillColor: fieldFillColor,
@@ -928,9 +928,9 @@ Future<void> showBusinessAssetDialog({
                     context: context,
                     builder: (delCtx) => AlertDialog(
                       backgroundColor: const Color(0xFF1E293B),
-                      title: const Text('Видалити актив?', style: TextStyle(color: Colors.white)),
+                      title: Text('delete_asset_confirm'.tr(), style: const TextStyle(color: Colors.white)),
                       content: Text(
-                        'Ви дійсно бажаєте видалити актив "${initialAsset.name}"?',
+                        'delete_asset_body'.tr(params: {'name': initialAsset.name}),
                         style: const TextStyle(color: Colors.white70),
                       ),
                       actions: [

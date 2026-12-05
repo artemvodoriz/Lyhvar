@@ -70,30 +70,30 @@ class _BusinessHubViewState extends State<BusinessHubView> with SingleTickerProv
   late final ScrollController _assetScrollController;
   late final ScrollController _annualScrollController;
 
-  static const List<FolderTabItem> _businessTabs = [
+  List<FolderTabItem> get _businessTabs => [
     FolderTabItem(
       key: 'biz_all',
       icon: Icons.format_list_bulleted_rounded,
-      color: Color(0x40FFFFFF),
-      tooltip: 'Всі транзакції',
+      color: const Color(0x40FFFFFF),
+      tooltip: 'all_transactions_tab'.tr(),
     ),
     FolderTabItem(
       key: 'biz_allowances',
       icon: Icons.home_work_outlined,
-      color: Color(0xFF38BDF8),
-      tooltip: 'Норми',
+      color: const Color(0xFF38BDF8),
+      tooltip: 'allowances_tab'.tr(),
     ),
     FolderTabItem(
       key: 'biz_assets',
       icon: Icons.precision_manufacturing_outlined,
-      color: Color(0xFFF59E0B),
-      tooltip: 'Активи (AfA)',
+      color: const Color(0xFFF59E0B),
+      tooltip: 'assets_afa_tab'.tr(),
     ),
     FolderTabItem(
       key: 'biz_annual',
       icon: Icons.medical_services_outlined,
-      color: Color(0xFFA78BFA),
-      tooltip: 'Податкові відрахування',
+      color: const Color(0xFFA78BFA),
+      tooltip: 'tax_deductions_tab'.tr(),
     ),
   ];
 
@@ -188,7 +188,7 @@ class _BusinessHubViewState extends State<BusinessHubView> with SingleTickerProv
             onPressed: () => Navigator.pop(ctx, false),
           ),
           AppDialog.primaryButton(
-            text: 'Видалити',
+            text: 'delete'.tr(),
             backgroundColor: AppDialog.dangerColor,
             onPressed: () => Navigator.pop(ctx, true),
           ),
@@ -225,7 +225,7 @@ class _BusinessHubViewState extends State<BusinessHubView> with SingleTickerProv
             onPressed: () => Navigator.pop(ctx, false),
           ),
           AppDialog.primaryButton(
-            text: 'Видалити',
+            text: 'delete'.tr(),
             backgroundColor: AppDialog.dangerColor,
             onPressed: () => Navigator.pop(ctx, true),
           ),
@@ -323,10 +323,10 @@ class _BusinessHubViewState extends State<BusinessHubView> with SingleTickerProv
   Widget _buildTransactionsTab() {
     final txs = _businessTransactions;
     if (txs.isEmpty) {
-      return const Center(
+      return Center(
         child: Text(
-          'Немає бізнес-транзакцій за цей місяць.',
-          style: TextStyle(color: Colors.white54, fontSize: 14),
+          'no_business_tx_month'.tr(),
+          style: const TextStyle(color: Colors.white54, fontSize: 14),
         ),
       );
     }
@@ -532,9 +532,9 @@ class _BusinessHubViewState extends State<BusinessHubView> with SingleTickerProv
                   const SizedBox(width: 3.5),
                   Text(
                     isTaxDed
-                        ? 'Відрахування'
+                        ? 'deduction_badge'.tr()
                         : (effectivePct < 100
-                            ? '$effectivePct% (з ${tx.amount.abs().toStringAsFixed(2)} $curr)'
+                            ? '$effectivePct% (${'of_word'.tr()} ${tx.amount.abs().toStringAsFixed(2)} $curr)'
                             : '$effectivePct%'),
                     style: TextStyle(
                       fontSize: 10,
@@ -554,10 +554,10 @@ class _BusinessHubViewState extends State<BusinessHubView> with SingleTickerProv
   Widget _buildAllowancesTab() {
     final allowances = widget.budget?.taxAllowances ?? [];
     if (allowances.isEmpty) {
-      return const Center(
+      return Center(
         child: Text(
-          'Немає норм за цей місяць.',
-          style: TextStyle(color: Colors.white54, fontSize: 14),
+          'no_allowances_month'.tr(),
+          style: const TextStyle(color: Colors.white54, fontSize: 14),
         ),
       );
     }
@@ -627,7 +627,7 @@ class _BusinessHubViewState extends State<BusinessHubView> with SingleTickerProv
                       children: [
                         Text(
                           item.unitType == 'flat'
-                              ? 'Фіксована норма'
+                              ? 'fixed_allowance'.tr()
                               : '${item.quantity % 1 == 0 ? item.quantity.toInt() : item.quantity} ${item.unitLabel} × ${item.ratePerUnit.toStringAsFixed(2)} $currencySymbol',
                           style: const TextStyle(color: Colors.white54, fontSize: 12),
                         ),
@@ -663,10 +663,10 @@ class _BusinessHubViewState extends State<BusinessHubView> with SingleTickerProv
 
   Widget _buildAssetsTab() {
     if (widget.assets.isEmpty) {
-      return const Center(
+      return Center(
         child: Text(
-          'Немає доданих активів.',
-          style: TextStyle(color: Colors.white54, fontSize: 14),
+          'no_assets_added'.tr(),
+          style: const TextStyle(color: Colors.white54, fontSize: 14),
         ),
       );
     }
@@ -706,10 +706,10 @@ class _BusinessHubViewState extends State<BusinessHubView> with SingleTickerProv
                   final purchaseMonthStr = asset.purchaseDate.length >= 7
                       ? asset.purchaseDate.substring(0, 7)
                       : asset.purchaseDate;
-                  statusText = 'З $purchaseMonthStr';
+                  statusText = '${'from_month_prefix'.tr()} $purchaseMonthStr';
                   statusColor = Colors.white54;
                 } else {
-                  statusText = 'Списано';
+                  statusText = 'written_off'.tr();
                   statusColor = Colors.white38;
                 }
 
@@ -762,7 +762,7 @@ class _BusinessHubViewState extends State<BusinessHubView> with SingleTickerProv
                       children: [
                         Expanded(
                           child: Text(
-                            '${asset.purchaseDate} • ${asset.initialCost.toStringAsFixed(2)} $currencySymbol • ${asset.usefulLifeMonths} міс (${asset.businessPercent}%) • зал. ${remaining.toStringAsFixed(2)} $currencySymbol',
+                            '${asset.purchaseDate} • ${asset.initialCost.toStringAsFixed(2)} $currencySymbol • ${asset.usefulLifeMonths} ${'months_short'.tr()} (${asset.businessPercent}%) • ${'rem_short'.tr()} ${remaining.toStringAsFixed(2)} $currencySymbol',
                             style: const TextStyle(color: Colors.white54, fontSize: 12),
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -805,11 +805,11 @@ class _BusinessHubViewState extends State<BusinessHubView> with SingleTickerProv
                     key: const PageStorageKey('business_annual_feed'),
                     controller: _annualScrollController,
                     padding: const EdgeInsets.fromLTRB(16.0, 40.0, 16.0, 16.0),
-                    children: const [
+                    children: [
                       Center(
                         child: Text(
-                          'Немає податкових відрахувань за цей місяць.',
-                          style: TextStyle(color: Colors.white54, fontSize: 14),
+                          'no_tax_deductions_month'.tr(),
+                          style: const TextStyle(color: Colors.white54, fontSize: 14),
                         ),
                       ),
                     ],

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../services/currency_catalog.dart';
+import '../services/localization_service.dart';
 
 /// Form view for adding or editing a Tax / Operational Allowance.
 /// Visual styling of fields is identical to the Add Account dialog.
@@ -86,22 +87,22 @@ class AddTaxAllowanceView extends StatelessWidget {
                   child: Row(
                     children: [
                       _buildTypeSegment(
-                        label: 'Дні',
+                        label: 'unit_days'.tr(),
                         type: 'days',
                         isSelected: unitType == 'days',
                       ),
                       _buildTypeSegment(
-                        label: 'Кілометри',
+                        label: 'unit_distance'.tr(),
                         type: 'distance',
                         isSelected: unitType == 'distance',
                       ),
                       _buildTypeSegment(
-                        label: 'Години',
+                        label: 'unit_hours'.tr(),
                         type: 'hours',
                         isSelected: unitType == 'hours',
                       ),
                       _buildTypeSegment(
-                        label: 'Фіксовано',
+                        label: 'unit_flat'.tr(),
                         type: 'flat',
                         isSelected: unitType == 'flat',
                       ),
@@ -110,16 +111,16 @@ class AddTaxAllowanceView extends StatelessWidget {
                 ),
 
                 // Title field (starts blank with hint disappearing on focus/type)
-                const Text(
-                  'Назва статті',
-                  style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold),
+                Text(
+                  'allowance_title_label'.tr(),
+                  style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 6),
                 TextField(
                   controller: titleController,
                   style: const TextStyle(color: Colors.white, fontSize: 15),
                   onChanged: (_) => onChanged(),
-                  decoration: _buildInputDecoration(hintText: 'Наприклад: Домашній офіс'),
+                  decoration: _buildInputDecoration(hintText: 'allowance_title_hint'.tr()),
                 ),
                 const SizedBox(height: 14),
 
@@ -133,9 +134,9 @@ class AddTaxAllowanceView extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Кількість',
-                            style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold),
+                          Text(
+                            'quantity_label'.tr(),
+                            style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold),
                           ),
                           const SizedBox(height: 6),
                           TextField(
@@ -162,9 +163,9 @@ class AddTaxAllowanceView extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Ставка',
-                            style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold),
+                          Text(
+                            'rate_label'.tr(),
+                            style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold),
                           ),
                           const SizedBox(height: 6),
                           TextField(
@@ -191,9 +192,9 @@ class AddTaxAllowanceView extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Валюта',
-                            style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold),
+                          Text(
+                            'currency_label'.tr(),
+                            style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold),
                           ),
                           const SizedBox(height: 6),
                           DropdownButtonFormField<String>(
@@ -243,16 +244,16 @@ class AddTaxAllowanceView extends StatelessWidget {
                 const SizedBox(height: 14),
 
                 // Notes field
-                const Text(
-                  'Примітки (опціонально)',
-                  style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold),
+                Text(
+                  'notes_optional_label'.tr(),
+                  style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 6),
                 TextField(
                   controller: noteController,
                   style: const TextStyle(color: Colors.white, fontSize: 15),
                   onChanged: (_) => onChanged(),
-                  decoration: _buildInputDecoration(hintText: 'Наприклад: Робочі дні з дому за поточний місяць'),
+                  decoration: _buildInputDecoration(hintText: 'allowance_notes_hint'.tr()),
                 ),
                 const SizedBox(height: 12),
               ],

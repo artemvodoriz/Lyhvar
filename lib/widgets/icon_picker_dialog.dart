@@ -68,7 +68,7 @@ class IconPickerDialog extends StatefulWidget {
 }
 
 class _IconPickerDialogState extends State<IconPickerDialog> {
-  String _selectedCategory = 'Всі';
+  String _selectedCategory = 'all';
   String? _selectedIconId;
 
   @override
@@ -89,7 +89,7 @@ class _IconPickerDialogState extends State<IconPickerDialog> {
   }
 
   List<IconItem> get _filteredIcons {
-    if (_selectedCategory == 'Всі') {
+    if (_selectedCategory == 'all') {
       return IconCatalog.icons;
     }
     return IconCatalog.getByCategory(_selectedCategory);
@@ -137,7 +137,7 @@ class _IconPickerDialogState extends State<IconPickerDialog> {
     return ListenableBuilder(
       listenable: LocalizationService.instance,
       builder: (context, _) {
-        final categories = ['Всі', IconCatalog.catCustomSvg, ...IconCatalog.categories];
+        final categories = ['all', IconCatalog.catCustomSvg, ...IconCatalog.categories];
         final displayIcons = _filteredIcons;
         final isCustomSection = _selectedCategory == IconCatalog.catCustomSvg;
         final totalCount = isCustomSection ? (1 + displayIcons.length) : displayIcons.length;

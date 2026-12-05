@@ -1,0 +1,5 @@
+Initial F-Droid release:
+• 100% FOSS build without proprietary Google libraries
+• Local SQLite database compiled from source
+• Encrypted .lyhvar backups and local folder sync
+• Multi-currency accounting, business mode, charts, and .xlsx/.md export

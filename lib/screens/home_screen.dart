@@ -1757,7 +1757,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         currentAccentColor = const Color(0xFF38BDF8);
         currentVfdValue = total;
         sublineWidget = Text(
-          '${qty.toStringAsFixed(0)} $_allowanceUnitLabel × ${rate.toStringAsFixed(2)} $currSymbol = ${total.toStringAsFixed(2)} $currSymbol (До вирахування)',
+          '${qty.toStringAsFixed(0)} $_allowanceUnitLabel × ${rate.toStringAsFixed(2)} $currSymbol = ${total.toStringAsFixed(2)} $currSymbol (${'before_deduction'.tr()})',
           style: const TextStyle(color: Color(0xFF38BDF8), fontSize: 13, fontWeight: FontWeight.bold),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
@@ -1772,7 +1772,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         currentAccentColor = const Color(0xFFF59E0B);
         currentVfdValue = -monthlyAfa;
         sublineWidget = Text(
-          '${cost.toStringAsFixed(2)} € / $months міс ($pct%) = -${monthlyAfa.toStringAsFixed(2)} €/міс (AfA)',
+          '${cost.toStringAsFixed(2)} € / $months ${'months_short'.tr()} ($pct%) = -${monthlyAfa.toStringAsFixed(2)} €/${'months_short'.tr()} (AfA)',
           style: const TextStyle(color: Color(0xFFF59E0B), fontSize: 13, fontWeight: FontWeight.bold),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
@@ -2130,13 +2130,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             setState(() {
               _allowanceUnitType = type;
               if (type == 'days') {
-                _allowanceUnitLabel = 'дні';
+                _allowanceUnitLabel = 'unit_days_short'.tr();
               } else if (type == 'distance') {
-                _allowanceUnitLabel = 'км';
+                _allowanceUnitLabel = 'unit_km_short'.tr();
               } else if (type == 'hours') {
-                _allowanceUnitLabel = 'год';
+                _allowanceUnitLabel = 'unit_hours_short'.tr();
               } else if (type == 'flat') {
-                _allowanceUnitLabel = 'фікс';
+                _allowanceUnitLabel = 'unit_flat_short'.tr();
               }
             });
           },
@@ -2515,7 +2515,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           title: Text(
             _editingTransfer != null
                 ? 'edit_transfer'.tr()
-                : 'Трансфер коштів',
+                : 'transfer_type_funds'.tr(),
             style: const TextStyle(fontWeight: FontWeight.bold),
           ),
           actions: [
@@ -2699,14 +2699,14 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             tooltip: 'back'.tr(),
             onPressed: _cancelToHome,
           ),
-          title: const Row(
+          title: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.work_outline, color: Color(0xFF38BDF8), size: 20),
-              SizedBox(width: 8),
+              const Icon(Icons.work_outline, color: Color(0xFF38BDF8), size: 20),
+              const SizedBox(width: 8),
               Text(
-                'Бізнес та Податки',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                'menu_business_tax'.tr(),
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
               ),
             ],
           ),
@@ -2725,7 +2725,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             },
           ),
           title: Text(
-            _editingAllowance != null ? 'edit_allowance'.tr() : 'Норми',
+            _editingAllowance != null ? 'edit_allowance'.tr() : 'allowances_tab'.tr(),
             style: const TextStyle(fontWeight: FontWeight.bold),
           ),
           actions: [

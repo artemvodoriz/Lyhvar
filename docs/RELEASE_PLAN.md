@@ -48,9 +48,10 @@
     - [x] `changelogs/1.txt`
     - [x] `images/icon.png` (512×512)
   - [x] Додано скріншоти в `en-US/images/phoneScreenshots/` (`01_home.png` – `08_categories.png`).
-- [x] **Реліз і подача заявки в F-Droid**
+- [ ] **Реліз і подача заявки в F-Droid**
   - [x] Створено git-тег релізу `v1.0.0`.
-  - [x] Подано Merge Request до `fdroid/fdroiddata` на GitLab (`fdroid/fdroiddata!60733`, статус `Ready to merge`).
+  - [x] Подано Merge Request до `fdroid/fdroiddata` на GitLab (`fdroid/fdroiddata!60733`) — закрито за правилом Inclusion Policy (потрібно ≥ 3 місяці історії підтримки репозиторію).
+  - [ ] Повторно подати заявку до `fdroid/fdroiddata` після 3 місяців активної підтримки публічного репозиторію (з оновленою версією та тегом).
 
 ---
 

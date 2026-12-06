@@ -232,7 +232,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   String? _editingTxMonthId;
   String? _editingTransferMonthId;
   bool _isAccountsExpanded = false;
-  bool? _debugDualPaneOverride;
   late final ScrollController _feedScrollController;
   late final ScrollController _expenseFeedScrollController;
   late final ScrollController _incomeFeedScrollController;
@@ -2522,9 +2521,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               Text('app_name'.tr(), style: const TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.5)),
             ],
           ),
-          actions: [
-            ?_buildLayoutToggleAction(context),
-          ],
+          actions: const [],
         );
 
       case AppShellMode.addExpense:
@@ -2584,9 +2581,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             onPressed: _cancelToHome,
           ),
           title: Text('accounts_management'.tr()),
-          actions: [
-            ?_buildLayoutToggleAction(context),
-          ],
+          actions: const [],
         );
 
       case AppShellMode.categories:
@@ -2597,9 +2592,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             onPressed: _cancelToHome,
           ),
           title: Text('categories_management'.tr()),
-          actions: [
-            ?_buildLayoutToggleAction(context),
-          ],
+          actions: const [],
         );
 
       case AppShellMode.charts:
@@ -2610,9 +2603,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             onPressed: _cancelToHome,
           ),
           title: Text('charts_analytics'.tr()),
-          actions: [
-            ?_buildLayoutToggleAction(context),
-          ],
+          actions: const [],
         );
 
       case AppShellMode.export:
@@ -2623,9 +2614,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             onPressed: _cancelToHome,
           ),
           title: Text('export_screen_title'.tr()),
-          actions: [
-            ?_buildLayoutToggleAction(context),
-          ],
+          actions: const [],
         );
 
       case AppShellMode.fullTransactions:
@@ -2770,9 +2759,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               ),
             ],
           ),
-          actions: [
-            ?_buildLayoutToggleAction(context),
-          ],
+          actions: const [],
         );
 
       case AppShellMode.addTaxAllowance:
@@ -2958,11 +2945,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   }
 
   bool _isDualPaneMode(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    if (_debugDualPaneOverride != null && width >= 860.0) {
-      return _debugDualPaneOverride!;
-    }
-    return width >= 860.0;
+    return MediaQuery.sizeOf(context).width >= 860.0;
   }
 
   bool get _isCoreDualPaneShell {
@@ -2984,24 +2967,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       case AppShellMode.fullTransactions:
         return false;
     }
-  }
-
-  Widget? _buildLayoutToggleAction(BuildContext context) {
-    if (MediaQuery.sizeOf(context).width < 860.0) return null;
-    return IconButton(
-      key: const ValueKey('toggle_layout_mode_button'),
-      icon: Icon(
-        _isDualPaneMode(context) ? Icons.view_agenda_outlined : Icons.view_column_outlined,
-      ),
-      tooltip: _isDualPaneMode(context)
-          ? 'Switch to single-pane preview'
-          : 'Switch to dual-pane preview',
-      onPressed: () {
-        setState(() {
-          _debugDualPaneOverride = !_isDualPaneMode(context);
-        });
-      },
-    );
   }
 
   ({double leftWidth, double seamWidth}) _resolveDualPaneMetrics(BuildContext context) {
@@ -3105,52 +3070,41 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   }
 
   Widget _buildDualPaneCategoriesLayout(BuildContext context, MonthlyBudget budget) {
-    final metrics = _resolveDualPaneMetrics(context);
-    return Row(
-      key: const ValueKey('categories_dual_pane_flow'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Left Pane: Category-filtered or month transactions feed
-        SizedBox(
-          key: const ValueKey('dual_pane_categories_feed_pane'),
-          width: metrics.leftWidth,
-          child: _buildDualPaneCategoriesFeedPane(budget),
-        ),
-
-        if (metrics.seamWidth > 0) SizedBox(width: metrics.seamWidth),
-
-        // Right Pane: Categories Management Tabs + Add Category Button
-        Expanded(
-          child: Column(
-            key: const ValueKey('dual_pane_categories_control_pane'),
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: _buildEmbeddedCategoriesScreen(
-                  useTransparentBackdrop: true,
-                  onCategorySelected: (cat) {
-                    final isSame = _selectedCategoryFilter == cat.name;
-                    setState(() {
-                      _selectedCategoryFilter = isSame ? null : cat.name;
-                    });
-                    if (_fullFeedScrollController.hasClients) {
-                      _fullFeedScrollController.jumpTo(0.0);
-                    }
-                  },
-                ),
-              ),
-              SafeArea(
-                top: false,
-                child: Container(
-                  height: 84,
-                  padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 14.0),
-                  child: _buildPersistentBottomBar(),
-                ),
-              ),
-            ],
+    return _buildOrderedDualPaneRow(
+      context: context,
+      rowKey: const ValueKey('categories_dual_pane_flow'),
+      feedPane: KeyedSubtree(
+        key: const ValueKey('dual_pane_categories_feed_pane'),
+        child: _buildDualPaneCategoriesFeedPane(budget),
+      ),
+      controlPane: Column(
+        key: const ValueKey('dual_pane_categories_control_pane'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: _buildEmbeddedCategoriesScreen(
+              useTransparentBackdrop: true,
+              onCategorySelected: (cat) {
+                final isSame = _selectedCategoryFilter == cat.name;
+                setState(() {
+                  _selectedCategoryFilter = isSame ? null : cat.name;
+                });
+                if (_fullFeedScrollController.hasClients) {
+                  _fullFeedScrollController.jumpTo(0.0);
+                }
+              },
+            ),
           ),
-        ),
-      ],
+          SafeArea(
+            top: false,
+            child: Container(
+              height: 84,
+              padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 14.0),
+              child: _buildPersistentBottomBar(),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -3260,37 +3214,28 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   }
 
   Widget _buildDualPaneExportLayout(BuildContext context) {
-    final metrics = _resolveDualPaneMetrics(context);
-    return Row(
-      key: const ValueKey('export_dual_pane_flow'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Left Pane: Live Excel Report Preview
-        SizedBox(
-          key: const ValueKey('dual_pane_export_preview_pane'),
-          width: metrics.leftWidth,
-          child: _buildDualPaneExportPreviewPane(),
+    return _buildOrderedDualPaneRow(
+      context: context,
+      rowKey: const ValueKey('export_dual_pane_flow'),
+      feedPane: KeyedSubtree(
+        key: const ValueKey('dual_pane_export_preview_pane'),
+        child: _buildDualPaneExportPreviewPane(),
+      ),
+      controlPane: KeyedSubtree(
+        key: const ValueKey('dual_pane_export_control_pane'),
+        child: ExportScreen(
+          key: const ValueKey('embedded_export_screen'),
+          repository: widget.repository,
+          currentMonthId: _selectedMonthId,
+          isEmbedded: true,
+          onPreviewUpdated: (summary) {
+            if (!mounted) return;
+            setState(() {
+              _exportPreviewSummary = summary;
+            });
+          },
         ),
-
-        if (metrics.seamWidth > 0) SizedBox(width: metrics.seamWidth),
-
-        // Right Pane: Export Controls & Period Selection
-        Expanded(
-          key: const ValueKey('dual_pane_export_control_pane'),
-          child: ExportScreen(
-            key: const ValueKey('embedded_export_screen'),
-            repository: widget.repository,
-            currentMonthId: _selectedMonthId,
-            isEmbedded: true,
-            onPreviewUpdated: (summary) {
-              if (!mounted) return;
-              setState(() {
-                _exportPreviewSummary = summary;
-              });
-            },
-          ),
-        ),
-      ],
+      ),
     );
   }
 
@@ -3538,14 +3483,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   }
 
   Widget _buildDualPaneChartsLayout(BuildContext context, MonthlyBudget budget) {
-    final metrics = _resolveDualPaneMetrics(context);
     final activeBudget = (_chartsPreviewMonthId == null ||
             _chartsPreviewMonthId == _selectedMonthId ||
             _chartsPreviewBudget == null)
         ? budget
         : _chartsPreviewBudget!;
 
-    final Widget leftPane = _chartsCategoryFilter == null
+    final Widget feedPane = _chartsCategoryFilter == null
         ? _buildDualPaneFeedPane(activeBudget)
         : _buildDualPaneCategoryFilteredFeed(
             activeBudget,
@@ -3559,104 +3503,108 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             },
           );
 
-    return Row(
-      key: const ValueKey('charts_dual_pane_flow'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Left Pane: Current/selected month transactions or category breakdown filter
-        SizedBox(
-          key: const ValueKey('dual_pane_charts_feed_pane'),
-          width: metrics.leftWidth,
-          child: leftPane,
+    return _buildOrderedDualPaneRow(
+      context: context,
+      rowKey: const ValueKey('charts_dual_pane_flow'),
+      feedPane: KeyedSubtree(
+        key: const ValueKey('dual_pane_charts_feed_pane'),
+        child: feedPane,
+      ),
+      controlPane: KeyedSubtree(
+        key: const ValueKey('dual_pane_charts_control_pane'),
+        child: ChartsScreen(
+          key: const ValueKey('embedded_charts_screen'),
+          repository: widget.repository,
+          currentMonthId: _selectedMonthId,
+          isEmbedded: true,
+          selectedCategoryName: _chartsCategoryFilter,
+          onCategorySelected: (categoryName) {
+            setState(() {
+              _chartsCategoryFilter = _chartsCategoryFilter == categoryName ? null : categoryName;
+            });
+            if (_fullFeedScrollController.hasClients) {
+              _fullFeedScrollController.jumpTo(0.0);
+            }
+          },
+          onMonthChanged: _loadChartsPreviewMonth,
         ),
-
-        if (metrics.seamWidth > 0) SizedBox(width: metrics.seamWidth),
-
-        // Right Pane: Charts & Analytics
-        Expanded(
-          key: const ValueKey('dual_pane_charts_control_pane'),
-          child: ChartsScreen(
-            key: const ValueKey('embedded_charts_screen'),
-            repository: widget.repository,
-            currentMonthId: _selectedMonthId,
-            isEmbedded: true,
-            selectedCategoryName: _chartsCategoryFilter,
-            onCategorySelected: (categoryName) {
-              setState(() {
-                _chartsCategoryFilter = _chartsCategoryFilter == categoryName ? null : categoryName;
-              });
-              if (_fullFeedScrollController.hasClients) {
-                _fullFeedScrollController.jumpTo(0.0);
-              }
-            },
-            onMonthChanged: _loadChartsPreviewMonth,
-          ),
-        ),
-      ],
+      ),
     );
   }
 
   Widget _buildDualPaneAccountsLayout(BuildContext context, MonthlyBudget budget) {
+    return _buildOrderedDualPaneRow(
+      context: context,
+      rowKey: const ValueKey('accounts_dual_pane_flow'),
+      feedPane: KeyedSubtree(
+        key: const ValueKey('dual_pane_accounts_feed_pane'),
+        child: _buildDualPaneFeedPane(budget),
+      ),
+      controlPane: Column(
+        key: const ValueKey('dual_pane_accounts_control_pane'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: _buildEmbeddedAccountsScreen(
+              useTransparentBackdrop: true,
+              onAccountSelected: (acc) {
+                final isCreditAcc = acc.isCredit || _isCreditAccount(acc.name);
+                final isSame = _selectedAccountFilter == acc.name;
+                setState(() {
+                  _selectedAccountFilter = isSame ? null : acc.name;
+                  _isAllPeriodsAccountFilter = false;
+                  _creditAllFeedItems = null;
+                });
+                if (!isSame && isCreditAcc) {
+                  _loadCreditAccountAllFeedItems(acc.name);
+                }
+                if (_fullFeedScrollController.hasClients) {
+                  _fullFeedScrollController.jumpTo(0.0);
+                }
+              },
+            ),
+          ),
+          SafeArea(
+            top: false,
+            child: Container(
+              height: 84,
+              padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 14.0),
+              child: _buildPersistentBottomBar(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOrderedDualPaneRow({
+    required BuildContext context,
+    required Key rowKey,
+    required Widget feedPane,
+    required Widget controlPane,
+  }) {
     final metrics = _resolveDualPaneMetrics(context);
+    final controlFirst = Theme.of(context).platform == TargetPlatform.macOS;
+    final firstPane = controlFirst ? controlPane : feedPane;
+    final secondPane = controlFirst ? feedPane : controlPane;
+
     return Row(
-      key: const ValueKey('accounts_dual_pane_flow'),
+      key: rowKey,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Left Pane: Account / Month Transactions Feed
         SizedBox(
-          key: const ValueKey('dual_pane_accounts_feed_pane'),
           width: metrics.leftWidth,
-          child: _buildDualPaneFeedPane(budget),
+          child: firstPane,
         ),
-
         if (metrics.seamWidth > 0) SizedBox(width: metrics.seamWidth),
-
-        // Right Pane: Accounts Management Tabs + Add Account Button
         Expanded(
-          child: Column(
-            key: const ValueKey('dual_pane_accounts_control_pane'),
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: _buildEmbeddedAccountsScreen(
-                  useTransparentBackdrop: true,
-                  onAccountSelected: (acc) {
-                    final isCreditAcc = acc.isCredit || _isCreditAccount(acc.name);
-                    final isSame = _selectedAccountFilter == acc.name;
-                    setState(() {
-                      _selectedAccountFilter = isSame ? null : acc.name;
-                      _isAllPeriodsAccountFilter = false;
-                      _creditAllFeedItems = null;
-                    });
-                    if (!isSame && isCreditAcc) {
-                      _loadCreditAccountAllFeedItems(acc.name);
-                    }
-                    if (_fullFeedScrollController.hasClients) {
-                      _fullFeedScrollController.jumpTo(0.0);
-                    }
-                  },
-                ),
-              ),
-              SafeArea(
-                top: false,
-                child: Container(
-                  height: 84,
-                  padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 14.0),
-                  child: _buildPersistentBottomBar(),
-                ),
-              ),
-            ],
-          ),
+          child: secondPane,
         ),
       ],
     );
   }
 
   Widget _buildDualPaneCoreLayout(BuildContext context, MonthlyBudget budget) {
-    final metrics = _resolveDualPaneMetrics(context);
-    final leftWidth = metrics.leftWidth;
-    final seamWidth = metrics.seamWidth;
-
     final Widget controlBody;
     if (_shellMode == AppShellMode.home || _shellMode == AppShellMode.businessHub) {
       controlBody = SingleChildScrollView(
@@ -3671,45 +3619,34 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       );
     }
 
-    return Row(
-      key: const ValueKey('home_dual_pane_flow'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Left Pane: Live Feed / Account Filter / Business Hub
-        SizedBox(
-          key: const ValueKey('dual_pane_feed_pane'),
-          width: leftWidth,
-          child: _buildDualPaneFeedPane(budget),
-        ),
-
-        // Center foldable hinge spacer (no visible divider line in flat desktop mode)
-        if (seamWidth > 0) SizedBox(width: seamWidth),
-
-        // Right Pane: Date Bar + VFD Display + Accounts / Input Panel + Action Buttons
-        Expanded(
-          child: Column(
-            key: const ValueKey('dual_pane_control_pane'),
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _buildPersistentDateBar(),
-              const SizedBox(height: 6),
-              RepaintBoundary(
-                child: _buildPersistentVfdCard(budget),
-              ),
-              const SizedBox(height: 6),
-              Expanded(child: controlBody),
-              SafeArea(
-                top: false,
-                child: Container(
-                  height: 84,
-                  padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 14.0),
-                  child: _buildPersistentBottomBar(),
-                ),
-              ),
-            ],
+    return _buildOrderedDualPaneRow(
+      context: context,
+      rowKey: const ValueKey('home_dual_pane_flow'),
+      feedPane: KeyedSubtree(
+        key: const ValueKey('dual_pane_feed_pane'),
+        child: _buildDualPaneFeedPane(budget),
+      ),
+      controlPane: Column(
+        key: const ValueKey('dual_pane_control_pane'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildPersistentDateBar(),
+          const SizedBox(height: 6),
+          RepaintBoundary(
+            child: _buildPersistentVfdCard(budget),
           ),
-        ),
-      ],
+          const SizedBox(height: 6),
+          Expanded(child: controlBody),
+          SafeArea(
+            top: false,
+            child: Container(
+              height: 84,
+              padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 14.0),
+              child: _buildPersistentBottomBar(),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

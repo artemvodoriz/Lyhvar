@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/budget_repository_interface.dart';
 import '../services/localization_service.dart';
+import '../widgets/lyhvar_logo.dart';
+import '../widgets/metal_background.dart';
 import 'sync_dialog_launcher.dart';
 
 /// Onboarding welcome screen shown on fresh app launch or clean unconfigured state.
@@ -339,9 +341,10 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF0B0F19),
-      body: SafeArea(
+    return MetalBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
@@ -354,29 +357,22 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   // App Brand Logo & Name
                   Center(
                     child: Container(
-                      width: 64,
-                      height: 64,
+                      width: 68,
+                      height: 68,
                       decoration: BoxDecoration(
-                        color: const Color(0xFF10B981).withValues(alpha: 0.12),
+                        color: const Color(0xFF090D16),
                         borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.4), width: 1.5),
+                        border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.55), width: 1.5),
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFF10B981).withValues(alpha: 0.2),
+                            color: const Color(0xFF10B981).withValues(alpha: 0.24),
                             blurRadius: 18,
-                            spreadRadius: 2,
+                            spreadRadius: 1.5,
                           ),
                         ],
                       ),
                       child: const Center(
-                        child: Text(
-                          '𝝺',
-                          style: TextStyle(
-                            fontSize: 36,
-                            color: Color(0xFF34D399),
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+                        child: LyhvarLogo(size: 40),
                       ),
                     ),
                   ),
@@ -494,6 +490,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
           ),
         ),
       ),
+      ),
     );
   }
 
@@ -512,10 +509,15 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         child: Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: const Color(0xFF1E293B),
+            color: const Color(0xCC1E293B),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: accentColor.withValues(alpha: 0.35), width: 1.2),
+            border: Border.all(color: accentColor.withValues(alpha: 0.45), width: 1.2),
             boxShadow: [
+              BoxShadow(
+                color: accentColor.withValues(alpha: 0.12),
+                blurRadius: 14,
+                spreadRadius: 0.4,
+              ),
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.25),
                 blurRadius: 10,

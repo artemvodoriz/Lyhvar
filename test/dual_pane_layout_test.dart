@@ -208,37 +208,6 @@ void main() {
     expect(rightControlBox.left, closeTo(480.0, 0.1));
   });
 
-  testWidgets('AppBar layout toggle switches between dual-pane (with ShaderMask) and single-pane preview', (tester) async {
-    tester.view.physicalSize = const Size(920, 860);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    final repo = _createSampleRepo();
-    await tester.pumpWidget(MaterialApp(
-      home: HomeScreen(repository: repo, initialShellMode: AppShellMode.home),
-    ));
-    await tester.pumpAndSettle();
-
-    expect(find.byKey(const ValueKey('home_dual_pane_flow')), findsOneWidget);
-    expect(find.byType(ShaderMask), findsWidgets);
-
-    final toggleBtn = find.byKey(const ValueKey('toggle_layout_mode_button'));
-    expect(toggleBtn, findsOneWidget);
-
-    await tester.tap(toggleBtn);
-    await tester.pumpAndSettle();
-
-    expect(find.byKey(const ValueKey('home_core_flow')), findsOneWidget);
-    expect(find.byKey(const ValueKey('home_dual_pane_flow')), findsNothing);
-    expect(find.byType(ShaderMask), findsWidgets);
-
-    await tester.tap(toggleBtn);
-    await tester.pumpAndSettle();
-
-    expect(find.byKey(const ValueKey('home_dual_pane_flow')), findsOneWidget);
-  });
-
   testWidgets('Dual-pane AccountsScreen shows feed on left and accounts + add button on right, filtering on tap', (tester) async {
     tester.view.physicalSize = const Size(880, 860);
     tester.view.devicePixelRatio = 1.0;
@@ -380,6 +349,35 @@ void main() {
     expect(feedRect.width, closeTo(440.0, 0.1));
     expect(controlRect.width, closeTo(440.0, 0.1));
     expect(find.byKey(const ValueKey('business_hub_view')), findsOneWidget);
-    expect(find.byKey(const ValueKey('toggle_layout_mode_button')), findsOneWidget);
+  });
+
+  testWidgets('macOS places control pane on left and feed pane on right, while iOS/Android keeps feed on left', (tester) async {
+    tester.view.physicalSize = const Size(880, 860);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = _createSampleRepo();
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData.dark().copyWith(platform: TargetPlatform.macOS),
+      home: HomeScreen(repository: repo, initialShellMode: AppShellMode.home),
+    ));
+    await tester.pumpAndSettle();
+
+    final macControlRect = tester.getRect(find.byKey(const ValueKey('dual_pane_control_pane')));
+    final macFeedRect = tester.getRect(find.byKey(const ValueKey('dual_pane_feed_pane')));
+    expect(macControlRect.left, closeTo(0.0, 0.1));
+    expect(macControlRect.right, lessThanOrEqualTo(macFeedRect.left));
+
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData.dark().copyWith(platform: TargetPlatform.iOS),
+      home: HomeScreen(repository: repo, initialShellMode: AppShellMode.home),
+    ));
+    await tester.pumpAndSettle();
+
+    final iosControlRect = tester.getRect(find.byKey(const ValueKey('dual_pane_control_pane')));
+    final iosFeedRect = tester.getRect(find.byKey(const ValueKey('dual_pane_feed_pane')));
+    expect(iosFeedRect.left, closeTo(0.0, 0.1));
+    expect(iosFeedRect.right, lessThanOrEqualTo(iosControlRect.left));
   });
 }

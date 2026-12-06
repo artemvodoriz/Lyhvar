@@ -426,7 +426,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
         _checkDatabaseStatus();
       },
     );
-    if (synced == true && mounted) {
+    if ((synced == true || _didChangeData) && mounted) {
       Navigator.pop(context, true);
     }
   }

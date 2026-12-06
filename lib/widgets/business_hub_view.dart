@@ -287,7 +287,7 @@ class _BusinessHubViewState extends State<BusinessHubView> with SingleTickerProv
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // Top spacing matching Home Screen distance from VFD display to account cards
-        SizedBox(height: widget.useTransparentBackdrop ? 6 : 12),
+        const SizedBox(height: 12),
 
         // 1. Folder Tab Bar at the top, identical to the main screen
         Container(

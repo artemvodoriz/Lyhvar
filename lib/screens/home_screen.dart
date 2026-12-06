@@ -896,7 +896,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 ),
                 onPressed: () async {
                   final changed = await SettingsDialog.show(context, repository: widget.repository);
-                  if (changed == true) {
+                  if (changed == true || await widget.repository.isDatabaseActive()) {
                     await _initData();
                   }
                 },
@@ -2130,7 +2130,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       categories: _userCategories,
       creditFirstMonths: _creditFirstBusinessMonths,
       initialTabIndex: _businessTabIndex,
-      useTransparentBackdrop: _isDualPaneMode(context) || MediaQuery.sizeOf(context).width >= 860.0,
+      useTransparentBackdrop: true,
       onTabChanged: (index) {
         setState(() {
           _businessTabIndex = index;
@@ -2226,13 +2226,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   Widget _buildHomeFeedTabs(MonthlyBudget budget) {
     final isDualPane = _isDualPaneMode(context);
-    final isTransparentTabs = isDualPane || MediaQuery.sizeOf(context).width >= 860.0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // 1. Folder Tab Bar at the top, identical to Business Hub
         Container(
-          color: isTransparentTabs ? Colors.transparent : const Color(0xFF171A24),
+          color: Colors.transparent,
           padding: isDualPane ? const EdgeInsets.only(top: 6) : EdgeInsets.zero,
           child: HomeFilterTabBar(
             selectedIndex: _selectedHomeTabIndex,
@@ -2260,7 +2259,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         // 2. Tab views with smooth fading top and bottom edge gradients and horizontal paging
         Expanded(
           child: Container(
-            color: isTransparentTabs ? Colors.transparent : const Color(0xFF171A24),
+            color: Colors.transparent,
             child: TabBarView(
               controller: _homeTabController,
               children: [
@@ -2270,7 +2269,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   listKey: const PageStorageKey('home_feed_list_key'),
                   buildTransactionCard: (tx, idx) => _buildTransactionCard(tx, idx),
                   buildTransferCard: (tr, idx) => _buildTransferCard(tr, idx),
-                  useAlphaMask: isTransparentTabs,
+                  useAlphaMask: true,
                 ),
                 HomeFeedTabList(
                   feedItems: _buildFeedItemsForFilter(budget, 'expense'),
@@ -2278,7 +2277,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   listKey: const PageStorageKey('home_feed_expense_key'),
                   buildTransactionCard: (tx, idx) => _buildTransactionCard(tx, idx),
                   buildTransferCard: (tr, idx) => _buildTransferCard(tr, idx),
-                  useAlphaMask: isTransparentTabs,
+                  useAlphaMask: true,
                 ),
                 HomeFeedTabList(
                   feedItems: _buildFeedItemsForFilter(budget, 'income'),
@@ -2286,7 +2285,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   listKey: const PageStorageKey('home_feed_income_key'),
                   buildTransactionCard: (tx, idx) => _buildTransactionCard(tx, idx),
                   buildTransferCard: (tr, idx) => _buildTransferCard(tr, idx),
-                  useAlphaMask: isTransparentTabs,
+                  useAlphaMask: true,
                 ),
                 HomeFeedTabList(
                   feedItems: _buildFeedItemsForFilter(budget, 'transfer'),
@@ -2294,7 +2293,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   listKey: const PageStorageKey('home_feed_transfer_key'),
                   buildTransactionCard: (tx, idx) => _buildTransactionCard(tx, idx),
                   buildTransferCard: (tr, idx) => _buildTransferCard(tr, idx),
-                  useAlphaMask: isTransparentTabs,
+                  useAlphaMask: true,
                 ),
               ],
             ),
@@ -2371,7 +2370,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       scrollController: _fullFeedScrollController,
       buildTransactionCard: (tx, idx, monthId) => _buildTransactionCard(tx, idx, monthId),
       buildTransferCard: (tr, idx, monthId) => _buildTransferCard(tr, idx, monthId),
-      useAlphaMask: _isDualPaneMode(context),
+      useAlphaMask: true,
     );
   }
 
@@ -2838,7 +2837,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           return _buildDualPaneAccountsLayout(context, budget);
         }
         final accountsWidget = _buildEmbeddedAccountsScreen(
-          useTransparentBackdrop: isWide,
+          useTransparentBackdrop: true,
         );
         if (isWide) {
           return Center(
@@ -2856,7 +2855,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           return _buildDualPaneCategoriesLayout(context, budget);
         }
         final categoriesWidget = _buildEmbeddedCategoriesScreen(
-          useTransparentBackdrop: isWide,
+          useTransparentBackdrop: true,
         );
         if (isWide) {
           return Center(
@@ -3849,17 +3848,16 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     if (_showWelcome) {
       return WelcomeScreen(
         repository: widget.repository,
-        onCompleted: () {
-          setState(() => _showWelcome = false);
-          _vfdInputBlinkController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1400),
-    );
-    _vfdInputBlinkAnimation = VfdInputBlinkHost.createPhosphorBlinkAnimation(
-      _vfdInputBlinkController,
-    );
-
-    _initData();
+        onCompleted: () async {
+          setState(() {
+            _showWelcome = false;
+            _isLoading = true;
+            _initErrorMessage = null;
+          });
+          await _initData();
+          if (mounted && _currentBudget == null) {
+            await _loadMonthData(_selectedMonthId);
+          }
         },
       );
     }

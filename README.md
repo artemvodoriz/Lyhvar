@@ -25,3 +25,8 @@ Third-party asset attributions are listed in [NOTICE](NOTICE).
 Official **F-Droid / GitHub** releases are 100% free and open-source under GPL-3.0. Official **App Store (iOS / macOS)** or **Google Play** builds may be distributed by the author under separate commercial terms to support ongoing development.
 
 If you plan to contribute code, please review [CONTRIBUTING.md](CONTRIBUTING.md).
+
+<img width="864" height="1920" alt="Screenshot_20261205-122715_Лихвар" src="https://github.com/user-attachments/assets/c1969a48-c51d-4755-ab7a-d4221d35b6e9" />
+<img width="864" height="1920" alt="Screenshot_20261205-122743_Лихвар" src="https://github.com/user-attachments/assets/cace98c9-4b9c-41c1-93b7-4a44b9b03636" />
+<img width="864" height="1920" alt="Screenshot_20261205-122828_Лихвар" src="https://github.com/user-attachments/assets/7edcd0fa-dbbf-4998-a0f8-b10b54d5e17a" />
+<img width="864" height="1920" alt="Screenshot_20261205-122931_Лихвар" src="https://github.com/user-attachments/assets/4c22434b-fd2c-4d1b-a6ed-c0578e07edb5" />

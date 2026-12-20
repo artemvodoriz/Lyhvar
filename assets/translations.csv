@@ -5,13 +5,187 @@ section_main,Головне,Main
 menu_accounts,Рахунки,Accounts
 menu_categories,Категорії,Categories
 menu_charts,Графіки,Charts
-menu_export,Експорт даних,Export Data
+menu_export,Експорт,Export
+menu_business_tax,Бізнес та Податки,Business & Tax
+business_feature_pro,Бізнес та податки,Business & Tax
+business_feature_pro_desc,Відображати поля для бізнесу та податкових відрахувань,Show fields for business and tax deductions
+business_account,Бізнес-рахунок,Business Account
+business_account_desc,Використовується для доходів та витрат бізнесу,Used for business income and expenses
+business_badge,Бізнес,Business
+for_business,Для бізнесу,For Business
+business_share_title,Частка для бізнесу (%),Business Share (%)
+asset_business_share_hint,Частка бізнесу (%),Business Share (%)
+business_share_hint,Введіть % (1 - 100),Enter % (1 - 100)
+tax_deduction,Податкове відрахування,Tax Deduction
+deduction_badge,Відрахування,Deduction
+of_word,з,of
+allowances_tab,Норми,Allowances
+assets_afa_tab,Активи (AfA),Assets (AfA)
+tax_deductions_tab,Податкові відрахування,Tax Deductions
+all_transactions_tab,Всі транзакції,All Transactions
+no_business_tx_month,Немає бізнес-транзакцій за цей місяць.,No business transactions this month.
+no_allowances_month,Немає норм за цей місяць.,No allowances this month.
+no_assets_added,Немає доданих активів.,No assets added yet.
+no_tax_deductions_month,Немає податкових відрахувань за цей місяць.,No tax deductions this month.
+fixed_allowance,Фіксована норма,Fixed allowance
+written_off,Списано,Written off
+from_month_prefix,З,From
+rem_short,зал.,rem.
+months_short,міс,mo
+before_deduction,До вирахування,Before deduction
+unit_days_short,дні,days
+unit_km_short,км,km
+unit_hours_short,год,hrs
+unit_flat_short,фікс,flat
+unit_days,Дні,Days
+unit_distance,Кілометри,Distance
+unit_hours,Години,Hours
+unit_flat,Фіксовано,Flat
+allowance_title_label,Назва статті,Allowance Title
+allowance_name_hint,Назва норми,Allowance Name
+dialog_new_asset,Новий актив,New Asset
+dialog_edit_asset,Редагувати актив,Edit Asset
+allowance_title_hint,Наприклад: Домашній офіс,e.g. Home Office
+quantity_label,Кількість,Quantity
+rate_label,Ставка,Rate
+currency_label,Валюта,Currency
+notes_optional_label,Примітки (опціонально),Notes (optional)
+allowance_notes_hint,Наприклад: Робочі дні з дому за поточний місяць,e.g. Work-from-home days for this month
+asset_name_label,Назва активу,Asset Name
+asset_name_hint,"наприклад: Mac Mini M4 Pro, Монітор 4K","e.g. MacBook Pro, 4K Monitor"
+purchase_date_label,Дата придбання,Purchase Date
+cost_label,Вартість,Cost
+depreciation_months_label,Строк амортизації (місяців),Depreciation Term (months)
+years_suffix,р.,yrs
+business_usage_percent_label,Частка використання для бізнесу (%),Business Usage Share (%)
+asset_notes_hint,Серійний номер або номер чека,Serial number or receipt ID
+chip_12_mo,12 міс (1 р),12 mo (1 yr)
+chip_24_mo,24 міс (2 р),24 mo (2 yr)
+chip_36_mo,36 міс (ПК),36 mo (PC)
+chip_60_mo,60 міс (5 р),60 mo (5 yr)
+chip_100_biz,100% (Повністю бізнес),100% (Full business)
+chip_50_mixed,50% (Змішане),50% (Mixed)
+unit_type_label,Одиниця виміру,Unit Type
+amount_label,Сума,Amount
+notes_label,Примітки,Notes
+term_months_short,Строк (міс),Term (mo)
+delete_allowance_body,"Ви дійсно бажаєте видалити норму ""{name}""?","Are you sure you want to delete allowance ""{name}""?"
+delete_asset_body,"Ви дійсно бажаєте видалити актив ""{name}""?","Are you sure you want to delete asset ""{name}""?"
+welcome_title,ЛИХВАР,LYHVAR
+welcome_tagline,Локальний безпечний облік фінансів,Local-first private finance tracker
+welcome_choose_start,"Оберіть, як ви бажаєте розпочати роботу з додатком:",Choose how you want to get started:
+welcome_new_budget,Створити новий бюджет,Create New Budget
+welcome_new_budget_desc,Чистий старт. Нова локальна база даних на цьому пристрої.,Fresh start. A new local database on this device.
+welcome_restore_file,Відновити з файлу (.lyhvar),Restore from File (.lyhvar)
+welcome_restore_file_desc,Завантажити зашифровану копію з паролем. Повне відновлення бази.,Load an encrypted backup with your password. Full database restore.
+welcome_connect_sync,Підключити синхронізацію,Connect Sync
+welcome_connect_sync_desc,Синхронізація через локальну папку із наскрізним шифруванням.,Synchronize via a local folder with end-to-end encryption.
+welcome_security_note,Усі дані шифруються виключно на ваших пристроях (AES-256-GCM). Нульовий доступ сторонніх осіб.,All data is encrypted exclusively on your devices (AES-256-GCM). Zero third-party access.
+month_create_error,Помилка створення місяця: {error},Failed to create month: {error}
+init_db_error,Не вдалося створити початкову базу даних.,Failed to create initial database.
+enter_password_encrypt,Введіть пароль для наскрізного шифрування файлу.,Enter a password for end-to-end file encryption.
+enter_password_decrypt,Введіть пароль для розшифрування резервної копії.,Enter the password to decrypt the backup.
+encryption_password_label,Пароль шифрування,Encryption Password
+create_backup_title,Створити резервну копію,Create Backup
+export_action,Експортувати,Export
+create_backup_desc,Файл .lyhvar буде зашифровано наскрізним алгоритмом AES-256-GCM. Запамʼятайте цей пароль для відновлення.,The .lyhvar file will be encrypted with AES-256-GCM. Remember this password for recovery.
+backup_created_success,Зашифровану резервну копію успішно створено:\n{file},Encrypted backup created successfully:\n{file}
+backup_export_error,Помилка експорту копії,Backup export failed
+pick_backup_title,Оберіть зашифровану резервну копію (*.lyhvar),Select encrypted backup (*.lyhvar)
+pick_backup_short_title,Оберіть зашифровану копію (*.lyhvar),Select encrypted backup (*.lyhvar)
+read_backup_error,Не вдалося прочитати обраний файл копії,Could not read the selected backup file
+decrypt_backup_title,Розшифрування копії,Decrypt Backup
+verify_backup_action,Перевірити копію,Verify Backup
+decrypt_backup_desc,"Введіть пароль, яким було зашифровано цей файл резервної копії.",Enter the password used to encrypt this backup file.
+invalid_password_or_corrupt,Невірний пароль або пошкоджений файл резервної копії,Invalid password or corrupted backup file
+no_periods,немає періодів,no periods
+confirm_restore_title,Підтвердження відновлення,Confirm Restore
+restore_from_backup_title,Відновлення з копії,Restore from Backup
+backup_decrypted_summary,Файл успішно розшифровано. Зміст резервної копії:,File decrypted successfully. Backup contents:
+accounts_count_label,Рахунків:,Accounts:
+months_count_label,Місяців обліку:,Budget months:
+operations_count_label,Операцій:,Operations:
+operations_count_value,"{total} (транзакцій: {tx}, переказів: {tr})","{total} (transactions: {tx}, transfers: {tr})"
+welcome_restore_notice,База даних додатка буде чисто завантажена з цієї резервної копії.,The app database will be cleanly loaded from this backup.
+settings_restore_warning,Увага: Усі поточні дані в додатку буде замінено записами з резервної копії. Попередній стан бази буде збережено в резервний архів безпеки.,Warning: All current data in the app will be replaced with records from the backup. Your previous database state will be saved to a safety archive.
+restore_db_action,Відновити базу,Restore Database
+restore_db_success,Базу даних успішно відновлено з резервної копії:\n{file},Database restored successfully from backup:\n{file}
+restore_error,Помилка відновлення копії,Backup restore failed
+create_new_db_title,Створити нову базу?,Create New Database?
+create_new_db_desc,Поточна база даних буде збережена в архівну резервну копію. Додаток створить чисту базу даних для нового обліку.\n\nПродовжити?,Your current database will be saved to an archive backup. The app will create a clean database for a fresh start.\n\nContinue?
+create_new_db_desc_stats,"Поточна база даних (рахунків: {accounts}, періодів: {months}) буде збережена в локальний архів безпеки (VACUUM INTO).\n\nАктивну синхронізацію буде вимкнено (файли в зовнішній папці не видаляються).\n\nПродовжити?","Your current database (accounts: {accounts}, months: {months}) will be saved to a local safety archive (VACUUM INTO).\n\nActive sync will be disabled (files in your external sync folder are not deleted).\n\nContinue?"
+create_new_action,Створити нову,Create New
+local_backups_btn,Локальні автокопії ({count}),Local Auto-Backups ({count})
+local_backups_title,Локальні резервні копії,Local Backups
+local_backups_desc,Оберіть збережений знімок для відновлення. Поточний стан бази буде автоматично збережено в окремий архів безпеки.,Choose a saved snapshot to restore. Your current database state will be saved to a safety archive automatically.
+confirm_restore_local_title,Відновити з локальної копії?,Restore Local Backup?
+confirm_restore_local_desc,Поточні дані в додатку буде замінено вибраним знімком. Перед заміною створиться архів безпеки поточного стану.,Current data in the app will be replaced with the selected snapshot. A safety archive of the current state will be created first.
+restore_action,Відновити,Restore
+local_backup_restored,Базу даних успішно відновлено з локальної копії!,Database restored successfully from local backup!
+disconnect_db_btn,Відключити базу (на стартовий екран),Disconnect Database (Welcome Screen)
+disconnect_db_title,Відключити поточну базу?,Disconnect Current Database?
+disconnect_db_desc,"Файл бази даних НЕ буде видалено чи очищено. Додаток зупинить синхронізацію та відкриє стартовий екран, звідки ви завжди зможете повернутися до цієї бази.","Your database file will NOT be deleted or cleared. The app will pause sync and return to the Welcome screen, where you can reconnect at any time."
+disconnect_db_action,Відключити,Disconnect
+disconnect_db_error,Не вдалося відключити базу даних,Failed to disconnect database
+welcome_reconnect_prev,Повернутися до попередньої бази,Return to Previous Database
+welcome_reconnect_prev_desc,"Знайдено збережені дані (рахунків: {accounts}, періодів: {months}, оновлено: {date}).","Saved data found (accounts: {accounts}, months: {months}, updated: {date})."
+reconnect_db_error,Не вдалося відкрити попередню базу даних,Failed to reopen previous database
+select_main_currency_title,Оберіть головну валюту,Select Main Currency
+select_main_currency_desc,Оберіть валюту для нової бази. Обидва стартові рахунки («Картка» і «Готівка») будуть створені саме в ній.,"Choose the currency for your new database. Both starter accounts (""Card"" and ""Cash"") will be created in this currency."
+new_db_created_with_backup,Створено нову чисту базу даних!\n\nАрхівну копію попередньої бази збережено:\n{path},Created a new clean database!\n\nArchive backup of the previous database saved:\n{path}
+new_db_created_short,Створено нову чисту базу даних!,Created a new clean database!
+new_db_create_error,Не вдалося створити нову базу,Failed to create new database
+db_section_title,База даних,Database
+db_active,База даних активна,Database active
+db_missing,База даних відсутня,Database missing
+db_stats_summary,Рахунків: {accounts} | Періодів: {months},Accounts: {accounts} | Months: {months}
+backup_section_header,РЕЗЕРВНА КОПІЯ (AES-256-GCM),BACKUP (AES-256-GCM)
+create_backup_btn,Створити копію,Create Backup
+backup_file_sub,файл .lyhvar,.lyhvar file
+restore_backup_btn,Відновити з копії,Restore Backup
+cloud_sync_header,ХМАРНА СИНХРОНІЗАЦІЯ,CLOUD SYNC
+sync_settings_btn,Налаштування синхронізації,Sync Settings
+sync_local_folder_sub,Синхронізація через локальну папку (E2EE),Sync via local folder (E2EE)
+reset_section_header,СКИДАННЯ,RESET
+reset_create_new_db,Очистити та створити нову базу,Clear & Create New Database
+sync_custom_folder,Власна папка,Custom Folder
+sync_folder_perm_lost,"Доступ до папки втрачено. Натисніть «Змінити», щоб обрати папку знову.","Folder access lost. Tap ""Change"" to select the folder again."
+sync_pick_folder,Оберіть папку для синхронізації,Select sync folder
+sync_pick_provider_err,Оберіть спосіб синхронізації у списку вище,Select a sync provider from the list above
+sync_enter_pwd_err,Введіть пароль шифрування для синхронізації,Enter encryption password for sync
+sync_empty_storage_title,Сховище порожнє,Storage Empty
+sync_empty_storage_desc,У вибраному сховищі не знайдено наявних даних бюджету.\n\nСтворити тут новий бюджет і розпочати синхронізацію?,No existing budget data found in the selected storage.\n\nCreate a new budget here and start syncing?
+sync_change_folder_btn,Змінити папку / акаунт,Change Folder / Account
+sync_create_new_btn,Створити новий,Create New
+sync_in_progress,"Виконується синхронізація даних...\nЗачекайте, будь ласка.",Synchronizing data...\nPlease wait.
+sync_android_settings_hint,налаштуваннях Android,Android settings
+sync_open_perm_settings,Відкрити налаштування дозволів,Open Permission Settings
+sync_success_msg,"Синхронізація успішна!\nЗастосовано: {applied}, Завантажено: {uploaded}","Sync successful!\nApplied: {applied}, Uploaded: {uploaded}"
+sync_e2ee_note,Дані захищено наскрізним шифруванням AES-256-GCM. Тільки пристрої з цим паролем можуть прочитати інформацію.,Data is protected with end-to-end AES-256-GCM encryption. Only devices with this password can read it.
+sync_title,Синхронізація,Synchronization
+sync_disabled,Вимкнено,Disabled
+sync_disabled_hint,Вимкнено. Оберіть власну папку для синхронізації між пристроями.,Disabled. Select a custom folder to sync between devices.
+sync_folder_label,Папка синхронізації:,Sync folder:
+sync_default_folder,sync/ (за замовчуванням),sync/ (default)
+sync_change_btn,Змінити,Change
+sync_choose_btn,Обрати,Choose
+sync_gdrive_connected,Google Drive підключено,Google Drive connected
+sync_sign_out,Вийти,Sign Out
+sync_sign_in_google,Увійти через Google,Sign in with Google
+sync_icloud_note,Синхронізація автоматично керується контейнером iCloud на пристроях Apple.,Sync is automatically managed by the iCloud container on Apple devices.
+sync_master_pwd_label,Майстер-пароль шифрування,Master Encryption Password
+sync_master_pwd_hint,Введіть пароль для E2EE,Enter password for E2EE
+sync_now_btn,Синхронізувати,Sync Now
 section_settings,Налаштування,Settings
 section_debug,Дебаг,Debug
 menu_select_folder,База даних,Database
 menu_refresh_data,Оновити дані,Refresh Data
 menu_select_language,Обрати мову,Select Language
 menu_main_currency,Головна валюта,Main Currency
+menu_theme,Тема,Theme
+select_theme_title,Обрати тему,Select Theme
+theme_wallpaper_1,Тема 1,Theme 1
+theme_wallpaper_2,Тема 2,Theme 2
 language_name,Українська,English
 data_refreshed,Дані оновлено з файлів,Data refreshed from files
 select_language_title,Обрати мову,Select Language
@@ -69,6 +243,7 @@ total_balance,Загальний баланс,Total Balance
 balance,Баланс,Balance
 expenses,Витрати,Expenses
 income,Прибутки,Income
+incomes,Прибутки,Income
 expense,Витрата,Expense
 income_single,Прибуток,Income
 transfers,Трансфери,Transfers
@@ -107,16 +282,23 @@ edit_account,Редагувати рахунок,Edit Account
 delete_account_confirm,Видалити рахунок?,Delete account?
 account_name,Назва рахунку,Account Name
 account_currency,Валюта рахунку,Account Currency
+account_currency_locked_hint,Валюту рахунку не можна змінити після створення,Account currency cannot be changed after creation
 initial_balance,Початковий баланс,Opening Balance
 no_accounts_found,Рахунків не знайдено,No accounts found
+no_bank_accounts_found,Банківських рахунків не знайдено,No bank accounts found
+no_cash_accounts_found,Готівкових рахунків не знайдено,No cash accounts found
+no_payment_accounts_found,Рахунків платіжних систем не знайдено,No payment system accounts found
+no_credit_accounts_found,Кредитних рахунків не знайдено,No credit accounts found
 account_created,Рахунок успішно створено,Account successfully created
 account_saved,Рахунок успішно збережено,Account successfully saved
 account_exists,Рахунок з такою назвою вже існує,An account with this name already exists
 enter_name,Введіть назву,Enter name
 create_expense_category,Створити витрату,Create Expense
 create_income_category,Створити прибуток,Create Income
+create_transfer_category,Створити переказ,Create Transfer
 new_expense_category,Нова категорія витрат,New Expense Category
 new_income_category,Нова категорія прибутку,New Income Category
+new_transfer_category,Нова категорія трансферів,New Transfer Category
 add_category,Додати категорію,Add Category
 edit_category,Редагувати категорію,Edit Category
 delete_category_confirm,Видалити категорію?,Delete category?
@@ -128,7 +310,15 @@ subcategory_name,Назва підкатегорії,Subcategory Name
 subcategory_prefix,Підкатегорія,Subcategory
 no_categories_found,Категорій не знайдено,No categories found
 choose_icon,Обрати іконку,Choose icon
-accounts_management,Керування рахунками,Accounts Management
+accounts_management,Рахунки,Accounts
+accounts_guide_bank_title,Банківські рахунки,Bank Accounts
+accounts_guide_bank_desc,"Тут ви можете додавати і редагувати банківські безготівкові рахунки, дебетові картки та депозити.","Here you can add and edit cashless bank accounts, debit cards, and deposits."
+accounts_guide_cash_title,Готівкові кошти,Cash
+accounts_guide_cash_desc,"Тут ви можете вести облік готівкових коштів у гаманці, сейфі чи домашній касі.","Here you can track cash funds in your wallet, safe, or home reserve."
+accounts_guide_payment_title,Платіжні системи,Payment Systems
+accounts_guide_payment_desc,"Тут ви можете додавати і редагувати рахунки в онлайн-сервісах (PayPal, Payoneer, Revolut, Wise тощо).","Here you can add and edit online service accounts (PayPal, Payoneer, Revolut, Wise, etc.)."
+accounts_guide_credit_title,Кредити та розстрочки,Credits & Loans
+accounts_guide_credit_desc,"Тут ви можете додавати і редагувати кредити, розстрочки та позики, фіксувати ліміти й відстежувати залишок боргу.","Here you can add and edit loans, installments, and credit lines, and track remaining debt."
 categories_management,Категорії,Categories
 charts_and_analytics,Графіки та аналітика,Charts & Analytics
 annual_dynamics,Динаміка за рік,Annual Trend
@@ -152,7 +342,7 @@ transfer_type_funds,Трансфер коштів,Fund Transfer
 transfer_type_exchange,Обмін валют,Currency Exchange
 transfer_type_topup,Поповнення рахунку,Account Top-up
 transfer_type_withdrawal,Отримання готівки,Cash Withdrawal
-search_hint_home,Пошук транзакцій, категорій чи нотаток...,Search transactions, categories or notes...
+search_hint_home,"Пошук транзакцій, категорій чи нотаток...","Search transactions, categories or notes..."
 choose_date,Оберіть дату,Choose date
 no_transactions_filter,Немає операцій за вибраним фільтром,No operations for selected filter
 select_expense_category,Оберіть категорію витрат,Select expense category
@@ -182,7 +372,7 @@ folder_pick_android,Обрати наявну папку через Android File
 folder_create_new,Створити нову чисту папку для даних,Create new clean data folder
 folder_manual_settings,Папка вручну та налаштування,Manual folder & settings
 new_database,Нова база даних,New Database
-new_database_prompt,Оберіть, де створити нову чисту папку з даними:,Choose where to create a new clean data folder:
+new_database_prompt,"Оберіть, де створити нову чисту папку з даними:",Choose where to create a new clean data folder:
 in_app_storage,У внутрішній пам'яті додатку,In app internal storage
 pick_folder_system,Обрати папку в системі,Pick folder in system
 access_error,Помилка доступу до записів,Record access error
@@ -191,7 +381,7 @@ app_clean_intro,Додаток чистий і не містить ваших о
 need_permission_settings,Потрібен дозвіл на доступ до всіх файлів для цієї папки у налаштуваннях Android.,All files access permission for this folder is required in Android settings.
 enter_valid_number,Введіть коректне число,Enter a valid number
 update_account_name_in_history,Оновити назву рахунку також у всіх записах файлів (.md),Update account name in all file records (.md)
-update_account_history_desc,Оновлює баланси, трансфери та транзакції по всій історії.,Updates balances, transfers, and transactions across entire history.
+update_account_history_desc,"Оновлює баланси, трансфери та транзакції по всій історії.","Updates balances, transfers, and transactions across entire history."
 auto_saved_hint,Зміни автоматично збережуться в accounts.json та .md файлах.,Changes will automatically save in accounts.json and .md files.
 account_deleted,Рахунок «{name}» видалено зі списку.,Account «{name}» removed from list.
 updating_history,Оновлюю історію...,Updating history...
@@ -204,9 +394,10 @@ delete_subcategory_confirm,Видалити підкатегорію?,Delete sub
 subcat_deleted_list,Підкатегорію «{sub}» видалено зі списку.,Subcategory «{sub}» removed from list.
 no_income_categories_found,Категорій прибутків не знайдено,No income categories found
 no_expense_categories_found,Категорій витрат не знайдено,No expense categories found
+no_transfer_categories_found,Категорій трансферів не знайдено,No transfer categories found
 edit_category_tooltip,"Редагувати категорію (назву, іконку, колір)","Edit category (name, icon, color)"
 delete_category_tooltip,Видалити категорію зі списку,Delete category from list
-tap_to_edit_subcat,"Натисніть для редагування, затисніть для перетягування","Tap to edit, hold to drag"
+tap_to_edit_subcat,"Натисніть, щоб змінити назву чи іконку",Tap to edit name or icon
 data_folder_desc,"Вкажіть локальну папку, де зберігатимуться всі файли для роботи: помісячні звіти (.md), categories.json та accounts.json.","Specify a local folder where all working files are stored: monthly reports (.md), categories.json, and accounts.json."
 pick_via_android_files,Обрати через додаток Файли Android,Choose via Android Files app
 pick_system_folder_tooltip,Обрати папку в системі,Choose folder in system
@@ -224,9 +415,6 @@ optional,необов'язково,optional
 current_account_label,Поточний рахунок,Current account
 current_category_label,Поточна категорія,Current category
 new_account_name,Нова назва рахунку,New Account Name
-reset,Скинути,Reset
-choose_icon,Обрати іконку,Choose icon
-add,Додати,Add
 select,Обрати,Select
 delete_account,Видалити рахунок,Delete account
 delete_category,Видалити категорію,Delete category
@@ -244,24 +432,13 @@ category_rename_info,Зміна назви автоматично оновить
 updating_files_history,Оновлюю історію файлів...,Updating file history...
 subcategory_rename_info,Зміна назви автоматично оновиться у всіх .md файлах та списку категорій.,Name change will automatically update across all .md files and categories list.
 charts_analytics,Графіки та аналітика,Charts & Analytics
-previous_year,Попередній рік,Previous year
-next_year,Наступний рік,Next year
-select_year,Оберіть рік,Select year
 year_dynamics,Динаміка за рік,Annual Dynamics
-net_profit,Чистий прибуток,Net profit
-expense_structure,Структура витрат,Expense Breakdown
 no_expenses_this_month,У цьому місяці немає витрат,No expenses in this month
-total_expenses,Всього витрат,Total expenses
-previous_month,Попередній місяць,Previous month
-next_month,Наступний місяць,Next month
-data_folder_title,Папка даних,Data Folder
 working_folder_path,Шлях до робочої папки,Working folder path
 months_found_count,Знайдено місяців (.md): {count},Months found (.md): {count}
-reset_to_default,Скинути за замовчуванням,Reset to default
-save_and_apply,Зберегти та застосувати,Save and apply
 initial_balance_on,Початковий баланс на {month},Opening balance for {month}
 initial_balance_optional,Початковий баланс (необов'язково),Opening balance (optional)
-account_updated_records,"Рахунок оновлено: змінено {records} записів у {files} файлах.","Account updated: changed {records} records in {files} files."
+account_updated_records,Рахунок оновлено: змінено {records} записів у {files} файлах.,Account updated: changed {records} records in {files} files.
 account_balance_updated,Баланс рахунку оновлено в файлі {file}.md,Account balance updated in file {file}.md
 select_icon,Оберіть іконку,Select Icon
 no_svg_icons_yet,Ще немає доданих SVG іконок,No SVG icons added yet
@@ -272,7 +449,7 @@ paste,Вставити,Paste
 svg_input_hint,URL або код SVG,URL or SVG code
 save_icon,Зберегти іконку,Save Icon
 delete_svg_icon_confirm,Видалити SVG іконку?,Delete SVG icon?
-svg_icon_added,SVG іконку "{name}" успішно додано!,SVG icon "{name}" successfully added!
+svg_icon_added,"SVG іконку ""{name}"" успішно додано!","SVG icon ""{name}"" successfully added!"
 cat_all,Всі,All
 cat_custom_svg,Мої SVG,My SVGs
 cat_finance,Фінанси,Finance
@@ -298,11 +475,14 @@ cat_general,Різне та символи,Misc & Symbols
 Сім'я та діти,Сім'я та діти,Family & Kids
 Різне та символи,Різне та символи,Misc & Symbols
 category,Категорія,Category
-create_default_folder,Створити резервну копію (.sqlite),Create database backup (.sqlite)
-pick_folder_on_device,Імпортувати дані з папки Markdown,Import data from Markdown folder
-select_or_create_folder_desc,"Усі ваші дані надійно зберігаються всередині застосунку в базі SQLite. Вам більше не потрібно створювати чи обирати робочі папки на диску.","All your data is securely stored inside the application in SQLite. You no longer need to manage external working folders."
+export_format_sqlite,Резервна копія SQLite (.sqlite),SQLite Backup (.sqlite)
+export_action_button_sqlite,Створити резервну копію SQLite,Create SQLite Backup
+export_sqlite_success,Резервну копію SQLite створено: ,SQLite backup created: 
+create_default_folder,Створити нову базу даних,Create new database
+pick_folder_on_device,Обрати наявну папку з даними,Open existing data folder
+select_or_create_folder_desc,"Вкажіть місце (папку або диск) для створення нової бази, або оберіть наявну папку з даними Lyhvar.","Specify a folder or drive to create a new database, or select an existing Lyhvar data folder."
 category_transactions,Операції категорії,Category transactions
-records_count,"{count} записів","{count} records"
+records_count,{count} записів,{count} records
 credit_installment,Кредит,Credit
 standard_account,Звичайний,Standard
 account_type,Тип рахунку,Account Type
@@ -312,22 +492,30 @@ account_type_bank,Банк,Bank
 account_type_cash,Готівка,Cash
 account_type_payment_system,Платіжна система,Payment System
 total_credit_amount,Повна сума кредиту,Total credit amount
+credit_amount_short,Сума,Amount
+credit_start_date,Дата початку кредиту,Credit start date
+total_paid,Загалом сплачено,Total Paid
+all_periods,За весь період,All Periods
 monthly_payment_hint,Бажаний щомісячний платіж,Preferred monthly payment
-initial_paid_amount,"Вже сплачено раніше (необов'язково)","Already paid previously (optional)"
+initial_paid_amount,Вже сплачено раніше (необов'язково),Already paid previously (optional)
 remaining_short,Залишок,Remaining
 remaining_debt,Залишок боргу,Remaining debt
 payment_for_account,Виплата за {name},Payment for {name}
 source_account,Списати з рахунку,Deduct from account
 credit_badge,Кредит,Credit
-credit_paid_congrats,🎉 Кредит за «{name}» повністю виплачено!,🎉 Credit for "{name}" is fully paid off!
+credit_paid_congrats,🎉 Кредит за «{name}» повністю виплачено!,"🎉 Installment for ""{name}"" is fully paid off!"
 archive_credit_account,Архівувати цей кредит,Archive this credit
 archived_badge,Архів,Archived
+create_month_tooltip,Створити {month},Create {month}
+create_next_month_confirm,Створити наступний місяць?,Create next month?
+create_prev_month_confirm,Створити попередній місяць?,Create previous month?
+month_created_msg,Створено новий місяць: {month},Created new month: {month}
 credit_auto_category_hint,Категорія підставляється автоматично для виплат за кредитом,Category is set automatically for credit payments
 account_types_info_title,Типи рахунків,Account Types
 account_types_standard_group,Звичайні рахунки,Standard Accounts
 account_types_standard_subtitle,власні кошти,own funds
 account_types_credit_group,Кредитні рахунки,Credit Accounts
-account_types_credit_subtitle,"фінансові зобов'язання",financial obligations
+account_types_credit_subtitle,фінансові зобов'язання,financial obligations
 account_type_bank_desc,"Картки, розрахункові та ощадні рахунки у банках.","Cards, checking, and savings accounts in banks."
 account_type_cash_desc,"Паперові гроші та монети (у гаманці, сейфі тощо).","Paper currency and coins (in wallet, safe, etc.)."
 account_type_payment_system_desc,"Гаманці в онлайн-сервісах (PayPal, Payoneer, Klarna, Revolut, Wise тощо).","Wallets in online services (PayPal, Payoneer, Klarna, Revolut, Wise, etc.)."
@@ -337,43 +525,12 @@ account_types_credit_note,Переказ на кредитний рахунок 
 got_it,Зрозуміло,Got it
 archive_account,Архівувати,Archive
 archive_account_confirm,Архівувати рахунок?,Archive account?
-account_archived,Рахунок «{name}» архівовано,Account "{name}" archived
+account_archived,Рахунок «{name}» архівовано,"Account ""{name}"" archived"
 unarchive_account,Розархівувати,Unarchive
 unarchive_account_confirm,Розархівувати рахунок?,Unarchive account?
-account_unarchived,Рахунок «{name}» розархівовано,Account "{name}" unarchived
+account_unarchived,Рахунок «{name}» розархівовано,"Account ""{name}"" unarchived"
 archived_accounts,Архівні рахунки,Archived Accounts
 no_archived_accounts,Немає архівних рахунків,No archived accounts
-export_screen_title,Експорт даних,Export Data
-export_period_section,ЗВІТНИЙ ПЕРІОД,REPORTING PERIOD
-export_period_start,Початковий місяць,Start Month
-export_period_end,Кінцевий місяць,End Month
-export_presets_section,ШВИДКИЙ ВИБІР,QUICK PRESETS
-export_preset_current_month,Поточний місяць,Current Month
-export_preset_last_3_months,Останні 3 місяці,Last 3 Months
-export_preset_this_year,Цей рік,This Year
-export_preset_all_time,Весь час,All Time
-export_preview_section,ПАРАМЕТРИ ЗВІТУ,REPORT PARAMETERS
-export_format_section,ФОРМАТ ЕКСПОРТУ,EXPORT FORMAT
-export_format_excel,Таблиця Excel (.xlsx),Excel Spreadsheet (.xlsx)
-export_format_markdown,Файли Markdown (.md),Markdown files (.md)
-export_format_sqlite,Резервна копія SQLite (.sqlite),SQLite Backup (.sqlite)
-export_badge_months,місяців,months
-export_badge_operations,операцій,operations
-export_badge_accounts,рахунків,accounts
-export_action_button,Експортувати в Excel,Export to Excel
-export_action_button_md,Експортувати файли Markdown (.md),Export Markdown files (.md)
-export_action_button_sqlite,Створити резервну копію SQLite,Create SQLite Backup
-export_pick_folder_title,Оберіть папку для експорту .md файлів,Select folder for exported .md files
-export_md_success,Успішно експортовано файлів: ,Successfully exported files: 
-export_sqlite_success,Резервну копію SQLite створено: ,SQLite backup created: 
-export_generating,Генерація Excel-звіту...,Generating Excel report...
-export_success,Файл успішно експортовано,File exported successfully
-export_failed,Помилка експорту,Export failed
-export_no_data,Немає даних за обраний період,No data for selected period
-export_file_default_name,Експорт_Бюджет,Budget_Export
-export_save_dialog_title,Зберегти Excel-звіт,Save Excel Report
-total_paid,Загалом сплачено,Total Paid
-all_periods,За весь період,All Periods
 edit_allowance,Редагувати норму,Edit Allowance
 add_allowance,Нова норма,New Allowance
 delete_allowance_confirm,Видалити норму?,Delete allowance?
@@ -398,5 +555,57 @@ account_deleted_success,Рахунок «{name}» успішно видален�
 account_history_found_title,Виявлено історичні записи,Historical records found
 account_history_found_desc,У ваших файлах знайдено {count} історичних операцій з рахунком «{name}». Створення цього рахунку автоматично підв'яже ці операції. Продовжити?,Found {count} historical operations with account «{name}». Creating this account will automatically link them. Continue?
 link_and_create,Створити та підв'язати,Create & Link
-
-
+error_title,Помилка,Error
+db_empty_desc,База даних не містить записів. Створіть нову порожню базу або відновіть дані з резервної копії.,The database contains no records. Create a new empty database or restore from a backup.
+accounts,рахунків,accounts
+months,місяців,months
+manage_files_permission_needed,"Потрібен дозвіл на доступ до файлів, щоб відкрити базу даних.",File access permission is required to open the database.
+payment_source_account,Рахунок списання,Payment account
+export_action_button,Експортувати в Excel,Export to Excel
+export_action_button_md,Експортувати файли Markdown (.md),Export Markdown files (.md)
+export_badge_accounts,рахунків,accounts
+export_badge_months,місяців,months
+export_badge_operations,операцій,operations
+export_failed,Помилка експорту,Export failed
+export_file_default_name,Експорт_Бюджет,Budget_Export
+export_format_excel,Таблиця Excel (.xlsx),Excel Spreadsheet (.xlsx)
+export_format_markdown,Файли Markdown (.md),Markdown files (.md)
+export_format_section,ФОРМАТ ЕКСПОРТУ,EXPORT FORMAT
+export_generating,Генерація Excel-звіту...,Generating Excel report...
+export_md_success,Успішно експортовано файлів: ,Successfully exported files: 
+export_no_data,Немає даних за обраний період,No data for selected period
+export_period_end,Кінцевий місяць,End Month
+export_period_section,ЗВІТНИЙ ПЕРІОД,REPORTING PERIOD
+export_period_start,Початковий місяць,Start Month
+export_pick_folder_title,Оберіть папку для експорту .md файлів,Select folder for exported .md files
+export_preset_all_time,Весь час,All Time
+export_preset_current_month,Поточний місяць,Current Month
+export_preset_last_3_months,Останні 3 місяці,Last 3 Months
+export_preset_this_year,Цей рік,This Year
+export_presets_section,ШВИДКИЙ ВИБІР,QUICK PRESETS
+export_preview_section,ПАРАМЕТРИ ЗВІТУ,REPORT PARAMETERS
+export_save_dialog_title,Зберегти Excel-звіт,Save Excel Report
+export_screen_title,Експорт даних,Export Data
+export_success,Файл успішно експортовано,File exported successfully
+Продукти,Продукти,Groceries
+Житло,Житло,Housing
+Комунальні платежі,Комунальні платежі,Utilities
+Електрика,Електрика,Electricity
+Опалення,Опалення,Heating
+Інтернет,Інтернет,Internet
+Вода,Вода,Water
+Паливо,Паливо,Fuel
+Обслуговування,Обслуговування,Maintenance
+Страхування,Страхування,Insurance
+Ремонт,Ремонт,Repair
+Подорожі,Подорожі,Travel
+Автобус,Автобус,Bus
+Потяг,Потяг,Train
+Таксі,Таксі,Taxi
+Розваги,Розваги,Entertainment
+Зарплата,Зарплата,Salary
+Подарунки,Подарунки,Gifts
+Трансфер коштів,Трансфер коштів,Fund Transfer
+Продаж валюти,Продаж валюти,Currency Exchange
+Отримання готівки,Отримання готівки,Cash Withdrawal
+Поповнення рахунку,Поповнення рахунку,Account Top-Up

@@ -39,7 +39,7 @@ Future<void> showAddAccountDialogModal({
   String selectedCurrency = 'EUR';
   String selectedIcon = effectiveTabIndex == 1
       ? 'wallet'
-      : (effectiveTabIndex == 2 ? 'payments' : 'credit-card');
+      : (effectiveTabIndex == 2 ? 'payments' : 'credit_card');
 
   await showDialog(
     context: context,
@@ -137,9 +137,9 @@ Future<void> showAddAccountDialogModal({
                                 onTap: () => setDialogState(() {
                                   isCredit = false;
                                   if (selectedSubtype == 'cash') {
-                                    if (selectedIcon == 'credit-card') selectedIcon = 'wallet';
+                                    if (selectedIcon == 'credit_card' || selectedIcon == 'credit-card') selectedIcon = 'wallet';
                                   } else {
-                                    if (selectedIcon == 'wallet') selectedIcon = 'credit-card';
+                                    if (selectedIcon == 'wallet') selectedIcon = 'credit_card';
                                   }
                                 }),
                                 borderRadius: BorderRadius.circular(8),
@@ -168,7 +168,7 @@ Future<void> showAddAccountDialogModal({
                               InkWell(
                                 onTap: () => setDialogState(() {
                                   isCredit = true;
-                                  if (selectedIcon == 'wallet') selectedIcon = 'credit-card';
+                                  if (selectedIcon == 'wallet') selectedIcon = 'credit_card';
                                 }),
                                 borderRadius: BorderRadius.circular(8),
                                 child: Container(
@@ -211,7 +211,7 @@ Future<void> showAddAccountDialogModal({
                           inputFormatters: const [SentenceCapitalizationFormatter()],
                           style: const TextStyle(color: Colors.white, fontSize: 13.5),
                           onChanged: (text) {
-                            if (selectedIcon == 'wallet' || selectedIcon == 'credit-card') {
+                            if (selectedIcon == 'wallet' || selectedIcon == 'credit_card' || selectedIcon == 'credit-card') {
                               final suggested = IconCatalog.suggestIconForName(text);
                               if (suggested != 'tag') {
                                 setDialogState(() => selectedIcon = suggested);
@@ -385,11 +385,11 @@ Future<void> showAddAccountDialogModal({
                                   if (val != null) {
                                     setDialogState(() {
                                       selectedSubtype = val;
-                                      if (val == 'cash' && (selectedIcon == 'credit-card' || selectedIcon == 'payments')) {
+                                      if (val == 'cash' && (selectedIcon == 'credit_card' || selectedIcon == 'credit-card' || selectedIcon == 'payments')) {
                                         selectedIcon = 'wallet';
                                       } else if (val == 'card' && (selectedIcon == 'wallet' || selectedIcon == 'payments')) {
-                                        selectedIcon = 'credit-card';
-                                      } else if (val == 'payment_system' && (selectedIcon == 'wallet' || selectedIcon == 'credit-card')) {
+                                        selectedIcon = 'credit_card';
+                                      } else if (val == 'payment_system' && (selectedIcon == 'wallet' || selectedIcon == 'credit_card' || selectedIcon == 'credit-card')) {
                                         selectedIcon = 'payments';
                                       }
                                     });
@@ -901,9 +901,9 @@ required Future<void> Function(AccountModel) onDelete,
                                 onTap: () => setDialogState(() {
                                   isCredit = false;
                                   if (selectedSubtype == 'cash') {
-                                    if (selectedIcon == 'credit-card') selectedIcon = 'wallet';
+                                    if (selectedIcon == 'credit_card' || selectedIcon == 'credit-card') selectedIcon = 'wallet';
                                   } else {
-                                    if (selectedIcon == 'wallet') selectedIcon = 'credit-card';
+                                    if (selectedIcon == 'wallet') selectedIcon = 'credit_card';
                                   }
                                 }),
                                 borderRadius: BorderRadius.circular(8),
@@ -932,7 +932,7 @@ required Future<void> Function(AccountModel) onDelete,
                               InkWell(
                                 onTap: () => setDialogState(() {
                                   isCredit = true;
-                                  if (selectedIcon == 'wallet') selectedIcon = 'credit-card';
+                                  if (selectedIcon == 'wallet') selectedIcon = 'credit_card';
                                 }),
                                 borderRadius: BorderRadius.circular(8),
                                 child: Container(
@@ -1159,11 +1159,11 @@ required Future<void> Function(AccountModel) onDelete,
                               if (val != null) {
                                 setDialogState(() {
                                   selectedSubtype = val;
-                                  if (val == 'cash' && (selectedIcon == 'credit-card' || selectedIcon == 'payments')) {
+                                  if (val == 'cash' && (selectedIcon == 'credit_card' || selectedIcon == 'credit-card' || selectedIcon == 'payments')) {
                                     selectedIcon = 'wallet';
                                   } else if (val == 'card' && (selectedIcon == 'wallet' || selectedIcon == 'payments')) {
-                                    selectedIcon = 'credit-card';
-                                  } else if (val == 'payment_system' && (selectedIcon == 'wallet' || selectedIcon == 'credit-card')) {
+                                    selectedIcon = 'credit_card';
+                                  } else if (val == 'payment_system' && (selectedIcon == 'wallet' || selectedIcon == 'credit_card' || selectedIcon == 'credit-card')) {
                                     selectedIcon = 'payments';
                                   }
                                 });

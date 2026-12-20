@@ -57,7 +57,7 @@ class TransactionCard extends StatelessWidget {
     final txIconId = isCreditTx
         ? ((creditAccount!.icon != null && creditAccount!.icon!.isNotEmpty)
             ? creditAccount!.icon!
-            : 'credit-card')
+            : 'credit_card')
         : ((hasSubcategory && subIcon != null && subIcon.isNotEmpty)
             ? subIcon
             : (category != null && category!.icon != null && category!.icon!.isNotEmpty

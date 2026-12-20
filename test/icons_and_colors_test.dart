@@ -82,6 +82,14 @@ void main() {
       expect(iconData, isNotNull);
     });
 
+    test('Normalizes legacy hyphenated icon IDs for backwards compatibility', () {
+      expect(IconCatalog.getIcon('shopping-cart'), equals(IconCatalog.getIcon('shopping_cart')));
+      expect(IconCatalog.getIcon('device-gamepad-2'), equals(IconCatalog.getIcon('device_gamepad_2')));
+      expect(IconCatalog.getIcon('credit-card'), equals(IconCatalog.getIcon('credit_card')));
+      expect(IconCatalog.find('credit-card')?.id, equals('credit_card'));
+      expect(IconCatalog.find('shopping-cart')?.id, equals('shopping_cart'));
+    });
+
     test('Smart icon suggester suggests appropriate icons for Ukrainian keywords', () {
       expect(IconCatalog.suggestIconForName('Продукти харчування'), equals('shopping_cart'));
       expect(IconCatalog.suggestIconForName('Зарплата за вересень'), equals('cash'));

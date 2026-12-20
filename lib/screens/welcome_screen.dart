@@ -2,7 +2,9 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/budget_repository_interface.dart';
+import '../services/database_safety_service.dart';
 import '../services/localization_service.dart';
+import '../widgets/home_preference_dialogs.dart';
 import '../widgets/lyhvar_logo.dart';
 import '../widgets/metal_background.dart';
 import 'sync_dialog_launcher.dart';
@@ -25,11 +27,65 @@ class WelcomeScreen extends StatefulWidget {
 class _WelcomeScreenState extends State<WelcomeScreen> {
   bool _isLoading = false;
   String? _errorMessage;
+  Map<String, dynamic>? _previousDbInfo;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPreviousDbInfo();
+  }
+
+  Future<void> _loadPreviousDbInfo() async {
+    try {
+      final info = await widget.repository.getPreviousDatabaseInfo();
+      if (mounted && info != null) {
+        setState(() => _previousDbInfo = info);
+      }
+    } catch (_) {}
+  }
+
+  String _formatPrevDate(String? iso) {
+    if (iso == null || iso.isEmpty) return '';
+    final dt = DateTime.tryParse(iso);
+    if (dt == null) return '';
+    final d = dt.day.toString().padLeft(2, '0');
+    final m = dt.month.toString().padLeft(2, '0');
+    return '$d.$m.${dt.year}';
+  }
+
+  Future<void> _handleReconnectPrevious() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+    try {
+      final ok = await widget.repository.reconnectPreviousDatabase();
+      if (!mounted) return;
+      if (ok) {
+        await _markOnboardingCompleted();
+        if (mounted) setState(() => _isLoading = false);
+        widget.onCompleted();
+      } else {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = 'reconnect_db_error'.tr();
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = e.toString();
+        });
+      }
+    }
+  }
 
   Future<void> _markOnboardingCompleted() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool('lyhvar_onboarding_completed', true);
+      await prefs.setBool(DatabaseSafetyService.prefKeyOnboardingCompleted, true);
+      await prefs.setBool(DatabaseSafetyService.prefKeyDisconnected, false);
     } catch (_) {}
   }
 
@@ -120,13 +176,21 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   }
 
   Future<void> _handleCreateNew() async {
+    final chosenCurrency = await showRequiredMainCurrencyDialog(
+      context,
+      confirmText: 'create_new_action'.tr(),
+    );
+    if (chosenCurrency == null || !mounted) return;
+
     setState(() {
       _isLoading = true;
       _errorMessage = null;
     });
 
     try {
-      final success = await widget.repository.createDefaultDirectory();
+      final success = await widget.repository.createDefaultDirectory(
+        mainCurrency: chosenCurrency,
+      );
       if (!mounted) return;
       if (success) {
         await _markOnboardingCompleted();
@@ -409,6 +473,21 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 28),
+
+                  if (_previousDbInfo != null) ...[
+                    _buildOptionCard(
+                      icon: Icons.history_rounded,
+                      accentColor: const Color(0xFFF59E0B),
+                      title: 'welcome_reconnect_prev'.tr(),
+                      description: 'welcome_reconnect_prev_desc'.tr(params: {
+                        'accounts': '${_previousDbInfo!['accountsCount'] ?? 0}',
+                        'months': '${_previousDbInfo!['monthsCount'] ?? 0}',
+                        'date': _formatPrevDate(_previousDbInfo!['modifiedAt'] as String?),
+                      }),
+                      onTap: _isLoading ? null : _handleReconnectPrevious,
+                    ),
+                    const SizedBox(height: 14),
+                  ],
 
                   // Option 1: Create New Budget
                   _buildOptionCard(

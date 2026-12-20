@@ -310,6 +310,7 @@ class _SyncSettingsDialogState extends State<SyncSettingsDialog> {
     final result = await _coordinator.performSync(password: password);
 
     if (result.status == SyncStateStatus.success) {
+      await widget.repository.syncMainCurrencyFromDatabase();
       if (mounted) {
         setState(() {
           _syncCompletedSuccessfully = true;

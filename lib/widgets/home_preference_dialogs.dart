@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/budget_repository_interface.dart';
 import '../services/currency_catalog.dart';
 import '../services/currency_rate_service.dart';
 import '../services/localization_service.dart';
@@ -100,7 +101,10 @@ void showLanguagePreferenceDialog(BuildContext context) {
 }
 
 /// Shows the modal dialog for selecting the primary display currency.
-void showMainCurrencyPreferenceDialog(BuildContext context) {
+void showMainCurrencyPreferenceDialog(
+  BuildContext context, {
+  IBudgetRepository? repository,
+}) {
   final currentCurrency = CurrencyRateService.instance.mainCurrency;
   final availableCurrencies = CurrencyCatalog.majorCurrencies;
 
@@ -134,7 +138,11 @@ void showMainCurrencyPreferenceDialog(BuildContext context) {
                     ),
                   ),
                   onTap: () async {
-                    await CurrencyRateService.instance.setMainCurrency(code);
+                    if (repository != null) {
+                      await repository.setDatabaseMainCurrency(code);
+                    } else {
+                      await CurrencyRateService.instance.setMainCurrency(code);
+                    }
                     if (ctx.mounted) Navigator.pop(ctx);
                   },
                 );
@@ -144,6 +152,97 @@ void showMainCurrencyPreferenceDialog(BuildContext context) {
         ),
       );
     },
+  );
+}
+
+/// Shows a mandatory main currency picker with NO pre-selected option.
+/// The confirm button stays disabled until the user explicitly chooses a currency.
+/// Returns the selected uppercase ISO code, or `null` if cancelled.
+Future<String?> showRequiredMainCurrencyDialog(
+  BuildContext context, {
+  String? confirmText,
+}) {
+  final availableCurrencies = CurrencyCatalog.majorCurrencies;
+  String? selectedCurrency;
+
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setDialogState) {
+        return AlertDialog(
+          backgroundColor: AppDialog.backgroundColor,
+          shape: AppDialog.shape,
+          titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+          actionsPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          actionsAlignment: MainAxisAlignment.center,
+          title: Center(
+            child: Text(
+              'select_main_currency_title'.tr(),
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 18,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ),
+          content: SizedBox(
+            width: 320,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'select_main_currency_desc'.tr(),
+                  style: const TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.35),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 12),
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: availableCurrencies.map((curr) {
+                        final code = curr['code']!;
+                        final symbol = curr['symbol']!;
+                        final label = curr['label']!;
+                        final isSelected = code == selectedCurrency;
+                        return _buildPreferenceOptionTile(
+                          isSelected: isSelected,
+                          accentColor: AppDialog.saveColor,
+                          tileHighlightColor: AppDialog.saveColor.withValues(alpha: 0.15),
+                          title: label,
+                          trailing: Text(
+                            symbol,
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: isSelected ? AppDialog.saveColor : Colors.white30,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          onTap: () => setDialogState(() => selectedCurrency = code),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            AppDialog.cancelButton(onPressed: () => Navigator.pop(ctx, null)),
+            AppDialog.primaryButton(
+              text: confirmText ?? 'create_new_action'.tr(),
+              backgroundColor: AppDialog.saveColor,
+              onPressed: selectedCurrency == null
+                  ? null
+                  : () => Navigator.pop(ctx, selectedCurrency),
+            ),
+          ],
+        );
+      },
+    ),
   );
 }
 

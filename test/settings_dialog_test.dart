@@ -11,11 +11,22 @@ import 'package:lyhvar/services/localization_service.dart';
 class MockFolderRepository implements IBudgetRepository {
   bool isDbActive = true;
   bool createDefaultCalled = false;
+  String? createdMainCurrency;
   bool exportEncryptedCalled = false;
+  bool disconnectCalled = false;
   String? safetyBackupPath;
 
   @override
   String? get lastSafetyBackupPath => safetyBackupPath;
+
+  @override
+  Future<List<Map<String, dynamic>>> listLocalBackups() async => const [];
+
+  @override
+  Future<bool> disconnectDatabase() async {
+    disconnectCalled = true;
+    return true;
+  }
 
   @override
   Future<bool> isDatabaseActive() async => isDbActive;
@@ -35,8 +46,9 @@ class MockFolderRepository implements IBudgetRepository {
   Future<List<CustomSvgIcon>> loadCustomIcons() async => [];
 
   @override
-  Future<bool> createDefaultDirectory() async {
+  Future<bool> createDefaultDirectory({String? mainCurrency}) async {
     createDefaultCalled = true;
+    createdMainCurrency = mainCurrency;
     isDbActive = true;
     return true;
   }
@@ -190,8 +202,62 @@ void main() {
       await tester.tap(find.text('Створити нову'));
       await tester.pumpAndSettle();
 
+      // Mandatory main currency picker appears with confirm disabled initially
+      expect(find.text('Оберіть головну валюту'), findsOneWidget);
+      final confirmBtn = tester.widget<ElevatedButton>(
+        find.widgetWithText(ElevatedButton, 'Створити нову'),
+      );
+      expect(confirmBtn.onPressed, isNull);
+
+      await tester.tap(find.textContaining('USD'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Створити нову'));
+      await tester.pumpAndSettle();
+
       expect(repo.createDefaultCalled, isTrue);
+      expect(repo.createdMainCurrency, equals('USD'));
       expect(find.textContaining('Створено нову чисту базу даних!'), findsOneWidget);
+    });
+
+    testWidgets('Disconnecting database asks confirmation and invokes onDisconnected without deleting data', (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(800, 1000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final repo = MockFolderRepository();
+      bool callbackInvoked = false;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => SettingsDialog.show(
+                  context,
+                  repository: repo,
+                  onDisconnected: () => callbackInvoked = true,
+                ),
+                child: const Text('Open Dialog'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open Dialog'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Відключити базу (на стартовий екран)'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Відключити поточну базу?'), findsOneWidget);
+      await tester.tap(find.text('Відключити'));
+      await tester.pumpAndSettle();
+
+      expect(repo.disconnectCalled, isTrue);
+      expect(repo.createDefaultCalled, isFalse);
+      expect(callbackInvoked, isTrue);
     });
   });
 }

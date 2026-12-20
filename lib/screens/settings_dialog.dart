@@ -2,19 +2,35 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/budget_repository_interface.dart';
+import '../services/database_safety_service.dart';
 import '../services/localization_service.dart';
+import '../widgets/app_dialog.dart';
+import '../widgets/home_preference_dialogs.dart';
 import 'sync_dialog_launcher.dart';
 
-/// Streamlined dialog for managing encrypted backups (.lyhvar), cloud synchronization, and database reset.
+/// Streamlined dialog for managing encrypted backups (.lyhvar), local auto-backups,
+/// cloud synchronization, safe disconnect, and database reset.
 class SettingsDialog extends StatefulWidget {
   final IBudgetRepository repository;
+  final VoidCallback? onDisconnected;
 
-  const SettingsDialog({super.key, required this.repository});
+  const SettingsDialog({
+    super.key,
+    required this.repository,
+    this.onDisconnected,
+  });
 
-  static Future<bool?> show(BuildContext context, {required IBudgetRepository repository}) {
+  static Future<bool?> show(
+    BuildContext context, {
+    required IBudgetRepository repository,
+    VoidCallback? onDisconnected,
+  }) {
     return showDialog<bool>(
       context: context,
-      builder: (ctx) => SettingsDialog(repository: repository),
+      builder: (ctx) => SettingsDialog(
+        repository: repository,
+        onDisconnected: onDisconnected,
+      ),
     );
   }
 
@@ -28,6 +44,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
   int _accountsCount = 0;
   int _monthsCount = 0;
   bool _didChangeData = false;
+  List<Map<String, dynamic>> _localBackups = [];
   String? _errorMessage;
   String? _successMessage;
 
@@ -42,14 +59,230 @@ class _SettingsDialogState extends State<SettingsDialog> {
       final active = await widget.repository.isDatabaseActive();
       final accounts = await widget.repository.loadAccounts();
       final months = await widget.repository.listAvailableMonths();
+      List<Map<String, dynamic>> backups = [];
+      try {
+        backups = await widget.repository.listLocalBackups();
+      } catch (_) {}
       if (mounted) {
         setState(() {
           _isDatabaseActive = active || accounts.isNotEmpty || months.isNotEmpty;
           _accountsCount = accounts.length;
           _monthsCount = months.length;
+          _localBackups = backups;
         });
       }
     } catch (_) {}
+  }
+
+  String _formatBackupDate(String? iso) {
+    if (iso == null || iso.isEmpty) return '';
+    final dt = DateTime.tryParse(iso);
+    if (dt == null) return iso;
+    final d = dt.day.toString().padLeft(2, '0');
+    final m = dt.month.toString().padLeft(2, '0');
+    final h = dt.hour.toString().padLeft(2, '0');
+    final min = dt.minute.toString().padLeft(2, '0');
+    return '$d.$m.${dt.year} $h:$min';
+  }
+
+  Future<void> _handleRestoreLocalBackupsDialog() async {
+    if (_localBackups.isEmpty) return;
+
+    final selectedPath = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppDialog.backgroundColor,
+        shape: AppDialog.shape,
+        title: Text(
+          'local_backups_title'.tr(),
+          style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+          textAlign: TextAlign.center,
+        ),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 300, maxWidth: 400),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'local_backups_desc'.tr(),
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+                const SizedBox(height: 12),
+                for (final b in _localBackups) ...[
+                  InkWell(
+                    onTap: () => Navigator.pop(ctx, b['path'] as String?),
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0F172A),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: Colors.white12),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.history_rounded, color: Color(0xFF38BDF8), size: 18),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _formatBackupDate(b['modifiedAt'] as String?),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'db_stats_summary'.tr(params: {
+                                    'accounts': '${b['accountsCount'] ?? 0}',
+                                    'months': '${b['monthsCount'] ?? 0}',
+                                  }),
+                                  style: const TextStyle(color: Colors.white54, fontSize: 11),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.restore_rounded, color: Color(0xFF10B981), size: 18),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        actionsAlignment: MainAxisAlignment.center,
+        actions: [
+          AppDialog.cancelButton(onPressed: () => Navigator.pop(ctx, null)),
+        ],
+      ),
+    );
+
+    if (selectedPath == null || !mounted) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppDialog.backgroundColor,
+        shape: AppDialog.shape,
+        title: Text(
+          'confirm_restore_local_title'.tr(),
+          style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+          textAlign: TextAlign.center,
+        ),
+        content: Text(
+          'confirm_restore_local_desc'.tr(),
+          style: const TextStyle(color: Colors.white70, fontSize: 13),
+        ),
+        actionsAlignment: MainAxisAlignment.center,
+        actions: [
+          AppDialog.cancelButton(onPressed: () => Navigator.pop(ctx, false)),
+          AppDialog.primaryButton(
+            text: 'restore_action'.tr(),
+            backgroundColor: AppDialog.businessColor,
+            onPressed: () => Navigator.pop(ctx, true),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+      _successMessage = null;
+    });
+
+    try {
+      final res = await widget.repository.restoreFromLocalBackup(selectedPath);
+      if (!mounted) return;
+      if (res['success'] == true) {
+        _didChangeData = true;
+        await _checkDatabaseStatus();
+        setState(() {
+          _isLoading = false;
+          _successMessage = 'local_backup_restored'.tr();
+        });
+      } else {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = res['error']?.toString() ?? 'restore_error'.tr();
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = e.toString();
+        });
+      }
+    }
+  }
+
+  Future<void> _handleDisconnectDatabase() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppDialog.backgroundColor,
+        shape: AppDialog.shape,
+        title: Text(
+          'disconnect_db_title'.tr(),
+          style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+          textAlign: TextAlign.center,
+        ),
+        content: Text(
+          'disconnect_db_desc'.tr(),
+          style: const TextStyle(color: Colors.white70, fontSize: 13),
+        ),
+        actionsAlignment: MainAxisAlignment.center,
+        actions: [
+          AppDialog.cancelButton(onPressed: () => Navigator.pop(ctx, false)),
+          AppDialog.primaryButton(
+            text: 'disconnect_db_action'.tr(),
+            backgroundColor: AppDialog.businessColor,
+            onPressed: () => Navigator.pop(ctx, true),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+      _successMessage = null;
+    });
+
+    try {
+      final success = await widget.repository.disconnectDatabase();
+      if (!mounted) return;
+      if (success) {
+        Navigator.pop(context, true);
+        widget.onDisconnected?.call();
+      } else {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = 'disconnect_db_error'.tr();
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = e.toString();
+        });
+      }
+    }
   }
 
   Future<String?> _promptPasswordDialog({
@@ -352,29 +585,40 @@ class _SettingsDialogState extends State<SettingsDialog> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1E293B),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text('create_new_db_title'.tr(), style: const TextStyle(color: Colors.white, fontSize: 16)),
+        backgroundColor: AppDialog.backgroundColor,
+        shape: AppDialog.shape,
+        title: Text(
+          'create_new_db_title'.tr(),
+          style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+          textAlign: TextAlign.center,
+        ),
         content: Text(
-          'create_new_db_desc'.tr(),
+          'create_new_db_desc_stats'.tr(params: {
+            'accounts': '$_accountsCount',
+            'months': '$_monthsCount',
+          }),
           style: const TextStyle(color: Colors.white70, fontSize: 13),
         ),
-        actionsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        actionsAlignment: MainAxisAlignment.center,
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text('cancel'.tr(), style: const TextStyle(color: Colors.white60)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+          AppDialog.cancelButton(onPressed: () => Navigator.pop(ctx, false)),
+          AppDialog.primaryButton(
+            text: 'create_new_action'.tr(),
+            backgroundColor: AppDialog.dangerColor,
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text('create_new_action'.tr(), style: const TextStyle(color: Colors.white)),
           ),
         ],
       ),
     );
 
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
+
+    final chosenCurrency = await showRequiredMainCurrencyDialog(
+      context,
+      confirmText: 'create_new_action'.tr(),
+    );
+    if (chosenCurrency == null || !mounted) return;
 
     setState(() {
       _isLoading = true;
@@ -383,13 +627,16 @@ class _SettingsDialogState extends State<SettingsDialog> {
     });
 
     try {
-      final success = await widget.repository.createDefaultDirectory();
+      final success = await widget.repository.createDefaultDirectory(
+        mainCurrency: chosenCurrency,
+      );
       if (!mounted) return;
       if (success) {
         _didChangeData = true;
         try {
           final prefs = await SharedPreferences.getInstance();
-          await prefs.setBool('lyhvar_onboarding_completed', true);
+          await prefs.setBool(DatabaseSafetyService.prefKeyOnboardingCompleted, true);
+          await prefs.setBool(DatabaseSafetyService.prefKeyDisconnected, false);
         } catch (_) {}
         await _checkDatabaseStatus();
         final backupPath = widget.repository.lastSafetyBackupPath;
@@ -554,6 +801,48 @@ class _SettingsDialogState extends State<SettingsDialog> {
                       ),
                     ],
                   ),
+                  if (_localBackups.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    InkWell(
+                      onTap: _isLoading ? null : _handleRestoreLocalBackupsDialog,
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0F172A),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.white12),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.history_rounded, color: Color(0xFF10B981), size: 20),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'local_backups_btn'.tr(params: {'count': '${_localBackups.length}'}),
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 1),
+                                  Text(
+                                    _formatBackupDate(_localBackups.first['modifiedAt'] as String?),
+                                    style: const TextStyle(color: Colors.white54, fontSize: 11),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Icon(Icons.chevron_right_rounded, color: Colors.white38, size: 20),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 18),
 
                   // 3. Cloud Sync Section
@@ -600,13 +889,28 @@ class _SettingsDialogState extends State<SettingsDialog> {
                   ),
                   const SizedBox(height: 18),
 
-                  // 4. Reset Action
+                  // 4. Reset & Disconnect Actions
                   _buildSectionHeader(
                     title: 'reset_section_header'.tr(),
                     icon: Icons.refresh_rounded,
                     color: const Color(0xFFF43F5E),
                   ),
                   const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF38BDF8),
+                      side: BorderSide(color: const Color(0xFF38BDF8).withValues(alpha: 0.4)),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    icon: const Icon(Icons.logout_rounded, size: 18),
+                    label: Text(
+                      'disconnect_db_btn'.tr(),
+                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+                    ),
+                    onPressed: _isLoading ? null : _handleDisconnectDatabase,
+                  ),
+                  const SizedBox(height: 8),
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
                       foregroundColor: const Color(0xFFF43F5E),

@@ -11,7 +11,9 @@ import '../models/transfer_item.dart';
 import '../models/business_asset.dart';
 import '../services/budget_repository_interface.dart';
 import '../services/business_report_service.dart';
+import '../services/database_safety_service.dart';
 import '../services/icon_catalog.dart';
+import '../services/sqlite_budget_repository.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/transaction_input_panel.dart';
 import '../widgets/transfer_input_panel.dart';
@@ -380,6 +382,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    try {
+      widget.repository.setSyncDisabledCallback(null);
+    } catch (_) {}
     _syncRunner?.stop();
     LocalizationService.instance.removeListener(_onLocaleChanged);
     BusinessFeatureService.isEnabled.removeListener(_onLocaleChanged);
@@ -457,16 +462,45 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     });
 
     try {
+      try {
+        widget.repository.setSyncDisabledCallback(() => _syncRunner?.stop());
+      } catch (_) {}
+
+      // Check explicit user disconnect on SQLite repositories so clean-start testing
+      // survives restarts without altering or wiping the saved database file.
+      SharedPreferences? prefs;
+      if (widget.repository is SqliteBudgetRepository) {
+        try {
+          prefs = await SharedPreferences.getInstance();
+        } catch (_) {}
+        if (prefs?.getBool(DatabaseSafetyService.prefKeyDisconnected) == true) {
+          _syncRunner?.stop();
+          if (mounted) {
+            setState(() {
+              _showWelcome = true;
+              _isLoading = false;
+            });
+          }
+          return;
+        }
+      }
+
       var months = await widget.repository.listAvailableMonths();
       var accounts = await widget.repository.loadAccounts();
+      if (accounts.isNotEmpty || months.isNotEmpty) {
+        try {
+          await widget.repository.syncMainCurrencyFromDatabase();
+        } catch (_) {}
+      }
       final categories = await widget.repository.loadCategories();
       final customIcons = await widget.repository.loadCustomIcons();
       IconCatalog.registerCustomIcons(customIcons);
 
       // Onboarding check: prompt user only on fresh unconfigured installs
       if (accounts.isEmpty && months.isEmpty) {
-        final prefs = await SharedPreferences.getInstance();
-        final onboardingCompleted = prefs.getBool('lyhvar_onboarding_completed') ?? false;
+        prefs ??= await SharedPreferences.getInstance();
+        final onboardingCompleted =
+            prefs.getBool(DatabaseSafetyService.prefKeyOnboardingCompleted) ?? false;
 
         if (!onboardingCompleted) {
           if (mounted) {
@@ -782,9 +816,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'База даних',
-                style: TextStyle(
+              Text(
+                'db_section_title'.tr(),
+                style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                   color: Colors.white,
@@ -816,7 +850,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        isError ? 'Помилка' : 'База даних відсутня',
+                        isError ? 'error_title'.tr() : 'db_missing'.tr(),
                         style: TextStyle(
                           color: isError ? Colors.redAccent : const Color(0xFFFBBF24),
                           fontSize: 12,
@@ -833,7 +867,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                     ? (_initErrorMessage!.contains('Permission') || _initErrorMessage!.contains('errno = 13')
                         ? 'manage_files_permission_needed'.tr()
                         : _initErrorMessage!)
-                    : 'База даних не містить записів. Створіть нову порожню базу або відновіть дані з резервної копії.',
+                    : 'db_empty_desc'.tr(),
                 style: const TextStyle(fontSize: 13, color: Colors.white70, height: 1.4),
                 textAlign: TextAlign.center,
               ),
@@ -863,13 +897,20 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   ),
                 ),
                 icon: const Icon(Icons.add_box_outlined, color: Colors.white, size: 20),
-                label: const Text(
-                  'Створити нову базу даних',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
+                label: Text(
+                  'create_default_folder'.tr(),
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
                 ),
                 onPressed: () async {
+                  final chosenCurrency = await showRequiredMainCurrencyDialog(
+                    context,
+                    confirmText: 'create_new_action'.tr(),
+                  );
+                  if (chosenCurrency == null || !mounted) return;
                   setState(() => _isLoading = true);
-                  final success = await widget.repository.createDefaultDirectory();
+                  final success = await widget.repository.createDefaultDirectory(
+                    mainCurrency: chosenCurrency,
+                  );
                   if (success) {
                     await _initData();
                   } else {
@@ -894,8 +935,19 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
                 ),
                 onPressed: () async {
-                  final changed = await SettingsDialog.show(context, repository: widget.repository);
-                  if (changed == true || await widget.repository.isDatabaseActive()) {
+                  final changed = await SettingsDialog.show(
+                    context,
+                    repository: widget.repository,
+                    onDisconnected: () {
+                      _syncRunner?.stop();
+                      if (mounted) {
+                        setState(() => _showWelcome = true);
+                      }
+                    },
+                  );
+                  if (changed == true && !_showWelcome) {
+                    await _initData();
+                  } else if (!_showWelcome && await widget.repository.isDatabaseActive()) {
                     await _initData();
                   }
                 },
@@ -937,7 +989,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             backgroundColor: const Color(0xFFEF4444),
-            content: Text('Помилка створення місяця: $e'),
+            content: Text('month_create_error'.tr(params: {'error': '$e'})),
           ),
         );
       }
@@ -3756,8 +3808,17 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       },
       onSelectFolder: () async {
         Navigator.pop(context);
-        final changed = await SettingsDialog.show(context, repository: widget.repository);
-        if (changed == true) {
+        final changed = await SettingsDialog.show(
+          context,
+          repository: widget.repository,
+          onDisconnected: () {
+            _syncRunner?.stop();
+            if (mounted) {
+              setState(() => _showWelcome = true);
+            }
+          },
+        );
+        if (changed == true && !_showWelcome) {
           await _initData();
         }
       },
@@ -3775,7 +3836,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         }
       },
       onSelectLanguage: () => showLanguagePreferenceDialog(context),
-      onSelectMainCurrency: () => showMainCurrencyPreferenceDialog(context),
+      onSelectMainCurrency: () => showMainCurrencyPreferenceDialog(
+        context,
+        repository: widget.repository,
+      ),
       onSelectTheme: () => showThemePreferenceDialog(context),
     );
   }
@@ -3792,6 +3856,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             _initErrorMessage = null;
           });
           await _initData();
+          _startSyncPolling();
           if (mounted && _currentBudget == null) {
             await _loadMonthData(_selectedMonthId);
           }

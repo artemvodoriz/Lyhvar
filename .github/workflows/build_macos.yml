@@ -10,7 +10,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -33,7 +33,7 @@ jobs:
           zip -r -y lyhvar-macos.zip *.app
 
       - name: Upload macOS App artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: lyhvar-macos-app
           path: build/macos/Build/Products/Release/lyhvar-macos.zip

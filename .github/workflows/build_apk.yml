@@ -38,8 +38,32 @@ jobs:
       - name: Run unit and widget tests
         run: flutter test
 
+      - name: Configure release signing (if secrets are provided)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > android/upload-keystore.jks
+            cat > android/key.properties <<EOF
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=upload-keystore.jks
+          EOF
+            echo "Release signing configured."
+          else
+            echo "::warning::Release signing secrets not configured; falling back to debug signing."
+          fi
+
       - name: Build Android Release APK (fdroid)
         run: flutter build apk --release --flavor fdroid
+
+      - name: Clean up signing files
+        if: always()
+        run: rm -f android/upload-keystore.jks android/key.properties
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v7

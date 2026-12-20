@@ -80,8 +80,8 @@
 ## Етап 3. Підготовка та реліз у Google Play (Пріоритет №2)
 
 - [ ] **Налаштувати Release-підпис та формат `.aab`**
-  - Згенерувати release/upload keystore (зберігати локально поза репозиторієм).
-  - Додати `android/key.properties` у `.gitignore` та налаштувати `signingConfigs.release` у `android/app/build.gradle.kts`.
+  - [x] Додати `android/key.properties`, `*.jks`, `*.keystore` у `.gitignore` та налаштувати опціональний `signingConfigs.release` у `android/app/build.gradle.kts` (і розпакування із GitHub Secrets у `.github/workflows/build_apk.yml`).
+  - [ ] Згенерувати release/upload keystore локально поза репозиторієм і додати 4 секрети в GitHub Actions (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`).
   - Перевірити збірку `flutter build appbundle --release --flavor play` та локально протестувати APK із `.aab` через `bundletool`.
 - [ ] **Пройти верифікацію Google OAuth**
   - У Google Cloud Console налаштувати OAuth Consent Screen для `driveAppdataScope` (`lib/services/google_drive_sync_provider.dart`).

@@ -1,0 +1,7 @@
+Version 1.1.0:
+• Expanded catalog to 273 icons and updated starter categories (Utilities, Travel, Gifts)
+• Hardened DB safety: canonical storage, rolling VACUUM INTO auto-backups (last 7), safe disconnect and reconnect
+• Required main currency picker on new DB creation; currency stored per database
+• Full UK/EN localization sync (610 keys)
+• Added manual Markdown (.md) export alongside Excel (.xlsx)
+• Fixed starter Cash account type flag

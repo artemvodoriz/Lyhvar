@@ -39,7 +39,7 @@
 - [ ] **Забезпечити чисту та відтворювану збірку**
   - [x] Вирівняти Gradle (`9.3.1` у `android/gradle/wrapper/gradle-wrapper.properties`) під діапазон Flutter і прибрати `--android-skip-build-dependency-validation` у `.github/workflows/build_apk.yml` (перевірити збірку `flutter build apk --release --flavor fdroid` на CI з Android SDK).
   - [x] Видалити застарілий `sqlite3_flutter_libs: ^0.6.0+eol` із `pubspec.yaml` (перевірити на CI/F-Droid, чи потрібно для `sqlite3` перемикати `hooks.user_defines.sqlite3.source: source` із `sqlite3.c` для офлайн-збірки без завантаження prebuilt-бінарників із GitHub).
-  - [x] Зафіксовано версію `version: 1.0.0+1` у `pubspec.yaml`.
+  - [x] Зафіксовано версію `version: 1.1.0+2` у `pubspec.yaml` (попередній тег `v1.0.0` / `1.0.0+1`).
 - [x] **Створити метадані Fastlane**
   - [x] Підготовлено структуру `fastlane/metadata/android/uk/` та `fastlane/metadata/android/en-US/`:
     - [x] `title.txt`

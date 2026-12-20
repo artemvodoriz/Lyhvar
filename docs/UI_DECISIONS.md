@@ -45,4 +45,11 @@
 - **Foldable Hinge Awareness**: Inspects `MediaQuery.displayFeaturesOf(context)` for vertical `DisplayFeatureType.hinge` or `DisplayFeatureType.fold` bounds to align the Left Pane and transparent hinge spacer with hardware hinges; falls back to a symmetric 50/50 split (`totalWidth / 2.0`, `seamWidth = 0.0` with no visible divider line) matching dual-screen Duo proportions (`440 x 860` per half on macOS).
 - **macOS Window Defaults (`macos/Runner/MainFlutterWindow.swift`)**: Fixed non-resizable dual-pane window at `880 x 860` (clamped to screen visible frame, `styleMask.remove(.resizable)`, `minSize == maxSize`), giving two exact `440 x 860` halves without stretching.
 
+## 8. Database Disconnect & Local Auto-Backup UI (`lib/screens/settings_dialog.dart`, `lib/screens/welcome_screen.dart`)
+- **Non-Destructive Disconnect**: `SettingsDialog` separates *Disconnect Database (Welcome Screen)* (pauses sync, sets `lyhvar_db_disconnected`, leaves `lyhvar.sqlite` intact) from *Clear & Create New Database* (shows actual account/month counts, warns sync will be disabled without touching external sync folder, uses `AppDialog.cancelButton` / `AppDialog.primaryButton`).
+- **One-Tap Reconnect**: When a saved database or local backup exists, `WelcomeScreen` displays a highlighted *Return to Previous Database* card with account/month counts and last-modified date above the 3 onboarding actions.
+- **Rolling Auto-Backup Restore**: When local backups exist, `SettingsDialog` shows a compact *Local Auto-Backups* row under the Backup section opening a timestamped list with `AppDialog` confirmation before restoring.
+- **Mandatory Main Currency Selection on New Database (`showRequiredMainCurrencyDialog`)**: Before creating a new database from either `WelcomeScreen` or `SettingsDialog`, a radio picker opens with no pre-selected currency and a disabled confirm button until the user explicitly chooses a currency; cancelling aborts creation/reset completely.
+- **Manual Export Format Selector (`lib/screens/export_screen.dart`)**: `ExportScreen` provides a 2-option format card (*Excel `.xlsx`* default in Emerald `#10B981`, *Markdown `.md`* in Sky Cyan `#38BDF8`), keeping Markdown strictly as a manual user-triggered export.
+
 

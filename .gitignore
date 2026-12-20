@@ -53,3 +53,9 @@ config.json
 
 # Widget Preview related
 .widget_preview/
+
+# Local working notes & planning documents
+docs/FIXES.md
+docs/IDEAS.md
+docs/plans/
+docs/translations_review.csv

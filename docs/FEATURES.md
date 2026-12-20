@@ -35,6 +35,8 @@ Complete inventory of user-facing features and technical capabilities currently 
 
 ## 4. Categories & Subcategories (`lib/screens/categories_screen.dart`)
 - **3 Category Types**: Expenses, Income, and Transfers (`FolderTabsBar` + `TabBarView`).
+- **Expanded Built-in Icon Catalog (`IconCatalog`)**: 273 built-in vector Tabler Icons across 10 localized categories (plus custom user-imported SVGs).
+- **Default Starter Categories**: Clean databases ship with 7 expense categories (including `Комунальні платежі`, `Транспорт`, and `Подорожі` with pre-configured subcategories), 2 income categories (`Зарплата`, `Подарунки`), and 4 transfer categories across both `BudgetRepository` and `SqliteBudgetRepository`.
 - **2-Column Subcategory Cards**: Each category card shows subcategories in a 2-column grid with edit-on-tap, delete button (`Icons.delete_outline`), and gap-aware drag-and-drop reordering (`Icons.drag_indicator`).
 - **Category Refactoring (`CategoryRefactorEngine`)**: Renaming or reorganizing categories/subcategories propagates cleanly across historical records.
 
@@ -53,11 +55,12 @@ Complete inventory of user-facing features and technical capabilities currently 
 ## 7. Multi-Currency & Localization
 - **Multi-Theme / Backdrop Presets (`ThemeService`, `MetalBackground`)**: Live-switchable visual themes in Settings (`wallpaper1.webp`, `wallpaper2.webp`) persisted across launches and structured for future color token overrides.
 - **Currency Rates (`CurrencyRateService`)**: Supports multiple currencies (`CurrencyCatalog`), selectable main currency, and automatic/manual exchange rate fetching with local caching.
-- **Bilingual UI (`LocalizationService`, `assets/translations.csv`)**: Ukrainian (`uk`) and English (`en`) switching at runtime.
+- **Bilingual UI (`LocalizationService`, `assets/translations.csv`)**: Ukrainian (`uk`) and English (`en`) switching at runtime with 610 synchronized keys across both `assets/translations.csv` and built-in Dart fallbacks (including all default starter categories/subcategories).
 
 ## 8. Persistence, Export, Backup & Sync
 - **SQLite / Drift Storage (`AppDatabase`, `SqliteBudgetRepository`)**: Local relational database with soft-deletes (`isDeleted`), `updatedAt` timestamps, and graceful exit cleanup (`AppLifecycleListener.onExitRequested`).
-- **Excel & Markdown Export (`ExportScreen`, `ExcelExportService`, `MarkdownExportService`)**: Export selected periods to `.xlsx` or Markdown files.
+- **Excel & Markdown Export (`ExportScreen`, `ExcelExportService`, `MarkdownExportService`)**: Explicit format selector in `ExportScreen` to manually export selected periods to `.xlsx` or human-readable Markdown (`.md` + companion `business/` reports and JSON metadata).
 - **Encrypted Backups (`EncryptedBackupService`, `EncryptionService`)**: Password-protected `.lyhvar` encrypted backups with inspection and restore (including `.lyhvar` safety backup).
+- **Local Safety & Rolling Auto-Backups (`DatabaseSafetyService`)**: Consistent `VACUUM INTO` daily auto-backups (7-file rotation in `Application Support/Lyhvar/backups/auto/`) with integrity verification and one-tap restore from `SettingsDialog`, protecting offline/non-sync users as well as sync users.
 - **E2EE Local Folder Sync (`SyncCoordinator`, `SyncMergeEngine`, `NativeSyncManager`, `LocalFolderSyncProvider`, `SafFolderSyncProvider`)**: Incremental delta-based LWW synchronization via a user-selected local/network folder (e.g. Syncthing/NAS), using Android Storage Access Framework (`content://`) on Android without `MANAGE_EXTERNAL_STORAGE`. *(Google Drive and iCloud UI/runtime options are currently hidden while keeping provider code intact.)*
-- **Onboarding (`WelcomeScreen`)**: New database creation, encrypted backup restore, or sync setup on first launch.
+- **Onboarding & Safe Disconnect (`WelcomeScreen`, `SettingsDialog`)**: New database creation (with mandatory main currency selection creating both starter accounts in that currency), encrypted backup restore, sync setup, non-destructive database disconnect to return to the Welcome screen for clean-start testing, and one-tap reconnect to the previous database.

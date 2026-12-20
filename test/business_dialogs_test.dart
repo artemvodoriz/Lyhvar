@@ -133,7 +133,7 @@ class _MockRepo implements IBudgetRepository {
   @override
   Future<bool> pickDirectoryOnDevice() async => true;
   @override
-  Future<bool> createDefaultDirectory() async => true;
+  Future<bool> createDefaultDirectory({String? mainCurrency}) async => true;
   @override
   Future<Map<String, dynamic>> exportSqliteBackup({String? targetDirectoryPath}) async => {'success': true};
   @override

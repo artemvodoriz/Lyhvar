@@ -100,7 +100,7 @@ abstract class IBudgetRepository {
   Future<String> getDataDirectory();
   Future<Map<String, dynamic>> setDataDirectory(String path);
   Future<bool> pickDirectoryOnDevice();
-  Future<bool> createDefaultDirectory();
+  Future<bool> createDefaultDirectory({String? mainCurrency});
   String? get lastSafetyBackupPath => null;
   Future<Map<String, dynamic>> exportSqliteBackup({String? targetDirectoryPath});
   Future<Map<String, dynamic>> exportMarkdownBackup({String? targetDirectoryPath, List<String>? monthIds});
@@ -129,6 +129,16 @@ abstract class IBudgetRepository {
     final accounts = await loadAccounts();
     return accounts.isNotEmpty;
   }
+  Future<bool> disconnectDatabase() async => false;
+  Future<bool> reconnectPreviousDatabase() async => false;
+  Future<Map<String, dynamic>?> getPreviousDatabaseInfo() async => null;
+  Future<List<Map<String, dynamic>>> listLocalBackups() async => const [];
+  Future<Map<String, dynamic>> restoreFromLocalBackup(String backupPath) async =>
+      {'success': false, 'error': 'Not implemented'};
+  void setSyncDisabledCallback(void Function()? callback) {}
+  Future<String?> getDatabaseMainCurrency() async => null;
+  Future<void> setDatabaseMainCurrency(String code) async {}
+  Future<String> syncMainCurrencyFromDatabase() async => '';
   Future<Map<String, dynamic>> saveExportedFile({
     required List<int> bytes,
     required String fileName,

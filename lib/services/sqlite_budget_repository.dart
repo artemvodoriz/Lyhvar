@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
 import '../database/app_database.dart';
 import '../models/account_model.dart';
 import '../models/business_asset.dart';
@@ -15,11 +16,14 @@ import '../models/transfer_item.dart';
 import 'budget_repository_interface.dart';
 import 'business_report_service.dart';
 import 'category_refactor_engine.dart';
+import 'currency_rate_service.dart';
+import 'database_safety_service.dart';
 import 'drift_migration_service.dart';
 import 'encrypted_backup_service.dart';
 import 'markdown_parser.dart';
 import 'month_helper.dart';
 import 'record_id.dart';
+import 'sync_merge_engine.dart';
 
 typedef BudgetMutationListener = void Function();
 
@@ -1814,28 +1818,44 @@ class SqliteBudgetRepository implements IBudgetRepository {
   }
 
   String? _lastSafetyBackupPath;
+  void Function()? _onSyncDisabled;
+
+  @override
+  void setSyncDisabledCallback(void Function()? callback) {
+    _onSyncDisabled = callback;
+  }
 
   @override
   String? get lastSafetyBackupPath => _lastSafetyBackupPath;
 
   @override
-  Future<bool> createDefaultDirectory() async {
+  Future<bool> createDefaultDirectory({String? mainCurrency}) async {
     try {
       _lastSafetyBackupPath = null;
 
-      // 1. Create safety backup of existing SQLite database strictly in private app storage
-      if (databaseFile != null && await databaseFile!.exists()) {
-        final now = DateTime.now();
-        final dateStr = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}_${now.hour.toString().padLeft(2, '0')}-${now.minute.toString().padLeft(2, '0')}';
-        final fileName = 'lyhvar_backup_$dateStr.sqlite';
+      final dbDir = databaseFile?.parent;
+      final resolvedCurrency =
+          (mainCurrency ?? CurrencyRateService.instance.mainCurrency).trim().toUpperCase();
 
-        final targetDir = databaseFile!.parent;
-        final backupFile = File('${targetDir.path}/$fileName');
-        await databaseFile!.copy(backupFile.path);
-        _lastSafetyBackupPath = backupFile.path;
+      // 1. Pause/disable local sync configuration BEFORE modifying tables so a fresh
+      // database can never overwrite or merge with an existing remote sync folder.
+      _onSyncDisabled?.call();
+      await DatabaseSafetyService.disableSyncConfig(dbDir: dbDir);
+
+      // 2. Create a consistent VACUUM INTO safety backup of existing data (skip if empty).
+      if (dbDir != null) {
+        final backupDir = Directory(p.join(dbDir.path, DatabaseSafetyService.backupsFolderName));
+        final backupFile = await DatabaseSafetyService.createConsistentBackup(
+          db: db,
+          targetDir: backupDir,
+          fallbackSourceFile: databaseFile,
+          prefix: 'lyhvar_backup',
+          skipIfEmpty: true,
+        );
+        _lastSafetyBackupPath = backupFile?.path;
       }
 
-      // 2. Wipe all tables in SQLite
+      // 3. Wipe all tables in SQLite
       await db.transaction(() async {
         await db.delete(db.transactions).go();
         await db.delete(db.transfers).go();
@@ -1850,28 +1870,28 @@ class SqliteBudgetRepository implements IBudgetRepository {
         await db.delete(db.syncMetadata).go();
       });
 
-      // 3. Clear legacy directory settings if any
-      final defaultDir = onGetDefaultDirectory != null
-          ? await onGetDefaultDirectory!()
-          : Directory('budget_data');
+      // 4. Persist the database-scoped main currency right after clearing metadata.
+      final mergeEngine = SyncMergeEngine(db: db);
+      await mergeEngine.setMainCurrency(resolvedCurrency);
+      await CurrencyRateService.instance.setMainCurrency(resolvedCurrency);
 
-      if (!await defaultDir.exists()) {
-        await defaultDir.create(recursive: true);
-      }
-      _customDataDir = defaultDir;
-      if (onPersistDirectory != null) {
-        await onPersistDirectory!(defaultDir.path);
-      }
+      // 5. Clear legacy external directory references; non-sync users do not need one.
+      _customDataDir = null;
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setBool(DatabaseSafetyService.prefKeyDisconnected, false);
+        await prefs.remove(DatabaseSafetyService.prefKeyLegacyCustomDir);
+      } catch (_) {}
 
-      // 4. Initialize clean starter accounts
-      await saveAccounts(defaultCleanAccounts);
+      // 6. Initialize clean starter accounts strictly in the chosen main currency.
+      await saveAccounts(defaultCleanAccountsForCurrency(resolvedCurrency));
 
-      // 5. Initialize clean current calendar month
+      // 7. Initialize clean current calendar month
       final now = DateTime.now();
       final currentMonthId = '${now.year}-${now.month.toString().padLeft(2, '0')}';
       await createEmptyMonth(currentMonthId);
 
-      // 6. Initialize clean starter categories
+      // 8. Initialize clean starter categories
       await saveCategories(defaultCleanCategories);
 
       notifyDataMutation();
@@ -1881,27 +1901,68 @@ class SqliteBudgetRepository implements IBudgetRepository {
     }
   }
 
-  static List<AccountModel> get defaultCleanAccounts => [
-    const AccountModel(
-      name: 'Картка',
-      currency: 'EUR',
-      icon: 'credit-card',
-      color: '#3B82F6',
-    ),
-    const AccountModel(
-      name: 'Готівка',
-      currency: 'EUR',
-      icon: 'wallet',
-      color: '#10B981',
-    ),
-  ];
+  static List<AccountModel> defaultCleanAccountsForCurrency(String currency) {
+    final code = currency.trim().toUpperCase();
+    return [
+      AccountModel(
+        name: 'Картка',
+        currency: code,
+        icon: 'credit_card',
+        color: '#3B82F6',
+      ),
+      AccountModel(
+        name: 'Готівка',
+        currency: code,
+        icon: 'wallet',
+        color: '#10B981',
+        isCash: true,
+      ),
+    ];
+  }
+
+  static List<AccountModel> get defaultCleanAccounts => defaultCleanAccountsForCurrency('EUR');
 
   static List<CategoryModel> get defaultCleanCategories => [
-    CategoryModel(name: 'Продукти', icon: 'shopping-cart', color: '#3B82F6', isIncome: false),
+    CategoryModel(name: 'Продукти', icon: 'shopping_cart', color: '#3B82F6', isIncome: false),
     CategoryModel(name: 'Житло', icon: 'home', color: '#10B981', isIncome: false),
-    CategoryModel(name: 'Транспорт', icon: 'car', color: '#F59E0B', isIncome: false),
-    CategoryModel(name: 'Розваги', icon: 'device-gamepad-2', color: '#8B5CF6', isIncome: false),
+    CategoryModel(
+      name: 'Комунальні платежі',
+      icon: 'receipt_2',
+      color: '#38BDF8',
+      isIncome: false,
+      subcategories: const [
+        SubcategoryModel(name: 'Електрика', icon: 'bolt'),
+        SubcategoryModel(name: 'Опалення', icon: 'flame'),
+        SubcategoryModel(name: 'Інтернет', icon: 'wifi'),
+        SubcategoryModel(name: 'Вода', icon: 'droplet'),
+      ],
+    ),
+    CategoryModel(
+      name: 'Транспорт',
+      icon: 'car',
+      color: '#F59E0B',
+      isIncome: false,
+      subcategories: const [
+        SubcategoryModel(name: 'Паливо', icon: 'gas_station'),
+        SubcategoryModel(name: 'Обслуговування', icon: 'engine'),
+        SubcategoryModel(name: 'Страхування', icon: 'shield_check'),
+        SubcategoryModel(name: 'Ремонт', icon: 'tool'),
+      ],
+    ),
+    CategoryModel(
+      name: 'Подорожі',
+      icon: 'plane',
+      color: '#14B8A6',
+      isIncome: false,
+      subcategories: const [
+        SubcategoryModel(name: 'Автобус', icon: 'bus'),
+        SubcategoryModel(name: 'Потяг', icon: 'train'),
+        SubcategoryModel(name: 'Таксі', icon: 'car'),
+      ],
+    ),
+    CategoryModel(name: 'Розваги', icon: 'device_gamepad_2', color: '#8B5CF6', isIncome: false),
     CategoryModel(name: 'Зарплата', icon: 'cash', color: '#10B981', isIncome: true),
+    CategoryModel(name: 'Подарунки', icon: 'gift', color: '#10B981', isIncome: true),
     ...CategoryModel.defaultTransferCategories,
   ];
 
@@ -2244,6 +2305,7 @@ class SqliteBudgetRepository implements IBudgetRepository {
         password: password,
         databaseFileToBackup: databaseFile,
       );
+      await syncMainCurrencyFromDatabase();
       notifyDataMutation();
       return {'success': true, 'summary': summary.toJson()};
     } catch (e) {
@@ -2254,16 +2316,157 @@ class SqliteBudgetRepository implements IBudgetRepository {
   @override
   Future<bool> isDatabaseActive() async {
     try {
-      final months = await listAvailableMonths();
-      if (months.isNotEmpty) return true;
-      final accounts = await loadAccounts();
-      if (accounts.isNotEmpty) return true;
-      if (databaseFile != null && await databaseFile!.exists()) {
+      final state = await DatabaseSafetyService.inspectDatabaseState(db);
+      return state.hasData;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> disconnectDatabase() async {
+    try {
+      _onSyncDisabled?.call();
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(DatabaseSafetyService.prefKeyDisconnected, true);
+      await prefs.setBool(DatabaseSafetyService.prefKeyOnboardingCompleted, false);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> reconnectPreviousDatabase() async {
+    try {
+      final state = await DatabaseSafetyService.inspectDatabaseState(db);
+      final prefs = await SharedPreferences.getInstance();
+      if (state.hasData) {
+        await prefs.setBool(DatabaseSafetyService.prefKeyDisconnected, false);
+        await prefs.setBool(DatabaseSafetyService.prefKeyOnboardingCompleted, true);
+        await syncMainCurrencyFromDatabase();
         return true;
+      }
+
+      // Fallback: if current DB was wiped/empty, try restoring from the newest local backup.
+      final backups = await listLocalBackups();
+      if (backups.isNotEmpty) {
+        final res = await restoreFromLocalBackup(backups.first['path'] as String);
+        if (res['success'] == true) {
+          await prefs.setBool(DatabaseSafetyService.prefKeyDisconnected, false);
+          await prefs.setBool(DatabaseSafetyService.prefKeyOnboardingCompleted, true);
+          await syncMainCurrencyFromDatabase();
+          return true;
+        }
       }
       return false;
     } catch (_) {
       return false;
     }
+  }
+
+  @override
+  Future<Map<String, dynamic>?> getPreviousDatabaseInfo() async {
+    try {
+      final state = await DatabaseSafetyService.inspectDatabaseState(db);
+      if (state.hasData) {
+        DateTime? modifiedAt;
+        if (databaseFile != null && await databaseFile!.exists()) {
+          final stat = await databaseFile!.stat();
+          modifiedAt = stat.modified;
+        }
+        return {
+          'source': 'active_disconnected',
+          'accountsCount': state.accountsCount,
+          'monthsCount': state.monthsCount,
+          'modifiedAt': (modifiedAt ?? DateTime.now()).toIso8601String(),
+        };
+      }
+
+      final backups = await listLocalBackups();
+      if (backups.isNotEmpty) {
+        final latest = backups.first;
+        return {
+          'source': 'local_backup',
+          'path': latest['path'],
+          'accountsCount': latest['accountsCount'],
+          'monthsCount': latest['monthsCount'],
+          'modifiedAt': latest['modifiedAt'],
+        };
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> listLocalBackups() async {
+    final dbDir = databaseFile?.parent;
+    if (dbDir == null) return const [];
+    final list = await DatabaseSafetyService.listLocalBackups(dbDir);
+    return list.map((b) => b.toJson()).toList();
+  }
+
+  @override
+  Future<Map<String, dynamic>> restoreFromLocalBackup(String backupPath) async {
+    try {
+      final dbDir = databaseFile?.parent;
+      final safetyDir = dbDir != null
+          ? Directory(p.join(dbDir.path, DatabaseSafetyService.backupsFolderName))
+          : Directory.systemTemp;
+
+      final res = await DatabaseSafetyService.restoreFromLocalBackupFile(
+        targetDb: db,
+        backupFile: File(backupPath),
+        safetyBackupDir: safetyDir,
+        fallbackSourceFile: databaseFile,
+      );
+      _lastSafetyBackupPath = res.safetyBackupPath;
+      await syncMainCurrencyFromDatabase();
+      notifyDataMutation();
+      return {
+        'success': true,
+        'accountsCount': res.accountsCount,
+        'monthsCount': res.monthsCount,
+        'safetyBackupPath': res.safetyBackupPath,
+      };
+    } catch (e) {
+      return {'success': false, 'error': e.toString()};
+    }
+  }
+
+  @override
+  Future<String?> getDatabaseMainCurrency() async {
+    return SyncMergeEngine(db: db).getMainCurrency();
+  }
+
+  @override
+  Future<void> setDatabaseMainCurrency(String code) async {
+    final normalized = code.trim().toUpperCase();
+    await SyncMergeEngine(db: db).setMainCurrency(normalized);
+    await CurrencyRateService.instance.setMainCurrency(normalized);
+    notifyDataMutation();
+  }
+
+  @override
+  Future<String> syncMainCurrencyFromDatabase() async {
+    final mergeEngine = SyncMergeEngine(db: db);
+    var resolved = await mergeEngine.getMainCurrency();
+
+    if (resolved == null) {
+      // Legacy database without stored main_currency: infer from active accounts,
+      // falling back to the app's current currency, and persist with timestamp 0
+      // so an explicit remote setting wins on future syncs.
+      resolved = await mergeEngine.inferMainCurrencyFromAccounts() ??
+          CurrencyRateService.instance.mainCurrency;
+      final state = await DatabaseSafetyService.inspectDatabaseState(db);
+      if (state.hasData) {
+        await mergeEngine.setMainCurrency(resolved, updatedAt: 0);
+      }
+    }
+
+    await CurrencyRateService.instance.setMainCurrency(resolved);
+    return resolved;
   }
 }

@@ -22,9 +22,67 @@ class SyncMergeResult {
 
 /// Core reconciliation engine implementing Last-Write-Wins (LWW) conflict resolution.
 class SyncMergeEngine {
+  static const String metaKeyMainCurrency = 'main_currency';
+  static const String metaKeyMainCurrencyUpdatedAt = 'main_currency_updated_at';
+
   final AppDatabase db;
 
   const SyncMergeEngine({required this.db});
+
+  /// Reads the database-scoped main currency code, if stored.
+  Future<String?> getMainCurrency() async {
+    final val = await getMetadata(metaKeyMainCurrency);
+    if (val == null || val.trim().isEmpty) return null;
+    return val.trim().toUpperCase();
+  }
+
+  /// Reads the timestamp of the last explicit main currency update, or 0 if unset.
+  Future<int> getMainCurrencyUpdatedAt() async {
+    final str = await getMetadata(metaKeyMainCurrencyUpdatedAt);
+    return str != null ? int.tryParse(str) ?? 0 : 0;
+  }
+
+  /// Persists the database-scoped main currency code with a timestamp for LWW sync.
+  Future<void> setMainCurrency(String code, {int? updatedAt}) async {
+    final normalized = code.trim().toUpperCase();
+    final ts = updatedAt ?? DateTime.now().millisecondsSinceEpoch;
+    await setMetadata(metaKeyMainCurrency, normalized);
+    await setMetadata(metaKeyMainCurrencyUpdatedAt, ts.toString());
+  }
+
+  /// Clears stored main currency metadata (used before restoring legacy snapshots without one).
+  Future<void> clearMainCurrency() async {
+    await (db.delete(db.syncMetadata)
+          ..where((t) => t.key.isIn([metaKeyMainCurrency, metaKeyMainCurrencyUpdatedAt])))
+        .go();
+  }
+
+  /// Infers the most frequent currency among active accounts (non-archived first).
+  Future<String?> inferMainCurrencyFromAccounts() async {
+    final allAccounts = (await db.select(db.accounts).get()).where((a) => !a.isDeleted).toList();
+    if (allAccounts.isEmpty) return null;
+
+    final activeNonArchived = allAccounts.where((a) => !a.isArchived).toList();
+    final pool = activeNonArchived.isNotEmpty ? activeNonArchived : allAccounts;
+
+    final counts = <String, int>{};
+    for (final a in pool) {
+      final code = a.currency.trim().toUpperCase();
+      if (code.isEmpty) continue;
+      counts[code] = (counts[code] ?? 0) + 1;
+    }
+    if (counts.isEmpty) return null;
+
+    String? bestCode;
+    int bestCount = -1;
+    for (final entry in counts.entries) {
+      if (entry.value > bestCount) {
+        bestCount = entry.value;
+        bestCode = entry.key;
+      }
+    }
+    return bestCode;
+  }
 
   /// Reads a metadata key from [SyncMetadata].
   Future<String?> getMetadata(String key) async {
@@ -133,6 +191,11 @@ class SyncMergeEngine {
               : t.updatedAt.isBiggerThanValue(sinceTimestamp)))
         .get();
 
+    final storedCurrency = await getMainCurrency();
+    final storedCurrencyTs = await getMainCurrencyUpdatedAt();
+    final includeMainCurrency = storedCurrency != null &&
+        (sinceTimestamp == 0 || storedCurrencyTs > sinceTimestamp);
+
     return SyncDelta(
       timestamp: now,
       deviceId: devId,
@@ -146,6 +209,8 @@ class SyncMergeEngine {
       taxAllowances: taxAllowances,
       businessAssets: businessAssets,
       customSvgIcons: customSvgIcons,
+      mainCurrency: includeMainCurrency ? storedCurrency : null,
+      mainCurrencyUpdatedAt: includeMainCurrency ? storedCurrencyTs : null,
     );
   }
 
@@ -283,6 +348,25 @@ class SyncMergeEngine {
         updatedAtOf: (r) => r.updatedAt,
         toCompanion: (r) => r.toCompanion(false),
       );
+
+      // LWW merge for database-scoped main currency metadata.
+      if (remoteDelta.mainCurrency != null && remoteDelta.mainCurrency!.trim().isNotEmpty) {
+        final incCurrency = remoteDelta.mainCurrency!.trim().toUpperCase();
+        final incTime = remoteDelta.mainCurrencyUpdatedAt ?? 0;
+        trackTime(incTime);
+        final localCurrency = await getMainCurrency();
+        final localTime = await getMainCurrencyUpdatedAt();
+        if (isBaseline || localCurrency == null || incTime >= localTime) {
+          await setMainCurrency(incCurrency, updatedAt: incTime);
+          applied++;
+        } else {
+          skipped++;
+        }
+      } else if (isBaseline) {
+        // Legacy baseline snapshot without mainCurrency: clear old metadata so the app
+        // infers currency from the restored snapshot's accounts rather than keeping stale state.
+        await clearMainCurrency();
+      }
     });
 
     return SyncMergeResult(

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'cloud_sync_provider.dart';
+import 'database_safety_service.dart';
 import 'encryption_service.dart';
 import 'local_folder_sync_provider.dart';
 import 'mobile_budget_init.dart';
@@ -103,7 +104,10 @@ class NativeSyncManager {
   Future<void> _checkAndSyncRemoteChanges() async {
     if (!_isRunning || _isSyncing) return;
     final prefs = await SharedPreferences.getInstance();
-    final password = prefs.getString('sync_password');
+    if (prefs.getBool(DatabaseSafetyService.prefKeyDisconnected) == true) return;
+    final providerType = prefs.getString(DatabaseSafetyService.prefKeySyncProvider) ?? 'none';
+    if (providerType == 'none' || providerType.isEmpty) return;
+    final password = prefs.getString(DatabaseSafetyService.prefKeySyncPassword);
     if (password == null || password.trim().isEmpty) return;
 
     final provider = await _resolveProvider(prefs);
@@ -135,8 +139,17 @@ class NativeSyncManager {
   Future<void> _runSyncCycle({bool isLocalPush = false}) async {
     if (_isSyncing) return;
     final prefs = await SharedPreferences.getInstance();
-    final password = prefs.getString('sync_password');
+    if (prefs.getBool(DatabaseSafetyService.prefKeyDisconnected) == true) return;
+    final providerType = prefs.getString(DatabaseSafetyService.prefKeySyncProvider) ?? 'none';
+    if (providerType == 'none' || providerType.isEmpty) return;
+    final password = prefs.getString(DatabaseSafetyService.prefKeySyncPassword);
     if (password == null || password.trim().isEmpty) return;
+
+    // Never push an empty database over a potentially valid remote snapshot.
+    if (isLocalPush) {
+      final state = await DatabaseSafetyService.inspectDatabaseState(repository.db);
+      if (!state.hasData) return;
+    }
 
     final provider = await _resolveProvider(prefs);
     if (provider == null) return;
@@ -151,6 +164,7 @@ class NativeSyncManager {
 
       final res = await coordinator.performSync(password: password.trim());
       if (res.changesApplied > 0) {
+        await repository.syncMainCurrencyFromDatabase();
         onDataChanged?.call();
       }
       if (res.changesUploaded > 0 || res.changesApplied > 0) {
@@ -164,10 +178,13 @@ class NativeSyncManager {
   }
 
   Future<ICloudSyncProvider?> _resolveProvider(SharedPreferences prefs) async {
-    final providerType = prefs.getString('sync_provider') ?? 'local_folder';
+    final providerType = prefs.getString(DatabaseSafetyService.prefKeySyncProvider) ?? 'none';
 
-    // Google Drive and iCloud sync are temporarily disabled in the UI/runtime.
-    if (providerType == 'google_drive' || providerType == 'icloud') {
+    // Disabled or temporarily hidden providers.
+    if (providerType == 'none' ||
+        providerType.isEmpty ||
+        providerType == 'google_drive' ||
+        providerType == 'icloud') {
       return null;
     } else {
       String? path = prefs.getString('sync_local_dir');

@@ -15,10 +15,12 @@ class DriftMigrationService {
 
   const DriftMigrationService({required this.db});
 
-  /// Checks if the database is currently empty.
+  /// Checks if the database is currently empty (no accounts and no months).
   Future<bool> isDatabaseEmpty() async {
+    final accounts = await db.select(db.accounts).get();
     final months = await db.select(db.months).get();
-    return months.isEmpty;
+    return accounts.where((a) => !a.isDeleted).isEmpty &&
+        months.where((m) => !m.isDeleted).isEmpty;
   }
 
   /// Migrates all budget files and JSON metadata from [sourceDir] into [db].

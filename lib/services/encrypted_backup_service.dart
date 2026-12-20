@@ -218,6 +218,16 @@ class EncryptedBackupService {
       for (final icon in delta.customSvgIcons) {
         await db.into(db.customSvgIcons).insertOnConflictUpdate(icon.toCompanion(false));
       }
+
+      final mergeEngine = SyncMergeEngine(db: db);
+      if (delta.mainCurrency != null && delta.mainCurrency!.trim().isNotEmpty) {
+        await mergeEngine.setMainCurrency(
+          delta.mainCurrency!,
+          updatedAt: delta.mainCurrencyUpdatedAt ?? DateTime.now().millisecondsSinceEpoch,
+        );
+      } else {
+        await mergeEngine.clearMainCurrency();
+      }
     });
 
     return summary;

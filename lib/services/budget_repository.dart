@@ -1014,7 +1014,7 @@ class BudgetRepository implements IBudgetRepository {
   }
 
   @override
-  Future<bool> createDefaultDirectory() async {
+  Future<bool> createDefaultDirectory({String? mainCurrency}) async {
     try {
       String? picked;
       if (onPickDirectory != null) {
@@ -1050,7 +1050,7 @@ class BudgetRepository implements IBudgetRepository {
       }
 
       final targetDir = Directory(targetPath);
-      await initializeCleanDirectory(targetDir);
+      await initializeCleanDirectory(targetDir, mainCurrency: mainCurrency);
       final res = await setDataDirectory(targetDir.path);
       if (res['success'] == true) {
         if (onPersistDirectory != null) {
@@ -1065,7 +1065,8 @@ class BudgetRepository implements IBudgetRepository {
   }
 
   /// Initializes a clean budget directory with default starter files if they do not exist.
-  static Future<void> initializeCleanDirectory(Directory dir) async {
+  static Future<void> initializeCleanDirectory(Directory dir, {String? mainCurrency}) async {
+    final resolvedCurrency = (mainCurrency ?? 'UAH').trim().toUpperCase();
     if (!await dir.exists()) {
       await dir.create(recursive: true);
     }
@@ -1075,7 +1076,7 @@ class BudgetRepository implements IBudgetRepository {
       const defaultCategories = [
         {
           "name": "Продукти",
-          "icon": "shopping-cart",
+          "icon": "shopping_cart",
           "color": "#3B82F6",
           "isIncome": false,
           "subcategories": []
@@ -1088,15 +1089,43 @@ class BudgetRepository implements IBudgetRepository {
           "subcategories": []
         },
         {
+          "name": "Комунальні платежі",
+          "icon": "receipt_2",
+          "color": "#38BDF8",
+          "isIncome": false,
+          "subcategories": [
+            {"name": "Електрика", "icon": "bolt"},
+            {"name": "Опалення", "icon": "flame"},
+            {"name": "Інтернет", "icon": "wifi"},
+            {"name": "Вода", "icon": "droplet"}
+          ]
+        },
+        {
           "name": "Транспорт",
           "icon": "car",
           "color": "#F59E0B",
           "isIncome": false,
-          "subcategories": []
+          "subcategories": [
+            {"name": "Паливо", "icon": "gas_station"},
+            {"name": "Обслуговування", "icon": "engine"},
+            {"name": "Страхування", "icon": "shield_check"},
+            {"name": "Ремонт", "icon": "tool"}
+          ]
+        },
+        {
+          "name": "Подорожі",
+          "icon": "plane",
+          "color": "#14B8A6",
+          "isIncome": false,
+          "subcategories": [
+            {"name": "Автобус", "icon": "bus"},
+            {"name": "Потяг", "icon": "train"},
+            {"name": "Таксі", "icon": "car"}
+          ]
         },
         {
           "name": "Розваги",
-          "icon": "device-gamepad-2",
+          "icon": "device_gamepad_2",
           "color": "#8B5CF6",
           "isIncome": false,
           "subcategories": []
@@ -1104,6 +1133,13 @@ class BudgetRepository implements IBudgetRepository {
         {
           "name": "Зарплата",
           "icon": "cash",
+          "color": "#10B981",
+          "isIncome": true,
+          "subcategories": []
+        },
+        {
+          "name": "Подарунки",
+          "icon": "gift",
           "color": "#10B981",
           "isIncome": true,
           "subcategories": []
@@ -1144,17 +1180,18 @@ class BudgetRepository implements IBudgetRepository {
 
     final accountsFile = File('${dir.path}/accounts.json');
     if (!await accountsFile.exists()) {
-      const defaultAccounts = [
+      final defaultAccounts = [
         {
           "name": "Готівка",
-          "currency": "UAH",
+          "currency": resolvedCurrency,
           "icon": "wallet",
-          "color": "#10B981"
+          "color": "#10B981",
+          "isCash": true
         },
         {
           "name": "Картка",
-          "currency": "UAH",
-          "icon": "credit-card",
+          "currency": resolvedCurrency,
+          "icon": "credit_card",
           "color": "#3B82F6"
         }
       ];
@@ -1449,4 +1486,32 @@ openingBalances:
       return false;
     }
   }
+
+  @override
+  Future<bool> disconnectDatabase() async => false;
+
+  @override
+  Future<bool> reconnectPreviousDatabase() async => false;
+
+  @override
+  Future<Map<String, dynamic>?> getPreviousDatabaseInfo() async => null;
+
+  @override
+  Future<List<Map<String, dynamic>>> listLocalBackups() async => const [];
+
+  @override
+  Future<Map<String, dynamic>> restoreFromLocalBackup(String backupPath) async =>
+      {'success': false, 'error': 'Операція підтримується тільки для бази даних SQLite'};
+
+  @override
+  void setSyncDisabledCallback(void Function()? callback) {}
+
+  @override
+  Future<String?> getDatabaseMainCurrency() async => null;
+
+  @override
+  Future<void> setDatabaseMainCurrency(String code) async {}
+
+  @override
+  Future<String> syncMainCurrencyFromDatabase() async => '';
 }

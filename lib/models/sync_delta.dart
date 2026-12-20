@@ -15,6 +15,8 @@ class SyncDelta {
   final List<TaxAllowanceEntry> taxAllowances;
   final List<BusinessAssetEntry> businessAssets;
   final List<CustomSvgIconEntry> customSvgIcons;
+  final String? mainCurrency;
+  final int? mainCurrencyUpdatedAt;
 
   const SyncDelta({
     required this.timestamp,
@@ -29,6 +31,8 @@ class SyncDelta {
     this.taxAllowances = const [],
     this.businessAssets = const [],
     this.customSvgIcons = const [],
+    this.mainCurrency,
+    this.mainCurrencyUpdatedAt,
   });
 
   factory SyncDelta.empty({String deviceId = ''}) => SyncDelta(timestamp: 0, deviceId: deviceId);
@@ -43,7 +47,8 @@ class SyncDelta {
       transfers.isEmpty &&
       taxAllowances.isEmpty &&
       businessAssets.isEmpty &&
-      customSvgIcons.isEmpty;
+      customSvgIcons.isEmpty &&
+      mainCurrency == null;
 
   Map<String, dynamic> toJson() => {
         'timestamp': timestamp,
@@ -58,6 +63,8 @@ class SyncDelta {
         'taxAllowances': taxAllowances.map((e) => e.toJson()).toList(),
         'businessAssets': businessAssets.map((e) => e.toJson()).toList(),
         'customSvgIcons': customSvgIcons.map((e) => e.toJson()).toList(),
+        if (mainCurrency != null) 'mainCurrency': mainCurrency,
+        if (mainCurrencyUpdatedAt != null) 'mainCurrencyUpdatedAt': mainCurrencyUpdatedAt,
       };
 
   String toJsonString() => jsonEncode(toJson());
@@ -106,6 +113,8 @@ class SyncDelta {
               ?.map((e) => CustomSvgIconEntry.fromJson(e as Map<String, dynamic>))
               .toList() ??
           [],
+      mainCurrency: json['mainCurrency'] as String?,
+      mainCurrencyUpdatedAt: json['mainCurrencyUpdatedAt'] as int?,
     );
   }
 

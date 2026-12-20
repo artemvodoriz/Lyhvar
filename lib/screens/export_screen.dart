@@ -71,6 +71,8 @@ class ExportScreen extends StatefulWidget {
 
 enum _ExportPreset { currentMonth, last3Months, thisYear, allTime, custom }
 
+enum _ExportFormat { excel, markdown }
+
 class _ExportScreenState extends State<ExportScreen> {
   List<String> _availableMonths = [];
   List<AccountModel> _accounts = [];
@@ -78,6 +80,7 @@ class _ExportScreenState extends State<ExportScreen> {
   late String _startMonthId;
   late String _endMonthId;
   _ExportPreset _activePreset = _ExportPreset.thisYear;
+  _ExportFormat _exportFormat = _ExportFormat.excel;
 
   bool _isLoading = true;
   bool _isExporting = false;
@@ -268,6 +271,47 @@ class _ExportScreenState extends State<ExportScreen> {
     await AppHaptics.buttonClick();
 
     try {
+      if (_exportFormat == _ExportFormat.markdown) {
+        final res = await widget.repository.exportMarkdownBackup(
+          monthIds: selectedMonthIds,
+        );
+        if (!mounted) return;
+        if (res['cancelled'] == true) return;
+
+        if (res['success'] == true) {
+          final count = res['exportedCount'] ?? selectedMonthIds.length;
+          await AppHaptics.buttonClick();
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Row(
+                  children: [
+                    const Icon(Icons.check_circle_outline, color: Color(0xFF38BDF8), size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text('${'export_md_success'.tr()}$count')),
+                  ],
+                ),
+                backgroundColor: const Color(0xFF1E293B),
+                behavior: SnackBarBehavior.floating,
+                duration: const Duration(seconds: 4),
+              ),
+            );
+          }
+        } else {
+          final err = res['error'] ?? 'export_failed'.tr();
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('${'export_failed'.tr()}: $err'),
+                backgroundColor: const Color(0xFFEF4444),
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+          }
+        }
+        return;
+      }
+
       final exportService = ExcelExportService(repository: widget.repository);
       final bytes = await exportService.generateExcelReport(
         monthIds: selectedMonthIds,
@@ -424,6 +468,10 @@ class _ExportScreenState extends State<ExportScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    // SECTION 0: Export Format Selector
+                    _buildFormatSection(),
+                    const SizedBox(height: 16),
+
                     // SECTION 1: Reporting Period Card
                     _buildPeriodCard(),
                     const SizedBox(height: 14),
@@ -701,16 +749,113 @@ class _ExportScreenState extends State<ExportScreen> {
     );
   }
 
+  Widget _buildFormatSection() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1E293B).withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'export_format_section'.tr(),
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 1.2,
+              color: Colors.white38,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _buildFormatOptionTile(
+                  format: _ExportFormat.excel,
+                  icon: Icons.table_chart_outlined,
+                  label: 'export_format_excel'.tr(),
+                  accentColor: const Color(0xFF10B981),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _buildFormatOptionTile(
+                  format: _ExportFormat.markdown,
+                  icon: Icons.description_outlined,
+                  label: 'export_format_markdown'.tr(),
+                  accentColor: const Color(0xFF38BDF8),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFormatOptionTile({
+    required _ExportFormat format,
+    required IconData icon,
+    required String label,
+    required Color accentColor,
+  }) {
+    final isSelected = _exportFormat == format;
+    return InkWell(
+      onTap: _isExporting
+          ? null
+          : () {
+              AppHaptics.selectionTick();
+              setState(() => _exportFormat = format);
+            },
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        decoration: BoxDecoration(
+          color: isSelected ? accentColor.withValues(alpha: 0.16) : const Color(0xFF0F172A),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isSelected ? accentColor : Colors.white12,
+            width: isSelected ? 1.5 : 1.0,
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 18, color: isSelected ? accentColor : Colors.white54),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                  color: isSelected ? Colors.white : Colors.white70,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildExportButton() {
-    const gradientColors = [Color(0xFF10B981), Color(0xFF059669)];
-    const shadowColor = Color(0xFF10B981);
-    final buttonText = 'export_action_button'.tr();
-    const buttonIcon = Icons.file_download_outlined;
+    final isMarkdown = _exportFormat == _ExportFormat.markdown;
+    final gradientColors = isMarkdown
+        ? const [Color(0xFF0284C7), Color(0xFF0369A1)]
+        : const [Color(0xFF10B981), Color(0xFF059669)];
+    final shadowColor = isMarkdown ? const Color(0xFF38BDF8) : const Color(0xFF10B981);
+    final buttonText = isMarkdown ? 'export_action_button_md'.tr() : 'export_action_button'.tr();
+    final buttonIcon = isMarkdown ? Icons.folder_open_rounded : Icons.file_download_outlined;
 
     return Container(
       height: 52,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           colors: gradientColors,
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -743,7 +888,7 @@ class _ExportScreenState extends State<ExportScreen> {
             : Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(buttonIcon, color: Colors.white, size: 22),
+                  Icon(buttonIcon, color: Colors.white, size: 22),
                   const SizedBox(width: 10),
                   Flexible(
                     child: Text(

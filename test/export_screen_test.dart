@@ -45,6 +45,22 @@ class _FakeExportRepository implements IBudgetRepository {
   int saveExportedFileCalls = 0;
   String? lastSavedFileName;
   List<int>? lastSavedBytes;
+  int exportMarkdownCalls = 0;
+  List<String>? lastMarkdownMonthIds;
+
+  @override
+  Future<Map<String, dynamic>> exportMarkdownBackup({
+    String? targetDirectoryPath,
+    List<String>? monthIds,
+  }) async {
+    exportMarkdownCalls++;
+    lastMarkdownMonthIds = monthIds;
+    return {
+      'success': true,
+      'exportedCount': monthIds?.length ?? 0,
+      'directory': targetDirectoryPath ?? '/tmp/md_export',
+    };
+  }
 
   @override
   Future<Map<String, dynamic>> saveExportedFile({
@@ -131,5 +147,42 @@ void main() {
     expect(repo.lastSavedFileName, contains('Експорт_Бюджет_2026_03-2026_03.xlsx'));
     expect(repo.lastSavedBytes, isNotNull);
     expect(repo.lastSavedBytes!.length, greaterThan(0));
+  });
+
+  testWidgets('ExportScreen switches to Markdown format and exports selected months', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = _FakeExportRepository();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ExportScreen(
+          repository: repo,
+          currentMonthId: '2026-03',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('ФОРМАТ ЕКСПОРТУ'), findsOneWidget);
+    await tester.tap(find.text('Файли Markdown (.md)'));
+    await tester.pumpAndSettle();
+
+    final mdBtn = find.text('Експортувати файли Markdown (.md)');
+    expect(mdBtn, findsOneWidget);
+    await tester.ensureVisible(mdBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(mdBtn);
+    await tester.runAsync(() async {
+      await Future.delayed(const Duration(milliseconds: 200));
+    });
+    await tester.pump();
+
+    expect(repo.exportMarkdownCalls, 1);
+    expect(repo.lastMarkdownMonthIds, equals(['2026-01', '2026-02', '2026-03']));
+    expect(find.textContaining('3'), findsWidgets);
   });
 }

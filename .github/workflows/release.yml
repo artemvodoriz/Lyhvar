@@ -1,0 +1,232 @@
+name: Release (Android + macOS)
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'GitHub Release tag (e.g. v1.2.0)'
+        required: true
+        type: string
+      draft:
+        description: 'Create as draft release'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    name: Build Android APK (github)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'gradle'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.7'
+          channel: 'stable'
+          cache: true
+
+      - name: Prepare FOSS build (strip Google Play Services)
+        run: ./scripts/prepare_fdroid.sh
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run static analysis
+        run: flutter analyze --no-pub
+
+      - name: Run unit and widget tests
+        run: flutter test
+
+      - name: Configure release signing (if secrets are provided)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > android/upload-keystore.jks
+            cat > android/key.properties <<EOF
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=upload-keystore.jks
+          EOF
+            echo "Release signing configured."
+          else
+            echo "::warning::Release signing secrets not configured; falling back to debug signing."
+          fi
+
+      - name: Build Android Release APK (github)
+        run: flutter build apk --release --flavor github
+
+      - name: Clean up signing files
+        if: always()
+        run: rm -f android/upload-keystore.jks android/key.properties
+
+      - name: Package APK and SHA-256 checksum
+        run: |
+          RAW_VERSION="$(grep -E '^version:' pubspec.yaml | head -n1 | sed -E 's/^version:[[:space:]]*//')"
+          APK_NAME="lyhvar-github-${RAW_VERSION}.apk"
+          OUT_DIR="dist-android"
+          mkdir -p "$OUT_DIR"
+          cp "build/app/outputs/flutter-apk/app-github-release.apk" "$OUT_DIR/$APK_NAME"
+          (cd "$OUT_DIR" && sha256sum "$APK_NAME" > "${APK_NAME}.sha256")
+          cat "$OUT_DIR/${APK_NAME}.sha256"
+
+      - name: Upload Android artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-android
+          path: dist-android/*
+          retention-days: 14
+
+  macos:
+    name: Build macOS App
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run unit and widget tests
+        run: flutter test
+
+      - name: Build macOS Release App
+        run: flutter build macos --release
+
+      - name: Package macOS ZIP and SHA-256 checksum
+        run: |
+          RAW_VERSION="$(grep -E '^version:' pubspec.yaml | head -n1 | sed -E 's/^version:[[:space:]]*//')"
+          ZIP_NAME="lyhvar-macos-${RAW_VERSION}.zip"
+          OUT_DIR="$PWD/dist-macos"
+          mkdir -p "$OUT_DIR"
+          (cd build/macos/Build/Products/Release && zip -r -y "$OUT_DIR/$ZIP_NAME" *.app)
+          (cd "$OUT_DIR" && shasum -a 256 "$ZIP_NAME" > "${ZIP_NAME}.sha256")
+          cat "$OUT_DIR/${ZIP_NAME}.sha256"
+
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-macos
+          path: dist-macos/*
+          retention-days: 14
+
+  publish:
+    name: Publish GitHub Release
+    needs: [android, macos]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Download Android artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: release-android
+          path: release-assets
+
+      - name: Download macOS artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: release-macos
+          path: release-assets
+
+      - name: Extract changelog notes for release_tag
+        id: notes
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+
+          tag = os.environ["RELEASE_TAG"].strip()
+          ver = tag.lstrip("v")
+          changelog = Path("CHANGELOG.md")
+          out_file = Path("release_notes.md")
+
+          if changelog.exists():
+              text = changelog.read_text(encoding="utf-8")
+              pattern = re.compile(
+                  rf'^## \[{re.escape(ver)}\][^\n]*\n(.*?)(?=^## \[|\Z)',
+                  re.MULTILINE | re.DOTALL,
+              )
+              m = pattern.search(text)
+              if m:
+                  body = m.group(1).strip()
+                  out_file.write_text(body + "\n", encoding="utf-8")
+                  print(f"Extracted changelog section for [{ver}] ({len(body)} chars).")
+                  with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as gh_out:
+                      gh_out.write("has_notes=true\n")
+                  raise SystemExit(0)
+
+          print(f"No matching section for [{ver}] in CHANGELOG.md; will use --generate-notes.")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as gh_out:
+              gh_out.write("has_notes=false\n")
+          PY
+
+      - name: List release assets
+        run: ls -lh release-assets
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          DRAFT: ${{ inputs.draft }}
+          HAS_NOTES: ${{ steps.notes.outputs.has_notes }}
+        run: |
+          TAG="$(echo "$RELEASE_TAG" | xargs)"
+          if [ -z "$TAG" ]; then
+            echo "::error::release_tag cannot be empty."
+            exit 1
+          fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; uploading assets with --clobber."
+            gh release upload "$TAG" release-assets/* --clobber
+            if [ "$HAS_NOTES" = "true" ]; then
+              gh release edit "$TAG" --notes-file release_notes.md
+            fi
+          else
+            ARGS=(
+              "$TAG" release-assets/*
+              --target "${{ github.sha }}"
+              --title "$TAG"
+            )
+            if [ "$DRAFT" = "true" ]; then
+              ARGS+=(--draft)
+            else
+              ARGS+=(--latest)
+            fi
+            if [ "$HAS_NOTES" = "true" ]; then
+              ARGS+=(--notes-file release_notes.md)
+            else
+              ARGS+=(--generate-notes)
+            fi
+            gh release create "${ARGS[@]}"
+          fi

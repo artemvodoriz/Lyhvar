@@ -4,6 +4,24 @@ All notable changes to **Lyhvar** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2027-01-01
+
+### Added
+- GitHub Releases in-app updater for the Android `github` flavor (`AppUpdateService`, `AppUpdateDialog`) with weekly background checks, streaming APK download progress, SHA-256 verification, and Android unknown-sources permission guidance.
+- Clickable app version footer in the navigation drawer showing a subtle emerald dot indicator when a newer release is available, allowing manual update checks anytime.
+- Optional Android release signing support in CI (`signingConfigs.release` activated only when keystore secrets are present).
+- Combined `Release (Android + macOS)` GitHub Actions workflow that builds Android and macOS artifacts in parallel and publishes a GitHub Release with changelog notes from `CHANGELOG.md`.
+
+### Changed
+- Converted annual chart totals in `ChartsScreen` to SQLite SQL aggregation (`SUM` / `GROUP BY` via `loadYearCurrencyTotals`), loading full month data only for the selected month.
+- Decomposed 5 large modules (`account_dialogs.dart`, `excel_export_service.dart`, `charts_screen.dart`, `categories_screen.dart`, `sqlite_budget_repository.dart`) into smaller focused `part` files with no API or behavior changes.
+- Removed legacy `BudgetRepository` (Markdown-file repository) and dead helpers in `MobileBudgetInit`, migrating repository tests to in-memory `SqliteBudgetRepository`. Manual Markdown export/import remains intact via `MarkdownExportService` and `MarkdownParser`.
+- Synchronized localization dictionary to 625 Ukrainian/English keys across `assets/translations.csv` and built-in Dart fallbacks.
+
+### Fixed
+- Fixed a dual-pane navigation bug where tapping two entries sequentially (expense, income, or transfer) caused Back or Save to reopen a blank new-entry form instead of returning to the parent screen (`_captureReturnShellMode()`).
+- Cleared the opposite `_editingTx` / `_editingTransfer` state when switching directly between transaction and transfer edit forms.
+
 ## [1.1.0] - 2026-12-20
 
 ### Added

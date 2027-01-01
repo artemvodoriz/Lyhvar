@@ -79,13 +79,13 @@ class HomeFeedHelper {
                 (cat.startsWith('виплата за ') && cat.endsWith(target)) ||
                 (cat.startsWith('payment for ') && cat.endsWith(target)));
         if (tx.account == selectedAccountFilter || matchesCredit) {
-          items.add(TransactionFeedItem(tx, i));
+          items.add(TransactionFeedItem(tx, i, budget.monthId));
         }
       }
       for (int i = budget.transfers.length - 1; i >= 0; i--) {
         final tr = budget.transfers[i];
         if (tr.fromAccount == selectedAccountFilter || tr.toAccount == selectedAccountFilter) {
-          items.add(TransferFeedItem(tr, i));
+          items.add(TransferFeedItem(tr, i, budget.monthId));
         }
       }
     } else {
@@ -94,13 +94,13 @@ class HomeFeedHelper {
         if (filter == 'all' ||
             (filter == 'expense' && tx.isExpense) ||
             (filter == 'income' && !tx.isExpense)) {
-          items.add(TransactionFeedItem(tx, i));
+          items.add(TransactionFeedItem(tx, i, budget.monthId));
         }
       }
 
       if (filter == 'all' || filter == 'transfer') {
         for (int i = budget.transfers.length - 1; i >= 0; i--) {
-          items.add(TransferFeedItem(budget.transfers[i], i));
+          items.add(TransferFeedItem(budget.transfers[i], i, budget.monthId));
         }
       }
     }
@@ -347,8 +347,8 @@ class HomeFeedTabList extends StatelessWidget {
   final List<FeedItem> feedItems;
   final ScrollController scrollController;
   final PageStorageKey<String> listKey;
-  final Widget Function(TransactionItem tx, int index) buildTransactionCard;
-  final Widget Function(TransferItem tr, int index) buildTransferCard;
+  final Widget Function(TransactionItem tx, int index, String? monthId) buildTransactionCard;
+  final Widget Function(TransferItem tr, int index, String? monthId) buildTransferCard;
   final bool useAlphaMask;
 
   const HomeFeedTabList({
@@ -393,9 +393,9 @@ class HomeFeedTabList extends StatelessWidget {
               itemBuilder: (context, index) {
                 final item = feedItems[index];
                 if (item is TransactionFeedItem) {
-                  return buildTransactionCard(item.transaction, item.index);
+                  return buildTransactionCard(item.transaction, item.index, item.monthId);
                 } else if (item is TransferFeedItem) {
-                  return buildTransferCard(item.transfer, item.index);
+                  return buildTransferCard(item.transfer, item.index, item.monthId);
                 }
                 return const SizedBox.shrink();
               },

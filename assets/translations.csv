@@ -609,3 +609,18 @@ export_success,Файл успішно експортовано,File exported su
 Продаж валюти,Продаж валюти,Currency Exchange
 Отримання готівки,Отримання готівки,Cash Withdrawal
 Поповнення рахунку,Поповнення рахунку,Account Top-Up
+update_available_title,Доступне оновлення,Update Available
+update_changelog_label,Що нового:,What's new:
+update_later,Не зараз,Later
+update_now,Оновити,Update
+update_checking,Перевірка оновлень...,Checking for updates...
+update_up_to_date,Ви використовуєте останню версію,You're using the latest version
+update_check_failed,Не вдалося перевірити оновлення,Could not check for updates
+update_downloading,Завантаження...,Downloading...
+update_verifying,Перевірка цілісності файлу...,Verifying file integrity...
+update_checksum_failed,Контрольна сума файлу не збігається. Спробуйте ще раз.,File checksum mismatch. Please try again.
+update_permission_desc,Щоб встановити оновлення дозвольте додатку встановлення з невідомих джерел у налаштуваннях Android.,To install this update allow installing unknown apps in Android settings.
+update_open_settings,Налаштування,Settings
+update_installer_opened,Інсталятор Android відкрито. Підтвердіть оновлення щоб зберегти всі дані.,Android installer opened. Confirm the update to keep all your data.
+update_install_failed,Не вдалося запустити інсталятор Android.,Could not launch the Android installer.
+update_retry,Спробувати знову,Try again

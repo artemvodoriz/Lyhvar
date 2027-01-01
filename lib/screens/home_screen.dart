@@ -9,6 +9,7 @@ import '../models/monthly_budget.dart';
 import '../models/transaction_item.dart';
 import '../models/transfer_item.dart';
 import '../models/business_asset.dart';
+import '../services/app_update_service.dart';
 import '../services/budget_repository_interface.dart';
 import '../services/business_report_service.dart';
 import '../services/database_safety_service.dart';
@@ -22,6 +23,7 @@ import '../widgets/transfer_icon.dart';
 import '../widgets/lyhvar_logo.dart';
 import '../widgets/metal_background.dart';
 import '../widgets/app_dialog.dart';
+import '../widgets/app_update_dialog.dart';
 import '../widgets/confirm_delete_dialog.dart';
 import '../widgets/confirm_month_create_dialog.dart';
 import '../widgets/vfd_display.dart';
@@ -560,6 +562,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         });
       }
       await _loadMonthData(_selectedMonthId);
+      unawaited(_initAppUpdates());
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -2225,9 +2228,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         );
       },
       transactionCardBuilder: (context, tx, originalIndex) =>
-          _buildTransactionCard(tx, originalIndex, null, true),
+          _buildTransactionCard(tx, originalIndex, budget?.monthId ?? _selectedMonthId, true),
       onTransactionTap: (tx, originalIndex) =>
-          _startEditTransaction(tx, originalIndex),
+          _startEditTransaction(tx, originalIndex, budget?.monthId ?? _selectedMonthId),
     );
   }
 
@@ -2318,32 +2321,32 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   feedItems: _buildFeedItemsForFilter(budget, 'all'),
                   scrollController: _feedScrollController,
                   listKey: const PageStorageKey('home_feed_list_key'),
-                  buildTransactionCard: (tx, idx) => _buildTransactionCard(tx, idx),
-                  buildTransferCard: (tr, idx) => _buildTransferCard(tr, idx),
+                  buildTransactionCard: (tx, idx, monthId) => _buildTransactionCard(tx, idx, monthId),
+                  buildTransferCard: (tr, idx, monthId) => _buildTransferCard(tr, idx, monthId),
                   useAlphaMask: true,
                 ),
                 HomeFeedTabList(
                   feedItems: _buildFeedItemsForFilter(budget, 'expense'),
                   scrollController: _expenseFeedScrollController,
                   listKey: const PageStorageKey('home_feed_expense_key'),
-                  buildTransactionCard: (tx, idx) => _buildTransactionCard(tx, idx),
-                  buildTransferCard: (tr, idx) => _buildTransferCard(tr, idx),
+                  buildTransactionCard: (tx, idx, monthId) => _buildTransactionCard(tx, idx, monthId),
+                  buildTransferCard: (tr, idx, monthId) => _buildTransferCard(tr, idx, monthId),
                   useAlphaMask: true,
                 ),
                 HomeFeedTabList(
                   feedItems: _buildFeedItemsForFilter(budget, 'income'),
                   scrollController: _incomeFeedScrollController,
                   listKey: const PageStorageKey('home_feed_income_key'),
-                  buildTransactionCard: (tx, idx) => _buildTransactionCard(tx, idx),
-                  buildTransferCard: (tr, idx) => _buildTransferCard(tr, idx),
+                  buildTransactionCard: (tx, idx, monthId) => _buildTransactionCard(tx, idx, monthId),
+                  buildTransferCard: (tr, idx, monthId) => _buildTransferCard(tr, idx, monthId),
                   useAlphaMask: true,
                 ),
                 HomeFeedTabList(
                   feedItems: _buildFeedItemsForFilter(budget, 'transfer'),
                   scrollController: _transferFeedScrollController,
                   listKey: const PageStorageKey('home_feed_transfer_key'),
-                  buildTransactionCard: (tx, idx) => _buildTransactionCard(tx, idx),
-                  buildTransferCard: (tr, idx) => _buildTransferCard(tr, idx),
+                  buildTransactionCard: (tx, idx, monthId) => _buildTransactionCard(tx, idx, monthId),
+                  buildTransferCard: (tr, idx, monthId) => _buildTransferCard(tr, idx, monthId),
                   useAlphaMask: true,
                 ),
               ],
@@ -3841,7 +3844,87 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         repository: widget.repository,
       ),
       onSelectTheme: () => showThemePreferenceDialog(context),
+      onTapVersion: () {
+        Navigator.pop(context);
+        unawaited(_handleManualUpdateCheck());
+      },
     );
+  }
+
+  Future<void> _initAppUpdates() async {
+    final service = AppUpdateService.instance;
+    await service.getInstalledVersion();
+    if (!service.isSupported || !mounted) return;
+    await service.cleanupOldApks();
+
+    final result = await service.checkForUpdate();
+    if (!mounted || _showWelcome) return;
+    if (result.status == UpdateCheckStatus.available &&
+        result.update != null &&
+        result.installedVersion != null) {
+      await AppUpdateDialog.show(
+        context,
+        update: result.update!,
+        installedVersion: result.installedVersion!,
+        service: service,
+      );
+    }
+  }
+
+  Future<void> _handleManualUpdateCheck() async {
+    final service = AppUpdateService.instance;
+    final installed = await service.getInstalledVersion();
+    if (!service.isSupported || !mounted) return;
+
+    final cached = service.availableUpdate.value;
+    if (cached != null && AppUpdateService.isNewerRelease(installed, cached)) {
+      await AppUpdateDialog.show(
+        context,
+        update: cached,
+        installedVersion: installed,
+        service: service,
+      );
+      return;
+    }
+
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger?.showSnackBar(
+      SnackBar(
+        content: Text('update_checking'.tr()),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+
+    final result = await service.checkForUpdate(force: true);
+    if (!mounted) return;
+    messenger?.hideCurrentSnackBar();
+
+    if ((result.status == UpdateCheckStatus.available ||
+            result.status == UpdateCheckStatus.dismissed) &&
+        result.update != null &&
+        result.installedVersion != null) {
+      await AppUpdateDialog.show(
+        context,
+        update: result.update!,
+        installedVersion: result.installedVersion!,
+        service: service,
+      );
+    } else if (result.status == UpdateCheckStatus.upToDate) {
+      messenger?.showSnackBar(
+        SnackBar(
+          content: Text('update_up_to_date'.tr()),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    } else if (result.status == UpdateCheckStatus.error) {
+      messenger?.showSnackBar(
+        SnackBar(
+          content: Text('update_check_failed'.tr()),
+          backgroundColor: AppDialog.dangerColor,
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    }
   }
 
   @override

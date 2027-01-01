@@ -1,8 +1,9 @@
-import 'dart:io';
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lyhvar/database/app_database.dart';
 import 'package:lyhvar/models/custom_svg_icon.dart';
-import 'package:lyhvar/services/budget_repository.dart';
 import 'package:lyhvar/services/icon_catalog.dart';
+import 'package:lyhvar/services/sqlite_budget_repository.dart';
 
 void main() {
   group('CustomSvgIcon Unit Tests', () {
@@ -182,22 +183,20 @@ void main() {
     });
   });
 
-  group('BudgetRepository Custom Icons Persistence Tests', () {
-    late Directory tempDir;
-    late BudgetRepository repo;
+  group('SqliteBudgetRepository Custom Icons Persistence Tests', () {
+    late AppDatabase db;
+    late SqliteBudgetRepository repo;
 
     setUp(() async {
-      tempDir = await Directory.systemTemp.createTemp('lyhvar_test_svg_');
-      repo = BudgetRepository(budgetDir: tempDir);
+      db = AppDatabase(NativeDatabase.memory());
+      repo = SqliteBudgetRepository(db: db);
     });
 
     tearDown(() async {
-      if (await tempDir.exists()) {
-        await tempDir.delete(recursive: true);
-      }
+      await db.close();
     });
 
-    test('Saves and loads custom SVG icons from custom_icons.json', () async {
+    test('Saves and loads custom SVG icons in SQLite', () async {
       final initial = await repo.loadCustomIcons();
       expect(initial, isEmpty);
 
@@ -213,38 +212,11 @@ void main() {
 
       await repo.saveCustomIcons(testIcons);
 
-      final jsonFile = File('${tempDir.path}/custom_icons.json');
-      expect(await jsonFile.exists(), isTrue);
-
       final loaded = await repo.loadCustomIcons();
       expect(loaded.length, equals(1));
       expect(loaded.first.id, equals('svg_star_1'));
       expect(loaded.first.name, equals('Зірка'));
       expect(loaded.first.tags, contains('фаворит'));
-    });
-
-    test('Automatically migrates legacy custom icon categories to "Мої SVG"', () async {
-      final jsonFile = File('${tempDir.path}/custom_icons.json');
-      await jsonFile.writeAsString('''
-[
-  {
-    "id": "svg_legacy_1",
-    "name": "Legacy Icon",
-    "category": "Фінанси",
-    "svgString": "<svg viewBox=\\"0 0 24 24\\"><circle cx=\\"12\\" cy=\\"12\\" r=\\"10\\"/></svg>",
-    "tags": []
-  }
-]
-''');
-
-      final loaded = await repo.loadCustomIcons();
-      expect(loaded.length, equals(1));
-      expect(loaded.first.category, equals(IconCatalog.catCustomSvg));
-
-      // Verifies that custom_icons.json was updated with 'Мої SVG'
-      final rawUpdated = await jsonFile.readAsString();
-      expect(rawUpdated.contains(IconCatalog.catCustomSvg), isTrue);
-      expect(rawUpdated.contains('Фінанси'), isFalse);
     });
   });
 }

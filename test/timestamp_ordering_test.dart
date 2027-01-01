@@ -1,10 +1,11 @@
-import 'dart:io';
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lyhvar/database/app_database.dart';
 import 'package:lyhvar/models/monthly_budget.dart';
 import 'package:lyhvar/models/transaction_item.dart';
 import 'package:lyhvar/models/transfer_item.dart';
-import 'package:lyhvar/services/budget_repository.dart';
 import 'package:lyhvar/services/markdown_parser.dart';
+import 'package:lyhvar/services/sqlite_budget_repository.dart';
 
 void main() {
   group('Timestamp & Record Sequence Tests', () {
@@ -90,29 +91,23 @@ opening_balances:
       expect(serialized, contains('| 2026-10-01 | Продукти |'));
     });
 
-    test('BudgetRepository appends new transactions to end of list without sorting', () async {
-      final tempDir = await Directory.systemTemp.createTemp('budget_sort_test_');
-      final repo = BudgetRepository(budgetDir: tempDir);
+    test('SqliteBudgetRepository appends new transactions in insertion order', () async {
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final repo = SqliteBudgetRepository(db: db);
 
-      const initialMd = '''---
-month: 2026-10
-title: Жовтень 2026
----
+      await repo.saveMonth(MonthlyBudget(
+        monthId: '2026-10',
+        title: 'Жовтень 2026',
+        openingBalances: {'DB Euro': 1000.0},
+        transfers: [],
+        transactions: [
+          TransactionItem(date: '2026-10-01', category: 'Запис А', account: 'DB Euro', amount: -10.0),
+          TransactionItem(date: '2026-10-01', category: 'Запис Б', account: 'DB Euro', amount: -20.0),
+          TransactionItem(date: '2026-10-01', category: 'Запис В', account: 'DB Euro', amount: -30.0),
+        ],
+      ));
 
-# Бюджет: Жовтень 2026
-
-## Транзакції
-| Дата | Категорія | Підкатегорія | Примітка | Рахунок | Сума | Валюта |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 2026-10-01 | Запис А |  |  | DB Euro | -10.00 | EUR |
-| 2026-10-01 | Запис Б |  |  | DB Euro | -20.00 | EUR |
-| 2026-10-01 | Запис В |  |  | DB Euro | -30.00 | EUR |
-''';
-
-      final file = File('${tempDir.path}/2026-10.md');
-      await file.writeAsString(initialMd);
-
-      // Add a record on 2026-10-01
       await repo.addTransaction(
         monthId: '2026-10',
         transaction: const TransactionItem(
@@ -123,7 +118,6 @@ title: Жовтень 2026
         ),
       );
 
-      // Add another record on 2026-10-01
       await repo.addTransaction(
         monthId: '2026-10',
         transaction: const TransactionItem(
@@ -138,7 +132,6 @@ title: Жовтень 2026
       expect(loaded, isNotNull);
       final txCategories = loaded!.transactions.map((t) => t.category).toList();
 
-      // Records strictly preserve their sequential position in the file as appended:
       expect(txCategories, equals([
         'Запис А',
         'Запис Б',
@@ -146,20 +139,6 @@ title: Жовтень 2026
         'Запис Г (Новий перший)',
         'Запис Д (Новий другий)',
       ]));
-
-      // Verify physical markdown file has them strictly at the end
-      final rawSaved = await file.readAsString();
-      final posA = rawSaved.indexOf('Запис А');
-      final posB = rawSaved.indexOf('Запис Б');
-      final posV = rawSaved.indexOf('Запис В');
-      final posG = rawSaved.indexOf('Запис Г');
-      final posD = rawSaved.indexOf('Запис Д');
-      expect(posA < posB, isTrue);
-      expect(posB < posV, isTrue);
-      expect(posV < posG, isTrue);
-      expect(posG < posD, isTrue);
-
-      await tempDir.delete(recursive: true);
     });
 
     test('Feed ordering displays same-day items in reverse file order (bottom-to-top)', () {

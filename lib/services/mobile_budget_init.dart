@@ -3,7 +3,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'budget_repository.dart';
 
 /// Helper for managing storage and directory selection on mobile platforms (Android/iOS).
 class MobileBudgetInit {
@@ -97,37 +96,5 @@ class MobileBudgetInit {
     } catch (_) {}
 
     return false;
-  }
-
-  /// Resolves the working budget directory. Returns null if no folder has been configured yet.
-  static Future<Directory?> resolveDirectory({String fallbackPath = 'budget_data'}) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final savedPath = prefs.getString(_prefKeyCustomDir);
-
-      if (savedPath != null && savedPath.trim().isNotEmpty) {
-        final customDir = Directory(savedPath.trim());
-        if (await customDir.exists()) {
-          return customDir;
-        }
-      }
-
-      // Check legacy config.json if present and exists
-      final legacyDir = await BudgetRepository.resolveInitialBudgetDir(fallbackPath: '');
-      if (legacyDir.path.isNotEmpty && await legacyDir.exists()) {
-        return legacyDir;
-      }
-
-      // When no directory has been configured yet, return null so the user is prompted to choose or create
-      return null;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  /// Initializes a clean, empty budget repository structure in the given directory.
-  /// Does NOT contain any personal user transactions or balances.
-  static Future<void> initializeCleanDirectory(Directory dir) async {
-    await BudgetRepository.initializeCleanDirectory(dir);
   }
 }

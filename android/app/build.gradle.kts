@@ -79,6 +79,9 @@ android {
 
     flavorDimensions += "distribution"
     productFlavors {
+        create("github") {
+            dimension = "distribution"
+        }
         create("fdroid") {
             dimension = "distribution"
         }

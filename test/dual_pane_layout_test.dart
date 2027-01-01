@@ -9,6 +9,7 @@ import 'package:lyhvar/models/monthly_budget.dart';
 import 'package:lyhvar/models/transaction_item.dart';
 import 'package:lyhvar/screens/home_screen.dart';
 import 'package:lyhvar/services/budget_repository_interface.dart';
+import 'package:lyhvar/services/localization_service.dart';
 import 'package:lyhvar/widgets/transaction_input_panel.dart';
 
 class _MockDualPaneRepository implements IBudgetRepository {
@@ -51,6 +52,14 @@ class _MockDualPaneRepository implements IBudgetRepository {
 
   @override
   Future<Map<String, String>> getCreditFirstBusinessMonths() async => {};
+
+  @override
+  Future<void> updateTransaction({
+    required String monthId,
+    required int transactionIndex,
+    required TransactionItem oldTransaction,
+    required TransactionItem newTransaction,
+  }) async {}
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -379,5 +388,45 @@ void main() {
     final iosFeedRect = tester.getRect(find.byKey(const ValueKey('dual_pane_feed_pane')));
     expect(iosFeedRect.left, closeTo(0.0, 0.1));
     expect(iosFeedRect.right, lessThanOrEqualTo(iosControlRect.left));
+  });
+
+  testWidgets('Dual-pane tapping two entries sequentially returns to home on back and save', (tester) async {
+    tester.view.physicalSize = const Size(880, 860);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = _createSampleRepo();
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData.dark().copyWith(platform: TargetPlatform.macOS),
+      home: HomeScreen(repository: repo, initialShellMode: AppShellMode.home),
+    ));
+    await tester.pumpAndSettle();
+
+    // Tap first entry, then immediately tap second entry while still in edit mode
+    await tester.tap(find.textContaining('Groceries'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TransactionInputPanel), findsOneWidget);
+
+    await tester.tap(find.textContaining('Coffee'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TransactionInputPanel), findsOneWidget);
+
+    // Pressing Back must return to Home instead of opening a blank new-entry form
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+    expect(find.byType(TransactionInputPanel), findsNothing);
+
+    // Repeat and Save the last selected entry: must also return to Home
+    await tester.tap(find.textContaining('Groceries'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Coffee'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TransactionInputPanel), findsOneWidget);
+
+    final saveButton = find.text('save_changes'.tr());
+    await tester.tap(saveButton);
+    await tester.pumpAndSettle();
+    expect(find.byType(TransactionInputPanel), findsNothing);
   });
 }

@@ -6,7 +6,6 @@ import '../models/monthly_budget.dart';
 import '../models/transaction_item.dart';
 import '../services/app_haptics.dart';
 import '../services/budget_repository_interface.dart';
-import '../services/budget_summary_service.dart';
 import '../services/currency_catalog.dart';
 import '../services/currency_rate_service.dart';
 import '../services/localization_service.dart';
@@ -14,6 +13,10 @@ import '../services/month_helper.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/confirm_month_create_dialog.dart';
 import '../widgets/metal_background.dart';
+
+part 'charts_month_picker.dart';
+part 'charts_category_sheet.dart';
+part 'charts_painters.dart';
 
 /// Screen for visualizing annual financial trends and monthly expense breakdown.
 class ChartsScreen extends StatefulWidget {
@@ -44,7 +47,8 @@ class _ChartsScreenState extends State<ChartsScreen> {
 
   List<String> _availableMonths = [];
   List<String> _availableYears = [];
-  final Map<String, MonthlyBudget?> _yearBudgets = {};
+  List<MonthlyCurrencyTotal> _yearTotals = [];
+  MonthlyBudget? _selectedMonthBudget;
   List<CategoryModel> _categories = [];
   Map<String, AccountModel> _accountMap = {};
 
@@ -130,11 +134,10 @@ class _ChartsScreenState extends State<ChartsScreen> {
     }
   }
 
-  Future<void> _loadYearBudgets() async {
-    _yearBudgets.clear();
+  Future<List<MonthlyCurrencyTotal>> _loadYearTotalsFallback(String year) async {
     final availableSet = _availableMonths.toSet();
     final monthIds = [
-      for (int m = 1; m <= 12; m++) '$_selectedYear-${m.toString().padLeft(2, '0')}',
+      for (int m = 1; m <= 12; m++) '$year-${m.toString().padLeft(2, '0')}',
     ];
 
     final loaded = await Future.wait(
@@ -148,8 +151,71 @@ class _ChartsScreenState extends State<ChartsScreen> {
       }),
     );
 
+    final totals = <MonthlyCurrencyTotal>[];
     for (int i = 0; i < monthIds.length; i++) {
-      _yearBudgets[monthIds[i]] = loaded[i];
+      final b = loaded[i];
+      if (b == null) continue;
+      final grouped = <String, double>{};
+      for (final tx in b.transactions) {
+        if (tx.amount == 0) continue;
+        final isInc = tx.amount > 0;
+        final curr = _resolveTxCurrency(tx);
+        final key = '${isInc ? 1 : 0}|$curr';
+        grouped[key] = (grouped[key] ?? 0.0) + tx.amount.abs();
+      }
+      for (final entry in grouped.entries) {
+        final sep = entry.key.indexOf('|');
+        totals.add(MonthlyCurrencyTotal(
+          monthId: monthIds[i],
+          currency: entry.key.substring(sep + 1),
+          isIncome: entry.key.startsWith('1|'),
+          total: entry.value,
+        ));
+      }
+    }
+    return totals;
+  }
+
+  Future<void> _loadSelectedMonthBudget(String monthId) async {
+    MonthlyBudget? budget;
+    if (_availableMonths.contains(monthId)) {
+      try {
+        budget = await widget.repository.loadMonth(monthId);
+      } catch (_) {
+        budget = null;
+      }
+    }
+    if (mounted && _selectedMonthId == monthId) {
+      setState(() => _selectedMonthBudget = budget);
+    }
+  }
+
+  Future<void> _loadYearBudgets() async {
+    final repo = widget.repository;
+    final targetYear = _selectedYear;
+    final targetMonthId = _selectedMonthId;
+
+    final totalsFuture = repo is IAnnualSummaryRepository
+        ? (repo as IAnnualSummaryRepository).loadYearCurrencyTotals(targetYear)
+        : _loadYearTotalsFallback(targetYear);
+
+    final selectedFuture = _availableMonths.contains(targetMonthId)
+        ? repo.loadMonth(targetMonthId).catchError((_) => null)
+        : Future<MonthlyBudget?>.value(null);
+
+    final totals = await totalsFuture;
+    final selectedBudget = await selectedFuture;
+
+    if (mounted) {
+      if (_selectedYear == targetYear) {
+        _yearTotals = totals;
+      }
+      if (_selectedMonthId == targetMonthId) {
+        _selectedMonthBudget = selectedBudget;
+      }
+    } else {
+      _yearTotals = totals;
+      _selectedMonthBudget = selectedBudget;
     }
 
     // Default chart hover to current selected month if in this year
@@ -183,6 +249,8 @@ class _ChartsScreenState extends State<ChartsScreen> {
     if (yearChanged) {
       await _loadYearBudgets();
       if (mounted) setState(() {});
+    } else {
+      await _loadSelectedMonthBudget(newMonthId);
     }
   }
 
@@ -291,31 +359,30 @@ class _ChartsScreenState extends State<ChartsScreen> {
     final List<double> monthlyIncomes = List.filled(12, 0.0);
     final List<double> monthlyExpenses = List.filled(12, 0.0);
     final List<double> monthlyNets = List.filled(12, 0.0);
+    final yearPrefix = '$_selectedYear-';
 
-    for (int m = 1; m <= 12; m++) {
-      final mId = '$_selectedYear-${m.toString().padLeft(2, '0')}';
-      final b = _yearBudgets[mId];
-      if (b != null) {
-        final inc = BudgetSummaryService.calculateTotalIncomeInCurrency(
-          b,
-          _accountMap,
-          targetCurrency: targetCurrency,
-        );
-        final exp = BudgetSummaryService.calculateTotalExpenseInCurrency(
-          b,
-          _accountMap,
-          targetCurrency: targetCurrency,
-        );
-
-        final net = inc - exp;
-
-        monthlyIncomes[m - 1] = inc;
-        monthlyExpenses[m - 1] = exp;
-        monthlyNets[m - 1] = net;
-
-        totalIncome += inc;
-        totalExpense += exp;
+    for (final row in _yearTotals) {
+      if (!row.monthId.startsWith(yearPrefix)) continue;
+      final parts = row.monthId.split('-');
+      if (parts.length != 2) continue;
+      final monthNum = int.tryParse(parts[1]);
+      if (monthNum == null || monthNum < 1 || monthNum > 12) continue;
+      final converted = CurrencyRateService.instance.convert(
+        row.total,
+        from: row.currency,
+        to: targetCurrency,
+      );
+      if (row.isIncome) {
+        monthlyIncomes[monthNum - 1] += converted;
+        totalIncome += converted;
+      } else {
+        monthlyExpenses[monthNum - 1] += converted;
+        totalExpense += converted;
       }
+    }
+
+    for (int i = 0; i < 12; i++) {
+      monthlyNets[i] = monthlyIncomes[i] - monthlyExpenses[i];
     }
 
     final totalNet = totalIncome - totalExpense;
@@ -411,12 +478,13 @@ class _ChartsScreenState extends State<ChartsScreen> {
                     final plotWidth = boxWidth - paddingLeft - paddingRight;
                     final dx = details.localPosition.dx - paddingLeft;
                     final monthIdx = (dx / (plotWidth / 11)).round().clamp(0, 11);
+                    final targetMonthId = '$_selectedYear-${(monthIdx + 1).toString().padLeft(2, '0')}';
                     setState(() {
                       _selectedChartMonthIndex = monthIdx;
-                      final targetMonthId = '$_selectedYear-${(monthIdx + 1).toString().padLeft(2, '0')}';
                       _selectedMonthId = targetMonthId;
                     });
                     widget.onMonthChanged?.call(_selectedMonthId);
+                    _loadSelectedMonthBudget(targetMonthId);
                   },
                   child: CustomPaint(
                     size: Size(constraints.maxWidth, chartHeight),
@@ -507,217 +575,13 @@ class _ChartsScreenState extends State<ChartsScreen> {
     );
   }
 
-  // --- Month Selector Bar for Expense Breakdown ---
-  Widget _buildMonthSelectorBar() {
-    final prevMonthId = MonthHelper.getPreviousMonthId(_selectedMonthId);
-    final nextMonthId = MonthHelper.getNextMonthId(_selectedMonthId);
-    final hasPrev = _availableMonths.contains(prevMonthId);
-    final hasNext = _availableMonths.contains(nextMonthId);
-
-    String displayTitle = _selectedMonthId;
-    final parts = _selectedMonthId.split('-');
-    if (parts.length == 2) {
-      final monthNum = int.tryParse(parts[1]) ?? 1;
-      final yearNum = parts[0];
-      if (monthNum >= 1 && monthNum <= 12) {
-        displayTitle = '${_getMonthNameFull(monthNum)} $yearNum';
-      }
-    }
-
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white12),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          IconButton(
-            icon: Icon(
-              hasPrev ? Icons.chevron_left : Icons.add,
-              color: hasPrev ? Colors.white70 : Colors.white,
-            ),
-            tooltip: hasPrev
-                ? 'previous_month'.tr()
-                : 'create_month_tooltip'.tr(params: {'month': MonthHelper.getMonthTitle(prevMonthId)}),
-            onPressed: () async {
-              if (hasPrev) {
-                _onMonthChanged(prevMonthId);
-              } else {
-                final confirmed = await ConfirmMonthCreateDialog.show(context, isNext: false);
-                if (confirmed == true) {
-                  _createAndSelectMonth(prevMonthId);
-                }
-              }
-            },
-          ),
-          InkWell(
-            onTap: _showMonthPicker,
-            borderRadius: BorderRadius.circular(8),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    displayTitle,
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.5,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  const Icon(Icons.arrow_drop_down, color: Colors.white70, size: 22),
-                ],
-              ),
-            ),
-          ),
-          IconButton(
-            icon: Icon(
-              hasNext ? Icons.chevron_right : Icons.add,
-              color: hasNext ? Colors.white70 : Colors.white,
-            ),
-            tooltip: hasNext
-                ? 'next_month'.tr()
-                : 'create_month_tooltip'.tr(params: {'month': MonthHelper.getMonthTitle(nextMonthId)}),
-            onPressed: () async {
-              if (hasNext) {
-                _onMonthChanged(nextMonthId);
-              } else {
-                final confirmed = await ConfirmMonthCreateDialog.show(context, isNext: true);
-                if (confirmed == true) {
-                  _createAndSelectMonth(nextMonthId);
-                }
-              }
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showMonthPicker() {
-    String filterYear = _selectedYear;
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: const Color(0xFF1E293B),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            final filteredMonths = _availableYears.length > 1
-                ? _availableMonths.where((m) => m.startsWith('$filterYear-')).toList()
-                : _availableMonths;
-
-            return SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 4,
-                      margin: const EdgeInsets.only(bottom: 14),
-                      decoration: BoxDecoration(
-                        color: Colors.white24,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                    Text(
-                      'select_month'.tr(),
-                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white),
-                    ),
-                    if (_availableYears.length > 1) ...[
-                      const SizedBox(height: 12),
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: _availableYears.map((y) {
-                            final isYearSelected = y == filterYear;
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 4),
-                              child: ChoiceChip(
-                                label: Text(y),
-                                selected: isYearSelected,
-                                onSelected: (_) {
-                                  setModalState(() => filterYear = y);
-                                },
-                                selectedColor: const Color(0xFF38BDF8).withValues(alpha: 0.25),
-                                backgroundColor: const Color(0xFF0F172A),
-                                labelStyle: TextStyle(
-                                  color: isYearSelected ? const Color(0xFF38BDF8) : Colors.white70,
-                                  fontWeight: isYearSelected ? FontWeight.bold : FontWeight.normal,
-                                ),
-                                side: BorderSide(
-                                  color: isYearSelected ? const Color(0xFF38BDF8) : Colors.white12,
-                                ),
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 12),
-                    Flexible(
-                      child: ListView.builder(
-                        shrinkWrap: true,
-                        itemCount: filteredMonths.length,
-                        itemBuilder: (context, index) {
-                          final mId = filteredMonths[index];
-                          final isSelected = mId == _selectedMonthId;
-
-                          String mTitle = mId;
-                          final p = mId.split('-');
-                          if (p.length == 2) {
-                            final num = int.tryParse(p[1]) ?? 1;
-                            if (num >= 1 && num <= 12) {
-                              mTitle = '${_getMonthNameFull(num)} ${p[0]}';
-                            }
-                          }
-
-                          return ListTile(
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                            tileColor: isSelected ? const Color(0xFF38BDF8).withValues(alpha: 0.15) : null,
-                            title: Text(
-                              mTitle,
-                              style: TextStyle(
-                                color: isSelected ? const Color(0xFF38BDF8) : Colors.white,
-                                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                              ),
-                            ),
-                            trailing: isSelected ? const Icon(Icons.check, color: Color(0xFF38BDF8)) : null,
-                            onTap: () {
-                              Navigator.pop(ctx);
-                              _onMonthChanged(mId);
-                            },
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
 
   // --- Monthly Expense Breakdown (Pie Chart + Category List) ---
   Widget _buildMonthlyExpenseCard() {
     final targetCurrency = CurrencyRateService.instance.mainCurrency;
     final currencySymbol = CurrencyCatalog.getSymbol(targetCurrency);
 
-    final budget = _yearBudgets[_selectedMonthId];
+    final budget = _selectedMonthBudget;
     final Map<String, double> categorySums = {};
     double totalExpense = 0.0;
 
@@ -941,605 +805,4 @@ class _ChartsScreenState extends State<ChartsScreen> {
     );
   }
 
-  /// Displays a modal bottom sheet with all expense transactions for the tapped category.
-  void _showCategoryTransactions(_PieSliceData slice) {
-    final budget = _yearBudgets[_selectedMonthId];
-    final categoryTxs = (budget?.transactions ?? [])
-        .where((tx) => tx.isExpense && tx.category == slice.categoryName)
-        .toList()
-      ..sort((a, b) => b.date.compareTo(a.date));
-
-    String monthLabel = _selectedMonthId;
-    final p = _selectedMonthId.split('-');
-    if (p.length == 2) {
-      final num = int.tryParse(p[1]) ?? 1;
-      if (num >= 1 && num <= 12) {
-        monthLabel = '${_getMonthNameFull(num)} ${p[0]}';
-      }
-    }
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: const Color(0xFF1E293B),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        return SafeArea(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.of(ctx).size.height * 0.75,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 36,
-                  height: 4,
-                  margin: const EdgeInsets.only(top: 12, bottom: 12),
-                  decoration: BoxDecoration(
-                    color: Colors.white24,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                  child: Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 20,
-                        backgroundColor: slice.color.withValues(alpha: 0.2),
-                        child: slice.iconId != null && slice.iconId!.isNotEmpty
-                            ? AppIcon(iconId: slice.iconId!, size: 22, color: slice.color)
-                            : Container(
-                                width: 12,
-                                height: 12,
-                                decoration: BoxDecoration(color: slice.color, shape: BoxShape.circle),
-                              ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              slice.categoryName,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 17,
-                                fontWeight: FontWeight.bold,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '$monthLabel • ${'records_count'.tr(params: {'count': categoryTxs.length.toString()})}',
-                              style: const TextStyle(color: Colors.white60, fontSize: 13),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            '-${slice.amount.toStringAsFixed(2)} ${CurrencyCatalog.getSymbol(CurrencyRateService.instance.mainCurrency)}',
-                            style: const TextStyle(
-                              color: Color(0xFFEF4444),
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${slice.percentage.toStringAsFixed(1)}%',
-                            style: TextStyle(
-                              color: slice.color,
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(width: 4),
-                      IconButton(
-                        icon: const Icon(Icons.close, color: Colors.white60, size: 20),
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                        onPressed: () => Navigator.pop(ctx),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-                const Divider(color: Colors.white12, height: 1),
-                if (categoryTxs.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 40.0),
-                    child: Center(
-                      child: Text(
-                        'no_transactions'.tr(),
-                        style: const TextStyle(color: Colors.white54, fontSize: 15),
-                      ),
-                    ),
-                  )
-                else
-                  Flexible(
-                    child: ListView.separated(
-                      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-                      shrinkWrap: true,
-                      itemCount: categoryTxs.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 8),
-                      itemBuilder: (context, index) {
-                        final tx = categoryTxs[index];
-                        return _buildCategoryTransactionItem(tx, slice);
-                      },
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  /// Builds a styled list card for a category transaction.
-  Widget _buildCategoryTransactionItem(TransactionItem tx, _PieSliceData slice) {
-    final targetCurrency = CurrencyRateService.instance.mainCurrency;
-    final targetSymbol = CurrencyCatalog.getSymbol(targetCurrency);
-    final txCurrency = _resolveTxCurrency(tx);
-    final curr = CurrencyCatalog.getSymbol(txCurrency);
-    final isDifferentCurrency = txCurrency != targetCurrency;
-    final convertedAmount = CurrencyRateService.instance.convert(tx.amount.abs(), from: txCurrency, to: targetCurrency);
-
-    CategoryModel? cat;
-    try {
-      cat = _categories.firstWhere(
-        (c) => c.name == tx.category && c.isIncome == tx.isIncome && !c.isTransfer,
-        orElse: () => _categories.firstWhere((c) => c.name == tx.category),
-      );
-    } catch (_) {}
-
-    SubcategoryModel? subcat;
-    if (cat != null && tx.subcategory.isNotEmpty) {
-      try {
-        subcat = cat.subcategoryItems.firstWhere((s) => s.name == tx.subcategory);
-      } catch (_) {}
-    }
-
-    final txIconId = (subcat?.icon != null && subcat!.icon!.isNotEmpty)
-        ? subcat.icon!
-        : (cat?.icon != null && cat!.icon!.isNotEmpty
-            ? cat.icon!
-            : (slice.iconId != null && slice.iconId!.isNotEmpty ? slice.iconId! : 'arrow-down'));
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0F172A).withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF334155).withValues(alpha: 0.5)),
-      ),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: 16,
-            backgroundColor: slice.color.withValues(alpha: 0.15),
-            child: AppIcon(
-              iconId: txIconId,
-              color: slice.color,
-              size: 16,
-              fallback: Icons.arrow_downward,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  tx.subcategory.isNotEmpty ? tx.subcategory : tx.category,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 2),
-                Row(
-                  children: [
-                    Text(
-                      tx.displayDate,
-                      style: const TextStyle(color: Colors.white54, fontSize: 12),
-                    ),
-                    if (tx.account.isNotEmpty) ...[
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          tx.account,
-                          style: const TextStyle(color: Colors.white70, fontSize: 11),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                if (tx.note.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    tx.note,
-                    style: const TextStyle(color: Colors.white54, fontSize: 12),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                '-${tx.amount.abs().toStringAsFixed(2)} $curr',
-                style: const TextStyle(
-                  color: Color(0xFFEF4444),
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                ),
-              ),
-              if (isDifferentCurrency) ...[
-                const SizedBox(height: 2),
-                Text(
-                  '≈ ${convertedAmount.toStringAsFixed(2)} $targetSymbol',
-                  style: const TextStyle(
-                    color: Colors.white54,
-                    fontSize: 11,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// --- Data Model for Pie Slices ---
-class _PieSliceData {
-  final String categoryName;
-  final double amount;
-  final double percentage;
-  final Color color;
-  final String? iconId;
-
-  const _PieSliceData({
-    required this.categoryName,
-    required this.amount,
-    required this.percentage,
-    required this.color,
-    this.iconId,
-  });
-}
-
-// --- Custom Painter for Annual Trend Chart (3 Lines) ---
-class _AnnualTrendPainter extends CustomPainter {
-  final List<double> incomes;
-  final List<double> expenses;
-  final List<double> nets;
-  final int? selectedMonthIndex;
-  final List<String> monthLabels;
-
-  _AnnualTrendPainter({
-    required this.incomes,
-    required this.expenses,
-    required this.nets,
-    required this.selectedMonthIndex,
-    required this.monthLabels,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const padding = EdgeInsets.fromLTRB(40.0, 16.0, 16.0, 26.0);
-    final plotW = size.width - padding.left - padding.right;
-    final plotH = size.height - padding.top - padding.bottom;
-
-    if (plotW <= 0 || plotH <= 0) return;
-
-    // Find min and max for scaling
-    double maxVal = 100.0;
-    double minVal = 0.0;
-
-    for (int i = 0; i < 12; i++) {
-      maxVal = math.max(maxVal, math.max(incomes[i], math.max(expenses[i], nets[i])));
-      minVal = math.min(minVal, nets[i]);
-    }
-
-    // Add 12% headroom
-    final double range = (maxVal - minVal) * 1.15;
-    final double safeRange = range <= 0.0001 ? 100.0 : range;
-
-    double getY(double val) {
-      final norm = (val - minVal) / safeRange;
-      return padding.top + plotH - (norm * plotH);
-    }
-
-    double getX(int idx) {
-      return padding.left + (plotW / 11) * idx;
-    }
-
-    // 1. Draw horizontal grid lines & Y labels
-    final gridPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.08)
-      ..strokeWidth = 1.0;
-
-    const gridLines = 4;
-    for (int i = 0; i <= gridLines; i++) {
-      final v = minVal + (safeRange / gridLines) * i;
-      final y = getY(v);
-
-      canvas.drawLine(Offset(padding.left, y), Offset(size.width - padding.right, y), gridPaint);
-
-      // Y Label
-      final span = TextSpan(
-        text: _formatYValue(v),
-        style: const TextStyle(fontSize: 10, color: Colors.white38),
-      );
-      final tp = TextPainter(text: span, textDirection: TextDirection.ltr)..layout();
-      tp.paint(canvas, Offset(padding.left - tp.width - 6, y - tp.height / 2));
-    }
-
-    // 2. Draw Zero baseline if minVal < 0
-    if (minVal < 0) {
-      final zeroY = getY(0.0);
-      final zeroPaint = Paint()
-        ..color = Colors.white24
-        ..strokeWidth = 1.2;
-      canvas.drawLine(Offset(padding.left, zeroY), Offset(size.width - padding.right, zeroY), zeroPaint);
-    }
-
-    // 3. Highlight column for selected month
-    if (selectedMonthIndex != null && selectedMonthIndex! >= 0 && selectedMonthIndex! < 12) {
-      final selX = getX(selectedMonthIndex!);
-      final highlightPaint = Paint()
-        ..color = Colors.white.withValues(alpha: 0.06)
-        ..strokeWidth = plotW / 12;
-      canvas.drawLine(
-        Offset(selX, padding.top),
-        Offset(selX, padding.top + plotH),
-        highlightPaint,
-      );
-
-      final lineIndicator = Paint()
-        ..color = Colors.white24
-        ..strokeWidth = 1.0;
-      canvas.drawLine(
-        Offset(selX, padding.top),
-        Offset(selX, padding.top + plotH),
-        lineIndicator,
-      );
-    }
-
-    // 4. Draw Incomes curve (Green)
-    _drawCurve(
-      canvas: canvas,
-      values: incomes,
-      color: const Color(0xFF10B981),
-      strokeWidth: 2.2,
-      getX: getX,
-      getY: getY,
-      plotH: plotH,
-      paddingTop: padding.top,
-      showGradient: true,
-    );
-
-    // 5. Draw Expenses curve (Red)
-    _drawCurve(
-      canvas: canvas,
-      values: expenses,
-      color: const Color(0xFFEF4444),
-      strokeWidth: 2.2,
-      getX: getX,
-      getY: getY,
-      plotH: plotH,
-      paddingTop: padding.top,
-      showGradient: true,
-    );
-
-    // 6. Draw Net profit curve (Orange)
-    _drawCurve(
-      canvas: canvas,
-      values: nets,
-      color: const Color(0xFFF97316),
-      strokeWidth: 2.8,
-      getX: getX,
-      getY: getY,
-      plotH: plotH,
-      paddingTop: padding.top,
-      showGradient: false,
-    );
-
-    // 7. Draw X Axis Month Labels
-    for (int i = 0; i < 12; i++) {
-      final x = getX(i);
-      final isSel = selectedMonthIndex == i;
-      final span = TextSpan(
-        text: monthLabels[i],
-        style: TextStyle(
-          fontSize: 10.5,
-          color: isSel ? Colors.white : Colors.white54,
-          fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
-        ),
-      );
-      final tp = TextPainter(text: span, textDirection: TextDirection.ltr)..layout();
-      tp.paint(canvas, Offset(x - tp.width / 2, size.height - padding.bottom + 6));
-    }
-  }
-
-  void _drawCurve({
-    required Canvas canvas,
-    required List<double> values,
-    required Color color,
-    required double strokeWidth,
-    required double Function(int) getX,
-    required double Function(double) getY,
-    required double plotH,
-    required double paddingTop,
-    required bool showGradient,
-  }) {
-    final path = Path();
-    final points = <Offset>[];
-
-    for (int i = 0; i < 12; i++) {
-      points.add(Offset(getX(i), getY(values[i])));
-    }
-
-    path.moveTo(points[0].dx, points[0].dy);
-    for (int i = 0; i < points.length - 1; i++) {
-      final p0 = points[i];
-      final p1 = points[i + 1];
-      final controlX1 = p0.dx + (p1.dx - p0.dx) / 2;
-      final controlY1 = p0.dy;
-      final controlX2 = p0.dx + (p1.dx - p0.dx) / 2;
-      final controlY2 = p1.dy;
-      path.cubicTo(controlX1, controlY1, controlX2, controlY2, p1.dx, p1.dy);
-    }
-
-    // Gradient fill under curve
-    if (showGradient) {
-      final fillPath = Path.from(path)
-        ..lineTo(points.last.dx, paddingTop + plotH)
-        ..lineTo(points.first.dx, paddingTop + plotH)
-        ..close();
-
-      final fillPaint = Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            color.withValues(alpha: 0.18),
-            color.withValues(alpha: 0.0),
-          ],
-        ).createShader(Rect.fromLTWH(points.first.dx, paddingTop, points.last.dx - points.first.dx, plotH))
-        ..style = PaintingStyle.fill;
-
-      canvas.drawPath(fillPath, fillPaint);
-    }
-
-    // Stroke line
-    final strokePaint = Paint()
-      ..color = color
-      ..strokeWidth = strokeWidth
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    canvas.drawPath(path, strokePaint);
-
-    // Draw dots at points
-    final dotPaint = Paint()..color = color;
-    final dotBorderPaint = Paint()
-      ..color = const Color(0xFF1E293B)
-      ..strokeWidth = 2.0
-      ..style = PaintingStyle.stroke;
-
-    for (int i = 0; i < points.length; i++) {
-      final pt = points[i];
-      final isSel = selectedMonthIndex == i;
-      final radius = isSel ? 5.5 : 3.0;
-
-      canvas.drawCircle(pt, radius, dotPaint);
-      canvas.drawCircle(pt, radius, dotBorderPaint);
-    }
-  }
-
-  String _formatYValue(double val) {
-    if (val.abs() >= 1000) {
-      return '${(val / 1000).toStringAsFixed(1)}k';
-    }
-    return val.toStringAsFixed(0);
-  }
-
-  @override
-  bool shouldRepaint(covariant _AnnualTrendPainter oldDelegate) {
-    return oldDelegate.selectedMonthIndex != selectedMonthIndex ||
-        oldDelegate.incomes != incomes ||
-        oldDelegate.expenses != expenses ||
-        oldDelegate.nets != nets;
-  }
-}
-
-// --- Custom Painter for Donut Pie Chart ---
-class _MonthlyExpensePiePainter extends CustomPainter {
-  final List<_PieSliceData> slices;
-  final int? selectedIndex;
-
-  _MonthlyExpensePiePainter({
-    required this.slices,
-    this.selectedIndex,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final outerRadius = math.min(size.width, size.height) / 2 - 8;
-    final innerRadius = outerRadius * 0.58;
-
-    double total = 0.0;
-    for (final s in slices) {
-      total += s.amount;
-    }
-    if (total <= 0.0001) return;
-
-    double startAngle = -math.pi / 2;
-
-    for (int i = 0; i < slices.length; i++) {
-      final slice = slices[i];
-      final sweepAngle = (slice.amount / total) * 2 * math.pi;
-      final isSelected = selectedIndex == i;
-
-      final currentOuter = isSelected ? outerRadius + 5.0 : outerRadius;
-      final currentInner = isSelected ? innerRadius - 2.0 : innerRadius;
-
-      final paint = Paint()
-        ..color = slice.color
-        ..style = PaintingStyle.fill;
-
-      // Build donut slice path
-      final path = Path()
-        ..arcTo(
-          Rect.fromCircle(center: center, radius: currentOuter),
-          startAngle + 0.015,
-          sweepAngle - 0.03,
-          false,
-        )
-        ..arcTo(
-          Rect.fromCircle(center: center, radius: currentInner),
-          startAngle + sweepAngle - 0.015,
-          -(sweepAngle - 0.03),
-          false,
-        )
-        ..close();
-
-      canvas.drawPath(path, paint);
-
-      startAngle += sweepAngle;
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _MonthlyExpensePiePainter oldDelegate) {
-    return oldDelegate.selectedIndex != selectedIndex || oldDelegate.slices != slices;
-  }
 }

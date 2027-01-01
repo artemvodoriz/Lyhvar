@@ -386,5 +386,293 @@ opening_balances:
       expect(dec.closingBalances['Card'], 680.0);
     });
   });
+
+  group('SqliteBudgetRepository cross-month moves and auto-creation', () {
+    test('addTransaction and addTransfer auto-create missing target month with inherited opening balances', () async {
+      await repo.addAccount(const AccountModel(name: 'Card', currency: 'EUR'));
+      await repo.addAccount(const AccountModel(name: 'Cash', currency: 'EUR', isCash: true));
+      await repo.createEmptyMonth('2026-12');
+      await repo.updateAccountOpeningBalance(
+        monthId: '2026-12',
+        accountName: 'Card',
+        openingBalance: 1000.0,
+      );
+      await repo.updateAccountOpeningBalance(
+        monthId: '2026-12',
+        accountName: 'Cash',
+        openingBalance: 200.0,
+      );
+
+      await repo.addTransaction(
+        monthId: '2027-01',
+        transaction: const TransactionItem(
+          id: 'tx_auto_jan',
+          date: '2027-01-01',
+          category: 'Salary',
+          account: 'Card',
+          amount: 500.0,
+          currency: 'EUR',
+        ),
+      );
+      await repo.addTransfer(
+        monthId: '2027-02',
+        transfer: const TransferItem(
+          id: 'tr_auto_feb',
+          date: '2027-02-05',
+          description: 'ATM',
+          fromAccount: 'Card',
+          toAccount: 'Cash',
+          amount: 100.0,
+          currency: 'EUR',
+        ),
+      );
+
+      final months = await repo.listAvailableMonths();
+      expect(months, containsAll(['2026-12', '2027-01', '2027-02']));
+
+      final jan = await repo.loadMonth('2027-01');
+      expect(jan!.openingBalances['Card'], 1000.0);
+      expect(jan.closingBalances['Card'], 1500.0);
+      expect(jan.transactions.map((t) => t.id), ['tx_auto_jan']);
+
+      final feb = await repo.loadMonth('2027-02');
+      expect(feb!.openingBalances['Card'], 1500.0);
+      expect(feb.openingBalances['Cash'], 200.0);
+      expect(feb.transfers.map((t) => t.id), ['tr_auto_feb']);
+      expect(feb.closingBalances['Card'], 1400.0);
+      expect(feb.closingBalances['Cash'], 300.0);
+    });
+
+    test('updateTransaction moves income from 2026-12 to non-existent 2027-01 and updates balances', () async {
+      await repo.addAccount(const AccountModel(name: 'Card', currency: 'EUR'));
+      await repo.createEmptyMonth('2026-12');
+      await repo.updateAccountOpeningBalance(
+        monthId: '2026-12',
+        accountName: 'Card',
+        openingBalance: 1000.0,
+      );
+
+      const originalTx = TransactionItem(
+        id: 'tx_move_year',
+        date: '2026-12-30',
+        category: 'Salary',
+        account: 'Card',
+        amount: 300.0,
+        currency: 'EUR',
+      );
+      await repo.addTransaction(monthId: '2026-12', transaction: originalTx);
+
+      // Even if a caller passes target monthId instead of oldMonthId, repo resolves actual oldMonthId by id.
+      await repo.updateTransaction(
+        monthId: '2027-01',
+        transactionIndex: 0,
+        oldTransaction: originalTx,
+        newTransaction: originalTx.copyWith(date: '2027-01-01'),
+      );
+
+      final months = await repo.listAvailableMonths();
+      expect(months, containsAll(['2026-12', '2027-01']));
+
+      final dec = await repo.loadMonth('2026-12');
+      expect(dec!.transactions, isEmpty);
+      expect(dec.closingBalances['Card'], 1000.0);
+
+      final jan = await repo.loadMonth('2027-01');
+      expect(jan!.transactions.length, 1);
+      expect(jan.transactions.first.id, 'tx_move_year');
+      expect(jan.transactions.first.date, '2027-01-01');
+      expect(jan.openingBalances['Card'], 1000.0);
+      expect(jan.closingBalances['Card'], 1300.0);
+    });
+
+    test('updateTransaction moves expense backward from 2027-01 to 2026-12 and propagates balances', () async {
+      await repo.addAccount(const AccountModel(name: 'Card', currency: 'EUR'));
+      await repo.createEmptyMonth('2026-12');
+      await repo.updateAccountOpeningBalance(
+        monthId: '2026-12',
+        accountName: 'Card',
+        openingBalance: 1000.0,
+      );
+      await repo.createEmptyMonth('2027-01');
+
+      const tx = TransactionItem(
+        id: 'tx_move_back',
+        date: '2027-01-05',
+        category: 'Food',
+        account: 'Card',
+        amount: -150.0,
+        currency: 'EUR',
+      );
+      await repo.addTransaction(monthId: '2027-01', transaction: tx);
+
+      await repo.updateTransaction(
+        monthId: '2027-01',
+        transactionIndex: 0,
+        oldTransaction: tx,
+        newTransaction: tx.copyWith(date: '2026-12-28'),
+      );
+
+      final dec = await repo.loadMonth('2026-12');
+      expect(dec!.transactions.map((t) => t.id), ['tx_move_back']);
+      expect(dec.closingBalances['Card'], 850.0);
+
+      final jan = await repo.loadMonth('2027-01');
+      expect(jan!.transactions, isEmpty);
+      expect(jan.openingBalances['Card'], 850.0);
+      expect(jan.closingBalances['Card'], 850.0);
+    });
+
+    test('updateTransfer moves transfer from 2026-12 to non-existent 2027-01 and updates balances', () async {
+      await repo.addAccount(const AccountModel(name: 'Card', currency: 'EUR'));
+      await repo.addAccount(const AccountModel(name: 'Cash', currency: 'EUR', isCash: true));
+      await repo.createEmptyMonth('2026-12');
+      await repo.updateAccountOpeningBalance(
+        monthId: '2026-12',
+        accountName: 'Card',
+        openingBalance: 1000.0,
+      );
+      await repo.updateAccountOpeningBalance(
+        monthId: '2026-12',
+        accountName: 'Cash',
+        openingBalance: 50.0,
+      );
+
+      const originalTr = TransferItem(
+        id: 'tr_move_year',
+        date: '2026-12-30',
+        description: 'ATM',
+        fromAccount: 'Card',
+        toAccount: 'Cash',
+        amount: 200.0,
+        currency: 'EUR',
+      );
+      await repo.addTransfer(monthId: '2026-12', transfer: originalTr);
+
+      await repo.updateTransfer(
+        monthId: '2026-12',
+        transferIndex: 0,
+        oldTransfer: originalTr,
+        newTransfer: originalTr.copyWith(date: '2027-01-02'),
+      );
+
+      final dec = await repo.loadMonth('2026-12');
+      expect(dec!.transfers, isEmpty);
+      expect(dec.closingBalances['Card'], 1000.0);
+      expect(dec.closingBalances['Cash'], 50.0);
+
+      final jan = await repo.loadMonth('2027-01');
+      expect(jan!.transfers.length, 1);
+      expect(jan.transfers.first.id, 'tr_move_year');
+      expect(jan.transfers.first.date, '2027-01-02');
+      expect(jan.openingBalances['Card'], 1000.0);
+      expect(jan.openingBalances['Cash'], 50.0);
+      expect(jan.closingBalances['Card'], 800.0);
+      expect(jan.closingBalances['Cash'], 250.0);
+    });
+
+    test('loadYearCurrencyTotals aggregates via SQL, ignores soft-deletes and resolves empty currency', () async {
+      await repo.addAccount(const AccountModel(name: 'USD Card', currency: 'USD'));
+      await repo.addAccount(const AccountModel(name: 'EUR Card', currency: 'EUR'));
+      await repo.createEmptyMonth('2026-01');
+      await repo.createEmptyMonth('2026-02');
+      await repo.createEmptyMonth('2025-12');
+
+      await repo.addTransaction(
+        monthId: '2026-01',
+        transaction: const TransactionItem(
+          id: 'tx_jan_eur_inc',
+          date: '2026-01-05',
+          category: 'Salary',
+          account: 'EUR Card',
+          amount: 1000.0,
+          currency: 'EUR',
+        ),
+      );
+      await repo.addTransaction(
+        monthId: '2026-01',
+        transaction: const TransactionItem(
+          id: 'tx_jan_eur_exp_1',
+          date: '2026-01-06',
+          category: 'Food',
+          account: 'EUR Card',
+          amount: -120.5,
+          currency: 'EUR',
+        ),
+      );
+      await repo.addTransaction(
+        monthId: '2026-01',
+        transaction: const TransactionItem(
+          id: 'tx_jan_usd_fallback',
+          date: '2026-01-07',
+          category: 'Coffee',
+          account: 'USD Card',
+          amount: -25.0,
+          currency: '',
+        ),
+      );
+      // Soft-deleted transaction must be excluded.
+      const deletedTx = TransactionItem(
+        id: 'tx_jan_deleted',
+        date: '2026-01-08',
+        category: 'Food',
+        account: 'EUR Card',
+        amount: -999.0,
+        currency: 'EUR',
+      );
+      await repo.addTransaction(monthId: '2026-01', transaction: deletedTx);
+      await repo.deleteTransaction(monthId: '2026-01', transactionIndex: 0, transaction: deletedTx);
+
+      // Zero-amount transaction must be ignored.
+      await repo.addTransaction(
+        monthId: '2026-02',
+        transaction: const TransactionItem(
+          id: 'tx_feb_zero',
+          date: '2026-02-01',
+          category: 'Note',
+          account: 'EUR Card',
+          amount: 0.0,
+          currency: 'EUR',
+        ),
+      );
+      await repo.addTransaction(
+        monthId: '2026-02',
+        transaction: const TransactionItem(
+          id: 'tx_feb_usd_inc',
+          date: '2026-02-10',
+          category: 'Bonus',
+          account: 'USD Card',
+          amount: 200.0,
+          currency: 'USD',
+        ),
+      );
+      // Different year must not appear in 2026 totals.
+      await repo.addTransaction(
+        monthId: '2025-12',
+        transaction: const TransactionItem(
+          id: 'tx_2025_exp',
+          date: '2025-12-20',
+          category: 'Gift',
+          account: 'EUR Card',
+          amount: -50.0,
+          currency: 'EUR',
+        ),
+      );
+
+      final totals = await repo.loadYearCurrencyTotals('2026');
+      expect(totals.length, 4);
+
+      double findTotal(String monthId, String currency, bool isIncome) {
+        return totals
+            .firstWhere((t) =>
+                t.monthId == monthId && t.currency == currency && t.isIncome == isIncome)
+            .total;
+      }
+
+      expect(findTotal('2026-01', 'EUR', true), 1000.0);
+      expect(findTotal('2026-01', 'EUR', false), 120.5);
+      expect(findTotal('2026-01', 'USD', false), 25.0);
+      expect(findTotal('2026-02', 'USD', true), 200.0);
+    });
+  });
 }
 

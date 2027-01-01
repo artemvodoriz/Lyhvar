@@ -1,14 +1,15 @@
-import 'dart:io';
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lyhvar/database/app_database.dart';
 import 'package:lyhvar/main.dart';
 import 'package:lyhvar/models/account_model.dart';
 import 'package:lyhvar/models/category_model.dart';
 import 'package:lyhvar/models/monthly_budget.dart';
 import 'package:lyhvar/models/transaction_item.dart';
 import 'package:lyhvar/models/custom_svg_icon.dart';
-import 'package:lyhvar/services/budget_repository.dart';
 import 'package:lyhvar/services/budget_repository_interface.dart';
+import 'package:lyhvar/services/sqlite_budget_repository.dart';
 import 'package:lyhvar/services/localization_service.dart';
 import 'package:lyhvar/widgets/app_icon.dart';
 import 'package:lyhvar/widgets/vfd_display.dart';
@@ -264,10 +265,10 @@ void main() {
       expect(legacyPayPal.isCard, isFalse);
     });
 
-    test('BudgetRepository getCreditPaidAmount calculates paid sum across transactions', () async {
-      final tempDir = await Directory.systemTemp.createTemp('lyhvar_credit_test_');
+    test('SqliteBudgetRepository getCreditPaidAmount calculates paid sum across transactions', () async {
+      final db = AppDatabase(NativeDatabase.memory());
       try {
-        final repo = BudgetRepository(budgetDir: tempDir);
+        final repo = SqliteBudgetRepository(db: db);
 
         final budget1 = MonthlyBudget(
           monthId: '2026-09',
@@ -313,7 +314,7 @@ void main() {
         final paid = await repo.getCreditPaidAmount('MacBook Pro');
         expect(paid, 200.0);
 
-        // Ensure credit auto-categories are not registered in categories.json
+        // Ensure credit auto-categories are not registered
         await repo.addTransaction(
           monthId: '2026-10',
           transaction: TransactionItem(
@@ -323,7 +324,6 @@ void main() {
             account: 'DB Euro',
             amount: -100.0,
           ),
-          autoRegisterCategory: true,
         );
 
         final categories = await repo.loadCategories();
@@ -334,21 +334,19 @@ void main() {
         expect(emptyMonth.openingBalances.containsKey('MacBook Pro'), isFalse);
         expect(emptyMonth.openingBalances.containsKey('DB Euro'), isTrue);
       } finally {
-        if (await tempDir.exists()) {
-          await tempDir.delete(recursive: true);
-        }
+        await db.close();
       }
     });
 
-    test('BudgetRepository.getCreditFirstPaymentMonths identifies earliest month for each credit', () async {
-      final tempDir = await Directory.systemTemp.createTemp('credit_first_test_');
+    test('SqliteBudgetRepository.getCreditFirstPaymentMonths identifies earliest month for each credit', () async {
+      final db = AppDatabase(NativeDatabase.memory());
       try {
         final accounts = [
           AccountModel(name: 'Main Bank', currency: 'EUR'),
           AccountModel(name: 'RTX 3060', currency: 'EUR', isCredit: true, totalCreditAmount: 345.57),
           AccountModel(name: 'Huion 24', currency: 'EUR', isCredit: true, totalCreditAmount: 506.66),
         ];
-        final repo = BudgetRepository(budgetDir: tempDir);
+        final repo = SqliteBudgetRepository(db: db);
         await repo.saveAccounts(accounts);
 
         // Month 2026-04 with Huion 24 payment
@@ -395,9 +393,7 @@ void main() {
         expect(lastMonths['Huion 24'], equals('2026-04'));
         expect(lastMonths['RTX 3060'], equals('2026-08'));
       } finally {
-        if (await tempDir.exists()) {
-          await tempDir.delete(recursive: true);
-        }
+        await db.close();
       }
     });
   });

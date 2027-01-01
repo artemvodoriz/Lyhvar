@@ -2,6 +2,15 @@ name: Build Android APK
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional GitHub Release tag (e.g. v1.2.0). Leave empty to only build artifact.'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -26,7 +35,7 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Prepare FOSS F-Droid flavor
+      - name: Prepare FOSS build (strip Google Play Services)
         run: ./scripts/prepare_fdroid.sh
 
       - name: Install dependencies
@@ -58,16 +67,56 @@ jobs:
             echo "::warning::Release signing secrets not configured; falling back to debug signing."
           fi
 
-      - name: Build Android Release APK (fdroid)
-        run: flutter build apk --release --flavor fdroid
+      - name: Build Android Release APK (github)
+        run: flutter build apk --release --flavor github
 
       - name: Clean up signing files
         if: always()
         run: rm -f android/upload-keystore.jks android/key.properties
 
+      - name: Package APK and SHA-256 checksum
+        id: package
+        run: |
+          RAW_VERSION="$(grep -E '^version:' pubspec.yaml | head -n1 | sed -E 's/^version:[[:space:]]*//')"
+          APK_NAME="lyhvar-github-${RAW_VERSION}.apk"
+          SRC_APK="build/app/outputs/flutter-apk/app-github-release.apk"
+          OUT_DIR="build/app/outputs/flutter-apk"
+          cp "$SRC_APK" "$OUT_DIR/$APK_NAME"
+          (cd "$OUT_DIR" && sha256sum "$APK_NAME" > "${APK_NAME}.sha256")
+          echo "apk_name=$APK_NAME" >> "$GITHUB_OUTPUT"
+          echo "apk_path=$OUT_DIR/$APK_NAME" >> "$GITHUB_OUTPUT"
+          echo "sha_path=$OUT_DIR/${APK_NAME}.sha256" >> "$GITHUB_OUTPUT"
+          cat "$OUT_DIR/${APK_NAME}.sha256"
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v7
         with:
-          name: lyhvar-android-fdroid-apk
-          path: build/app/outputs/flutter-apk/app-fdroid-release.apk
+          name: lyhvar-android-github-apk
+          path: |
+            ${{ steps.package.outputs.apk_path }}
+            ${{ steps.package.outputs.sha_path }}
           retention-days: 14
+
+      - name: Publish GitHub Release (if release_tag is provided)
+        if: ${{ inputs.release_tag != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          APK_PATH: ${{ steps.package.outputs.apk_path }}
+          SHA_PATH: ${{ steps.package.outputs.sha_path }}
+        run: |
+          TAG="$(echo "$RELEASE_TAG" | xargs)"
+          if [ -z "$TAG" ]; then
+            echo "Empty release_tag after trim; skipping release creation."
+            exit 0
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; uploading assets with --clobber."
+            gh release upload "$TAG" "$APK_PATH" "$SHA_PATH" --clobber
+          else
+            gh release create "$TAG" "$APK_PATH" "$SHA_PATH" \
+              --target "${{ github.sha }}" \
+              --title "$TAG" \
+              --generate-notes \
+              --latest
+          fi

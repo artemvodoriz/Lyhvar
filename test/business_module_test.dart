@@ -1,7 +1,8 @@
-import 'dart:io';
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:lyhvar/database/app_database.dart';
 import 'package:lyhvar/models/account_model.dart';
 import 'package:lyhvar/models/business_asset.dart';
 import 'package:lyhvar/models/custom_svg_icon.dart';
@@ -11,8 +12,8 @@ import 'package:lyhvar/models/tax_allowance_item.dart';
 import 'package:lyhvar/models/transaction_item.dart';
 import 'package:lyhvar/models/transfer_item.dart';
 import 'package:lyhvar/screens/home_screen.dart';
-import 'package:lyhvar/services/budget_repository.dart';
 import 'package:lyhvar/services/budget_repository_interface.dart';
+import 'package:lyhvar/services/sqlite_budget_repository.dart';
 import 'package:lyhvar/services/business_report_service.dart';
 import 'package:lyhvar/services/business_feature_service.dart';
 import 'package:lyhvar/services/markdown_parser.dart';
@@ -316,15 +317,11 @@ void main() {
       expect(reportMonth2, contains('*Немає операційних витрат за цей місяць.*'));
     });
 
-    test('BudgetRepository.getCreditFirstBusinessMonths determines earliest month chronologically', () async {
-      final tempDir = await Directory.systemTemp.createTemp('lyhvar_credit_first_month_test_');
-      addTearDown(() async {
-        try {
-          await tempDir.delete(recursive: true);
-        } catch (_) {}
-      });
+    test('SqliteBudgetRepository.getCreditFirstBusinessMonths determines earliest month chronologically', () async {
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
 
-      final repo = BudgetRepository(budgetDir: tempDir);
+      final repo = SqliteBudgetRepository(db: db);
       final accounts = [
         const AccountModel(name: 'DB Business', currency: 'EUR', isBusiness: true),
         const AccountModel(
@@ -554,11 +551,11 @@ void main() {
       expect(tester.widget<RollingVfdDisplay>(find.byType(RollingVfdDisplay)).color, equals(const Color(0xFF10B981)));
     });
 
-    test('BudgetRepository preserves taxAllowances across all operations', () async {
-      final tempDir = await Directory.systemTemp.createTemp('budget_allowance_test_');
-      addTearDown(() => tempDir.deleteSync(recursive: true));
+    test('SqliteBudgetRepository preserves taxAllowances across all operations', () async {
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
 
-      final repo = BudgetRepository(budgetDir: tempDir);
+      final repo = SqliteBudgetRepository(db: db);
       final initialBudget = MonthlyBudget(
         monthId: '2026-10',
         title: 'Жовтень 2026',
@@ -773,38 +770,22 @@ opening_balances:
       expect(parsedUserMd[0].id, isNotEmpty);
     });
 
-    test('BudgetRepository loads and saves assets to business/assets.md with auto-migration', () async {
-      final tempDir = await Directory.systemTemp.createTemp('budget_assets_test_');
-      addTearDown(() => tempDir.deleteSync(recursive: true));
+    test('SqliteBudgetRepository loads, adds, and deletes business assets', () async {
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
 
-      final repo = BudgetRepository(budgetDir: tempDir);
+      final repo = SqliteBudgetRepository(db: db);
 
-      // Case 1: Legacy assets.json exists, business/assets.md does not yet exist
-      final legacyJsonFile = File('${tempDir.path}/assets.json');
-      await legacyJsonFile.writeAsString('''[
-  {
-    "id": "asset_legacy",
-    "name": "Legacy Monitor",
-    "purchaseDate": "2026-03-01",
-    "initialCost": 600.0,
-    "usefulLifeMonths": 24,
-    "businessPercent": 100,
-    "currency": "EUR"
-  }
-]''');
+      await repo.addAsset(const BusinessAsset(
+        id: 'asset_monitor',
+        name: 'Studio Monitor',
+        purchaseDate: '2026-03-01',
+        initialCost: 600.0,
+        usefulLifeMonths: 24,
+        businessPercent: 100,
+        currency: 'EUR',
+      ));
 
-      // loadAssets should auto-migrate from JSON to business/assets.md
-      final loadedFromLegacy = await repo.loadAssets();
-      expect(loadedFromLegacy.length, 1);
-      expect(loadedFromLegacy.first.name, 'Legacy Monitor');
-
-      final createdMdFile = File('${tempDir.path}/business/assets.md');
-      expect(await createdMdFile.exists(), isTrue);
-      final mdContent = await createdMdFile.readAsString();
-      expect(mdContent, contains('Legacy Monitor'));
-      expect(mdContent, contains('600.00'));
-
-      // Case 2: Save new asset - writes to both business/assets.md and assets.json
       await repo.addAsset(const BusinessAsset(
         id: 'asset_camera',
         name: 'Webcam 4K',
@@ -819,12 +800,7 @@ opening_balances:
       expect(allAssets.length, 2);
       expect(allAssets.any((a) => a.name == 'Webcam 4K'), isTrue);
 
-      final updatedMd = await createdMdFile.readAsString();
-      expect(updatedMd, contains('Webcam 4K'));
-      expect(updatedMd, contains('200.00'));
-
-      // Case 3: Delete asset
-      await repo.deleteAsset('asset_legacy');
+      await repo.deleteAsset('asset_monitor');
       final remainingAssets = await repo.loadAssets();
       expect(remainingAssets.length, 1);
       expect(remainingAssets.first.name, 'Webcam 4K');

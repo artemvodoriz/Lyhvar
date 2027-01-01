@@ -7,6 +7,27 @@ import '../models/transaction_item.dart';
 import '../models/transfer_item.dart';
 import 'category_refactor_engine.dart';
 
+/// Aggregated monthly income/expense total for a single currency (before FX conversion).
+class MonthlyCurrencyTotal {
+  final String monthId;
+  final String currency;
+  final bool isIncome;
+  final double total;
+
+  const MonthlyCurrencyTotal({
+    required this.monthId,
+    required this.currency,
+    required this.isIncome,
+    required this.total,
+  });
+}
+
+/// Optional capability interface for repositories that can aggregate annual
+/// income/expense totals directly (e.g. via SQL `SUM` / `GROUP BY`).
+abstract interface class IAnnualSummaryRepository {
+  Future<List<MonthlyCurrencyTotal>> loadYearCurrencyTotals(String year);
+}
+
 /// Abstract interface for budget data operations.
 abstract class IBudgetRepository {
   Future<List<String>> listAvailableMonths();

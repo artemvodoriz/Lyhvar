@@ -2,10 +2,30 @@ part of 'home_screen.dart';
 
 /// Entry preparation, numpad input, and CRUD handlers extracted from [_HomeScreenState].
 extension _HomeEntryHandlers on _HomeScreenState {
+  bool _isEntryShellMode(AppShellMode mode) =>
+      mode == AppShellMode.addExpense ||
+      mode == AppShellMode.addIncome ||
+      mode == AppShellMode.editTransaction ||
+      mode == AppShellMode.transferStep1 ||
+      mode == AppShellMode.transferStep2 ||
+      mode == AppShellMode.addTaxAllowance ||
+      mode == AppShellMode.addBusinessAsset;
+
+  /// Preserves the non-entry parent screen when switching directly between
+  /// entry/edit forms (e.g. tapping one feed item and then another in dual-pane mode).
+  void _captureReturnShellMode() {
+    if (!_isEntryShellMode(_shellMode)) {
+      _returnShellMode = _shellMode;
+    }
+  }
+
   void _startAddTransaction({required bool isExpense}) {
     _saveFeedOffsets();
     _applyState(() {
-      _returnShellMode = _shellMode;
+      _captureReturnShellMode();
+      _editingTransfer = null;
+      _editingTransferIndex = null;
+      _editingTransferMonthId = null;
       _shellMode = isExpense ? AppShellMode.addExpense : AppShellMode.addIncome;
       _txIsExpense = isExpense;
       _txAmountString = '0.00';
@@ -82,7 +102,10 @@ extension _HomeEntryHandlers on _HomeScreenState {
     }
 
     _applyState(() {
-      _returnShellMode = _shellMode;
+      _captureReturnShellMode();
+      _editingTransfer = null;
+      _editingTransferIndex = null;
+      _editingTransferMonthId = null;
       _shellMode = AppShellMode.editTransaction;
       _txIsExpense = tx.isExpense;
       final absAmount = tx.amount.abs();
@@ -128,7 +151,10 @@ extension _HomeEntryHandlers on _HomeScreenState {
   void _startAddTransfer() {
     _saveFeedOffsets();
     _applyState(() {
-      _returnShellMode = _shellMode;
+      _captureReturnShellMode();
+      _editingTx = null;
+      _editingTxIndex = null;
+      _editingTxMonthId = null;
       _shellMode = AppShellMode.transferStep1;
 
       String initialFrom = '';
@@ -164,7 +190,10 @@ extension _HomeEntryHandlers on _HomeScreenState {
   void _startEditTransfer(TransferItem tr, int index, [String? sourceMonthId]) {
     _saveFeedOffsets();
     _applyState(() {
-      _returnShellMode = _shellMode;
+      _captureReturnShellMode();
+      _editingTx = null;
+      _editingTxIndex = null;
+      _editingTxMonthId = null;
       _shellMode = AppShellMode.transferStep1;
       final absAmount = tr.amount.abs();
       _fromAmountString = absAmount % 1 == 0 ? absAmount.toInt().toString() : absAmount.toStringAsFixed(2);
@@ -330,23 +359,15 @@ extension _HomeEntryHandlers on _HomeScreenState {
       isTaxDeduction: _txIsTaxDeduction,
     );
 
+    final wasMonthMissing = !_availableMonths.contains(targetMonthId);
     final editMonthId = _editingTxMonthId ?? targetMonthId;
     if (_editingTx != null && _editingTxIndex != null) {
-      if (_editingTxMonthId != null && _editingTxMonthId != targetMonthId) {
-        await widget.repository.deleteTransaction(
-          monthId: _editingTxMonthId!,
-          transactionIndex: _editingTxIndex!,
-          transaction: _editingTx!,
-        );
-        await widget.repository.addTransaction(monthId: targetMonthId, transaction: tx);
-      } else {
-        await widget.repository.updateTransaction(
-          monthId: editMonthId,
-          transactionIndex: _editingTxIndex!,
-          oldTransaction: _editingTx!,
-          newTransaction: tx,
-        );
-      }
+      await widget.repository.updateTransaction(
+        monthId: editMonthId,
+        transactionIndex: _editingTxIndex!,
+        oldTransaction: _editingTx!,
+        newTransaction: tx,
+      );
     } else {
       await widget.repository.addTransaction(monthId: targetMonthId, transaction: tx);
     }
@@ -375,6 +396,11 @@ extension _HomeEntryHandlers on _HomeScreenState {
 
     final targetMode = _returnShellMode;
     final availableMonths = await widget.repository.listAvailableMonths();
+    final monthChanged = targetMonthId != _selectedMonthId;
+    if (monthChanged) {
+      _savedFeedScrollOffset = 0.0;
+      _savedFullFeedScrollOffset = 0.0;
+    }
     if (mounted) {
       _applyState(() {
         _availableMonths = availableMonths;
@@ -382,6 +408,15 @@ extension _HomeEntryHandlers on _HomeScreenState {
       });
     }
     await _loadMonthData(targetMonthId);
+    if (mounted && wasMonthMissing) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFF10B981),
+          duration: const Duration(seconds: 3),
+          content: Text('month_created_msg'.tr(params: {'month': _formatMonthDisplay(targetMonthId)})),
+        ),
+      );
+    }
     if (_selectedAccountFilter != null && _isCreditAccount(_selectedAccountFilter!)) {
       await _loadCreditAccountAllFeedItems(_selectedAccountFilter!);
     }
@@ -500,29 +535,26 @@ extension _HomeEntryHandlers on _HomeScreenState {
       toCurrency: (_toAccount == '-') ? null : toAcc.currency,
     );
 
+    final wasMonthMissing = !_availableMonths.contains(targetMonthId);
     final editMonthId = _editingTransferMonthId ?? targetMonthId;
     if (_editingTransfer != null && _editingTransferIndex != null) {
-      if (_editingTransferMonthId != null && _editingTransferMonthId != targetMonthId) {
-        await widget.repository.deleteTransfer(
-          monthId: _editingTransferMonthId!,
-          transferIndex: _editingTransferIndex!,
-          transfer: _editingTransfer!,
-        );
-        await widget.repository.addTransfer(monthId: targetMonthId, transfer: transfer);
-      } else {
-        await widget.repository.updateTransfer(
-          monthId: editMonthId,
-          transferIndex: _editingTransferIndex!,
-          oldTransfer: _editingTransfer!,
-          newTransfer: transfer,
-        );
-      }
+      await widget.repository.updateTransfer(
+        monthId: editMonthId,
+        transferIndex: _editingTransferIndex!,
+        oldTransfer: _editingTransfer!,
+        newTransfer: transfer,
+      );
     } else {
       await widget.repository.addTransfer(monthId: targetMonthId, transfer: transfer);
     }
 
     final targetMode = _returnShellMode;
     final availableMonths = await widget.repository.listAvailableMonths();
+    final monthChanged = targetMonthId != _selectedMonthId;
+    if (monthChanged) {
+      _savedFeedScrollOffset = 0.0;
+      _savedFullFeedScrollOffset = 0.0;
+    }
     if (mounted) {
       _applyState(() {
         _availableMonths = availableMonths;
@@ -530,6 +562,15 @@ extension _HomeEntryHandlers on _HomeScreenState {
       });
     }
     await _loadMonthData(targetMonthId);
+    if (mounted && wasMonthMissing) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFF10B981),
+          duration: const Duration(seconds: 3),
+          content: Text('month_created_msg'.tr(params: {'month': _formatMonthDisplay(targetMonthId)})),
+        ),
+      );
+    }
     if (_selectedAccountFilter != null && _isCreditAccount(_selectedAccountFilter!)) {
       await _loadCreditAccountAllFeedItems(_selectedAccountFilter!);
     }

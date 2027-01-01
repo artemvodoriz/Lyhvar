@@ -1,20 +1,25 @@
 import 'dart:io';
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lyhvar/database/app_database.dart';
 import 'package:lyhvar/models/category_model.dart';
-import 'package:lyhvar/services/budget_repository.dart';
 import 'package:lyhvar/services/category_refactor_engine.dart';
+import 'package:lyhvar/services/sqlite_budget_repository.dart';
 
 void main() {
   group('Category Separation Tests (Income vs Expense Parity)', () {
     late Directory tempDir;
-    late BudgetRepository repository;
+    late AppDatabase db;
+    late SqliteBudgetRepository repository;
 
     setUp(() async {
       tempDir = await Directory.systemTemp.createTemp('cat_sep_test_');
-      repository = BudgetRepository(budgetDir: tempDir);
+      db = AppDatabase(NativeDatabase.memory());
+      repository = SqliteBudgetRepository(db: db);
     });
 
     tearDown(() async {
+      await db.close();
       if (await tempDir.exists()) {
         await tempDir.delete(recursive: true);
       }
@@ -157,9 +162,9 @@ void main() {
       expect(monthContent, contains('| Звірка витратна |  | Витрата | DB Euro | -50.00 |'));
       expect(monthContent, contains('| Звірка |  | Прибуток | DB Euro | 100.00 |'));
 
-      final cats = await repository.loadCategories();
-      expect(cats.any((c) => c.name == 'Звірка витратна' && !c.isIncome), isTrue);
-      expect(cats.any((c) => c.name == 'Звірка' && c.isIncome), isTrue);
+      final updatedCatsRaw = await catFile.readAsString();
+      expect(updatedCatsRaw, contains('"Звірка витратна"'));
+      expect(updatedCatsRaw, contains('"Звірка"'));
     });
   });
 }

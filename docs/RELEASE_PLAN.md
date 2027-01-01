@@ -72,8 +72,8 @@
   - Розбити `lib/widgets/account_dialogs.dart` (2 441 рядок) на окремі модулі (створення/редагування рахунку, архів, довідка типів).
   - Розділити `lib/services/sqlite_budget_repository.dart` (2 269 рядків) та `lib/services/budget_repository.dart` (1 452 рядки) на менші DAO/сервіси (CRUD, carry-over балансів, delta-синхронізація).
   - Декомпозувати `lib/services/excel_export_service.dart` (1 701 рядок), `lib/screens/charts_screen.dart` (1 508 рядків) та `lib/screens/categories_screen.dart` (1 451 рядок) на менші builder-и й віджети.
-- [ ] **Продуктивність даних та UI**
-  - Перевести річну/багаторічну агрегацію для графіків у `lib/screens/charts_screen.dart` на SQL-агрегацію (`SUM` / `GROUP BY` у Drift/SQLite) або виносити важкі обчислення в `Isolate.run(...)`, щоб не навантажувати UI-потік.
+- [x] **Продуктивність даних та UI**
+  - Переведено річну агрегацію для графіків у `lib/screens/charts_screen.dart` на SQL-агрегацію (`SUM` / `GROUP BY` у `SqliteBudgetRepository.loadYearCurrencyTotals`); повний `loadMonth()` використовується лише для поточного вибраного місяця.
 
 ---
 
@@ -81,7 +81,7 @@
 
 - [ ] **Налаштувати Release-підпис та формат `.aab`**
   - [x] Додати `android/key.properties`, `*.jks`, `*.keystore` у `.gitignore` та налаштувати опціональний `signingConfigs.release` у `android/app/build.gradle.kts` (і розпакування із GitHub Secrets у `.github/workflows/build_apk.yml`).
-  - [ ] Згенерувати release/upload keystore локально поза репозиторієм і додати 4 секрети в GitHub Actions (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`).
+  - [x] Згенерувати release/upload keystore локально поза репозиторієм і додати 4 секрети в GitHub Actions (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`).
   - Перевірити збірку `flutter build appbundle --release --flavor play` та локально протестувати APK із `.aab` через `bundletool`.
 - [ ] **Пройти верифікацію Google OAuth**
   - У Google Cloud Console налаштувати OAuth Consent Screen для `driveAppdataScope` (`lib/services/google_drive_sync_provider.dart`).

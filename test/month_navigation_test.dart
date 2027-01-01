@@ -1,6 +1,7 @@
-import 'dart:io';
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lyhvar/database/app_database.dart';
 import 'package:lyhvar/models/account_model.dart';
 import 'package:lyhvar/models/category_model.dart';
 import 'package:lyhvar/models/custom_svg_icon.dart';
@@ -8,10 +9,12 @@ import 'package:lyhvar/models/monthly_budget.dart';
 import 'package:lyhvar/models/transaction_item.dart';
 import 'package:lyhvar/models/transfer_item.dart';
 import 'package:lyhvar/screens/home_screen.dart';
-import 'package:lyhvar/services/budget_repository.dart';
 import 'package:lyhvar/services/budget_repository_interface.dart';
+import 'package:lyhvar/services/database_safety_service.dart';
 import 'package:lyhvar/services/localization_service.dart';
 import 'package:lyhvar/services/month_helper.dart';
+import 'package:lyhvar/services/sqlite_budget_repository.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockMonthNavRepo implements IBudgetRepository {
   List<String> months = ['2026-10', '2026-09'];
@@ -199,118 +202,6 @@ void main() {
       expect(MonthHelper.getMonthTitle('2026-10'), 'Жовтень 2026');
       expect(MonthHelper.getMonthTitle('2026-01'), 'Січень 2026');
       expect(MonthHelper.getMonthTitle('2026-12'), 'Грудень 2026');
-    });
-  });
-
-  group('BudgetRepository createEmptyMonth Integration Tests', () {
-    test('createEmptyMonth creates markdown file and business report on disk', () async {
-      final tempDir = await Directory.systemTemp.createTemp('lyhvar_create_month_test_');
-      addTearDown(() async {
-        try {
-          await tempDir.delete(recursive: true);
-        } catch (_) {}
-      });
-
-      final repo = BudgetRepository(budgetDir: tempDir);
-      await repo.saveAccounts([
-        const AccountModel(name: 'DB Euro', currency: 'EUR'),
-        const AccountModel(name: 'Гаманець', currency: 'EUR', isCash: true),
-      ]);
-
-      // Create initial month 2026-10 with opening balances
-      final initialBudget = MonthlyBudget(
-        monthId: '2026-10',
-        title: 'Жовтень 2026',
-        openingBalances: {'DB Euro': 3500.0, 'Гаманець': 200.0},
-        transfers: [],
-        transactions: [
-          const TransactionItem(
-            date: '2026-10-05',
-            category: 'Продукти',
-            account: 'DB Euro',
-            amount: -50.0,
-            currency: 'EUR',
-          ),
-        ],
-        taxAllowances: [],
-      );
-      await repo.saveMonth(initialBudget);
-
-      // Now create adjacent next month 2026-11
-      final newBudget = await repo.createEmptyMonth('2026-11');
-
-      expect(newBudget.monthId, '2026-11');
-      expect(newBudget.title, 'Листопад 2026');
-      // Closing balance of DB Euro was 3500 - 50 = 3450
-      expect(newBudget.openingBalances['DB Euro'], 3450.0);
-      expect(newBudget.openingBalances['Гаманець'], 200.0);
-
-      // Verify files exist on disk
-      final mainFile = File('${tempDir.path}/2026-11.md');
-      final businessFile = File('${tempDir.path}/business/2026-11.md');
-      expect(await mainFile.exists(), isTrue);
-      expect(await businessFile.exists(), isTrue);
-
-      final months = await repo.listAvailableMonths();
-      expect(months.contains('2026-11'), isTrue);
-      expect(months.contains('2026-10'), isTrue);
-    });
-
-    test('addTransaction creates non-existent month file and inherits opening balances from closest prior month', () async {
-      final tempDir = await Directory.systemTemp.createTemp('lyhvar_arbitrary_month_tx_test_');
-      addTearDown(() async {
-        try {
-          await tempDir.delete(recursive: true);
-        } catch (_) {}
-      });
-
-      final repo = BudgetRepository(budgetDir: tempDir);
-      await repo.saveAccounts([
-        const AccountModel(name: 'DB Euro', currency: 'EUR'),
-        const AccountModel(name: 'Гаманець', currency: 'EUR', isCash: true),
-      ]);
-
-      // Create month 2026-10
-      await repo.saveMonth(MonthlyBudget(
-        monthId: '2026-10',
-        title: 'Жовтень 2026',
-        openingBalances: {'DB Euro': 2000.0, 'Гаманець': 100.0},
-        transfers: [],
-        transactions: [
-          const TransactionItem(
-            date: '2026-10-10',
-            category: 'Продукти',
-            account: 'DB Euro',
-            amount: -200.0,
-            currency: 'EUR',
-          ),
-        ],
-        taxAllowances: [],
-      ));
-
-      // Add transaction in 2027-02 (gap of several months)
-      await repo.addTransaction(
-        monthId: '2027-02',
-        transaction: const TransactionItem(
-          date: '2027-02-15',
-          category: 'Кафе',
-          account: 'DB Euro',
-          amount: -50.0,
-          currency: 'EUR',
-        ),
-      );
-
-      final months = await repo.listAvailableMonths();
-      expect(months.contains('2027-02'), isTrue);
-
-      final budget2027_02 = await repo.loadMonth('2027-02');
-      expect(budget2027_02, isNotNull);
-      expect(budget2027_02!.title, 'Лютий 2027');
-      // Opening balances should be inherited from 2026-10 closing (2000 - 200 = 1800)
-      expect(budget2027_02.openingBalances['DB Euro'], 1800.0);
-      expect(budget2027_02.openingBalances['Гаманець'], 100.0);
-      expect(budget2027_02.transactions.length, 1);
-      expect(budget2027_02.transactions.first.amount, -50.0);
     });
   });
 
@@ -667,6 +558,100 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Тест коментаря'), findsOneWidget);
+    });
+
+    testWidgets('Editing income date from 2026-12-30 to 2027-01-01 with SQLite moves record and auto-creates month', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        DatabaseSafetyService.prefKeyOnboardingCompleted: true,
+      });
+      tester.view.physicalSize = const Size(1200, 1000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final db = AppDatabase(NativeDatabase.memory());
+      final repo = SqliteBudgetRepository(db: db);
+      addTearDown(() async => await db.close());
+
+      await repo.addAccount(const AccountModel(name: 'DB Euro', currency: 'EUR'));
+      await repo.saveCategories([
+        CategoryModel(name: 'Зарплата', isIncome: true),
+      ]);
+      await repo.createEmptyMonth('2026-12');
+      await repo.updateAccountOpeningBalance(
+        monthId: '2026-12',
+        accountName: 'DB Euro',
+        openingBalance: 1000.0,
+      );
+      await repo.addTransaction(
+        monthId: '2026-12',
+        transaction: const TransactionItem(
+          id: 'tx_dec_income',
+          date: '2026-12-30',
+          category: 'Зарплата',
+          account: 'DB Euro',
+          amount: 500.0,
+          currency: 'EUR',
+          note: 'Переносимий прибуток',
+        ),
+      );
+
+      await tester.pumpWidget(MaterialApp(
+        home: HomeScreen(
+          repository: repo,
+          initialMonthId: '2026-12',
+          initialShellMode: AppShellMode.home,
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Грудень 2026'), findsOneWidget);
+      await tester.tap(find.textContaining('Переносимий прибуток'));
+      await tester.pumpAndSettle();
+
+      // Open calendar picker (day chevrons stay clamped within December)
+      final dateFinder = find.byWidgetPredicate((w) => w is Text && (w.data?.contains('грудня 2026') ?? false));
+      expect(dateFinder, findsOneWidget);
+      await tester.tap(dateFinder);
+      await tester.pumpAndSettle();
+
+      final datePickerFinder = find.byType(DatePickerDialog);
+      final nextMonthBtn = find.descendant(
+        of: datePickerFinder,
+        matching: find.widgetWithIcon(IconButton, Icons.chevron_right),
+      );
+      await tester.tap(nextMonthBtn);
+      await tester.pumpAndSettle();
+
+      // Pick day 1 of January 2027 and confirm
+      await tester.tap(find.descendant(of: datePickerFinder, matching: find.text('1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(of: datePickerFinder, matching: find.text('OK')));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('1 січня 2027'), findsOneWidget);
+
+      // Save changes via persistent bottom bar submit button
+      final saveBtn = find.widgetWithText(ElevatedButton, 'save_changes'.tr());
+      expect(saveBtn, findsOneWidget);
+      await tester.tap(saveBtn);
+      await tester.pumpAndSettle();
+
+      // UI switches to newly created January 2027 and shows creation SnackBar
+      expect(find.text('Січень 2027'), findsOneWidget);
+      expect(find.text('Створено новий місяць: Січень 2027'), findsOneWidget);
+      expect(find.textContaining('Переносимий прибуток'), findsOneWidget);
+
+      // Verify SQLite state directly: removed from 2026-12, moved to 2027-01, balances updated
+      final dec = await repo.loadMonth('2026-12');
+      final jan = await repo.loadMonth('2027-01');
+      expect(dec!.transactions, isEmpty);
+      expect(dec.closingBalances['DB Euro'], 1000.0);
+      expect(jan!.transactions.length, 1);
+      expect(jan.transactions.first.id, 'tx_dec_income');
+      expect(jan.transactions.first.date, '2027-01-01');
+      expect(jan.openingBalances['DB Euro'], 1000.0);
+      expect(jan.closingBalances['DB Euro'], 1500.0);
     });
   });
 }

@@ -36,7 +36,7 @@ Complete inventory of user-facing features and technical capabilities currently 
 ## 4. Categories & Subcategories (`lib/screens/categories_screen.dart`)
 - **3 Category Types**: Expenses, Income, and Transfers (`FolderTabsBar` + `TabBarView`).
 - **Expanded Built-in Icon Catalog (`IconCatalog`)**: 273 built-in vector Tabler Icons across 10 localized categories (plus custom user-imported SVGs).
-- **Default Starter Categories**: Clean databases ship with 7 expense categories (including `Комунальні платежі`, `Транспорт`, and `Подорожі` with pre-configured subcategories), 2 income categories (`Зарплата`, `Подарунки`), and 4 transfer categories across both `BudgetRepository` and `SqliteBudgetRepository`.
+- **Default Starter Categories**: Clean databases ship with 7 expense categories (including `Комунальні платежі`, `Транспорт`, and `Подорожі` with pre-configured subcategories), 2 income categories (`Зарплата`, `Подарунки`), and 4 transfer categories in `SqliteBudgetRepository`.
 - **2-Column Subcategory Cards**: Each category card shows subcategories in a 2-column grid with edit-on-tap, delete button (`Icons.delete_outline`), and gap-aware drag-and-drop reordering (`Icons.drag_indicator`).
 - **Category Refactoring (`CategoryRefactorEngine`)**: Renaming or reorganizing categories/subcategories propagates cleanly across historical records.
 
@@ -55,9 +55,10 @@ Complete inventory of user-facing features and technical capabilities currently 
 ## 7. Multi-Currency & Localization
 - **Multi-Theme / Backdrop Presets (`ThemeService`, `MetalBackground`)**: Live-switchable visual themes in Settings (`wallpaper1.webp`, `wallpaper2.webp`) persisted across launches and structured for future color token overrides.
 - **Currency Rates (`CurrencyRateService`)**: Supports multiple currencies (`CurrencyCatalog`), selectable main currency, and automatic/manual exchange rate fetching with local caching.
-- **Bilingual UI (`LocalizationService`, `assets/translations.csv`)**: Ukrainian (`uk`) and English (`en`) switching at runtime with 610 synchronized keys across both `assets/translations.csv` and built-in Dart fallbacks (including all default starter categories/subcategories).
+- **Bilingual UI (`LocalizationService`, `assets/translations.csv`)**: Ukrainian (`uk`) and English (`en`) switching at runtime with 625 synchronized keys across both `assets/translations.csv` and built-in Dart fallbacks (including all default starter categories/subcategories and in-app update prompts).
 
-## 8. Persistence, Export, Backup & Sync
+## 8. Persistence, Export, Backup, Sync & Updates
+- **GitHub In-App Updates (`AppUpdateService`, `AppUpdateDialog`, `github` flavor)**: Automatic weekly check against GitHub Releases (`/releases/latest`) for the `github` Android flavor only, respecting dismissed versions until a newer release while letting users manually reopen/check updates anytime by tapping the app version in the drawer footer. Streams APK downloads into `cacheDir/updates/` with progress, verifies SHA-256 checksums via `cryptography`, guides users through Android 8+ unknown-sources permission if needed, and launches the system package installer via `FileProvider`.
 - **SQLite / Drift Storage (`AppDatabase`, `SqliteBudgetRepository`)**: Local relational database with soft-deletes (`isDeleted`), `updatedAt` timestamps, and graceful exit cleanup (`AppLifecycleListener.onExitRequested`).
 - **Excel & Markdown Export (`ExportScreen`, `ExcelExportService`, `MarkdownExportService`)**: Explicit format selector in `ExportScreen` to manually export selected periods to `.xlsx` or human-readable Markdown (`.md` + companion `business/` reports and JSON metadata).
 - **Encrypted Backups (`EncryptedBackupService`, `EncryptionService`)**: Password-protected `.lyhvar` encrypted backups with inspection and restore (including `.lyhvar` safety backup).

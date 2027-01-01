@@ -52,4 +52,13 @@
 - **Mandatory Main Currency Selection on New Database (`showRequiredMainCurrencyDialog`)**: Before creating a new database from either `WelcomeScreen` or `SettingsDialog`, a radio picker opens with no pre-selected currency and a disabled confirm button until the user explicitly chooses a currency; cancelling aborts creation/reset completely.
 - **Manual Export Format Selector (`lib/screens/export_screen.dart`)**: `ExportScreen` provides a 2-option format card (*Excel `.xlsx`* default in Emerald `#10B981`, *Markdown `.md`* in Sky Cyan `#38BDF8`), keeping Markdown strictly as a manual user-triggered export.
 
+## 9. Transaction & Transfer Date Navigation / Cross-Month Moves (`lib/screens/home_screen.dart`, `lib/screens/home_entry_handlers.dart`)
+- **Day Chevrons Clamped Within Month**: In add/edit mode, the `<` / `>` day buttons stay intentionally clamped within the active calendar month (`1..daysInMonth`). Changing to another month uses the calendar picker opened by tapping the date header.
+- **Automatic Month Creation on Save**: Adding or moving an income, expense, or transfer to a month that does not yet exist automatically creates that month with inherited opening balances, navigates to it, resets the feed scroll offset, and shows the `month_created_msg` confirmation `SnackBar`.
+
+## 10. Drawer Version Footer & Update Dialog (`lib/widgets/home_drawer.dart`, `lib/widgets/app_update_dialog.dart`)
+- **Clickable App Version Footer**: The drawer footer displays the live app version (`${'app_name'.tr()} vX.Y.Z`) with a subtle emerald dot indicator (`#10B981`, `6×6 px`) when a newer GitHub release is known. Tapping it always reopens the update dialog (even if the user previously dismissed that version) or runs a fresh manual check.
+- **Weekly Prompt & Dismiss Until Next Version**: Automatic startup checks run at most once every 7 days (`github` flavor on Android). Tapping `Later` suppresses automatic prompts for that specific release tag until a newer version ships, while keeping the manual tap available.
+- **Standard `AppDialog` Styling**: `AppUpdateDialog` follows `#1E293B` surface, `BorderRadius.circular(16)`, centered title, symmetrical `AppDialog.cancelButton` / `AppDialog.primaryButton`, `LinearProgressIndicator` download progress, and automatic resume after granting Android unknown-sources permission.
+
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/app_update_service.dart';
 import '../services/business_feature_service.dart';
 import '../services/currency_catalog.dart';
 import '../services/currency_rate_service.dart';
@@ -19,6 +20,7 @@ class HomeDrawer extends StatelessWidget {
   final VoidCallback onSelectLanguage;
   final VoidCallback onSelectMainCurrency;
   final VoidCallback? onSelectTheme;
+  final VoidCallback? onTapVersion;
   final bool showDebugSection;
 
   const HomeDrawer({
@@ -33,6 +35,7 @@ class HomeDrawer extends StatelessWidget {
     required this.onSelectLanguage,
     required this.onSelectMainCurrency,
     this.onSelectTheme,
+    this.onTapVersion,
     this.showDebugSection = false,
   });
 
@@ -302,12 +305,50 @@ class HomeDrawer extends StatelessWidget {
               ),
             ),
 
-            // Footer
+            // Footer (clickable version label to manually check for updates)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              child: Text(
-                '${'app_name'.tr()} v1.0',
-                style: const TextStyle(fontSize: 11, color: Colors.white24),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: ValueListenableBuilder<AppVersionInfo>(
+                valueListenable: AppUpdateService.instance.currentVersion,
+                builder: (context, version, _) {
+                  return ValueListenableBuilder<AppUpdateInfo?>(
+                    valueListenable: AppUpdateService.instance.availableUpdate,
+                    builder: (context, pendingUpdate, _) {
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: onTapVersion,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '${'app_name'.tr()} ${version.displayVersion}',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: pendingUpdate != null
+                                      ? Colors.white70
+                                      : Colors.white24,
+                                ),
+                              ),
+                              if (pendingUpdate != null) ...[
+                                const SizedBox(width: 6),
+                                Container(
+                                  width: 6,
+                                  height: 6,
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xFF10B981),
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  );
+                },
               ),
             ),
           ],

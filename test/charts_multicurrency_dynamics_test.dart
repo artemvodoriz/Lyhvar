@@ -235,4 +235,55 @@ void main() {
     expect(find.text('2026'), findsOneWidget);
     expect(find.text('+275.00 €'), findsOneWidget);
   });
+
+  testWidgets('ChartsScreen uses loadYearCurrencyTotals and only calls loadMonth for active month', (tester) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = _AnnualSummaryMockRepo();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ChartsScreen(
+          repository: repo,
+          currentMonthId: '2026-01',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(repo.annualCalls, ['2026']);
+    expect(repo.loadedMonths, ['2026-01']);
+    // Annual net (+300 - 100 = +200.00) and Jan banner (+200 / -50 / +150) come from SQL totals.
+    expect(find.text('+200.00 €'), findsOneWidget);
+    expect(find.text('+200 €'), findsOneWidget);
+    expect(find.text('-50 €'), findsOneWidget);
+    expect(find.text('+150 €'), findsOneWidget);
+    // Monthly breakdown uses only the loaded 2026-01 budget (50 USD at rate 2.0 => 25.00 EUR).
+    expect(find.text('25.00 €'), findsWidgets);
+  });
+}
+
+class _AnnualSummaryMockRepo extends _MultiCurrencyRepo implements IAnnualSummaryRepository {
+  final List<String> annualCalls = [];
+  final List<String> loadedMonths = [];
+
+  @override
+  Future<MonthlyBudget?> loadMonth(String monthId) {
+    loadedMonths.add(monthId);
+    return super.loadMonth(monthId);
+  }
+
+  @override
+  Future<List<MonthlyCurrencyTotal>> loadYearCurrencyTotals(String year) async {
+    annualCalls.add(year);
+    return const [
+      MonthlyCurrencyTotal(monthId: '2026-01', currency: 'EUR', isIncome: true, total: 200.0),
+      MonthlyCurrencyTotal(monthId: '2026-01', currency: 'EUR', isIncome: false, total: 50.0),
+      MonthlyCurrencyTotal(monthId: '2026-02', currency: 'EUR', isIncome: true, total: 100.0),
+      MonthlyCurrencyTotal(monthId: '2026-02', currency: 'EUR', isIncome: false, total: 50.0),
+    ];
+  }
 }
